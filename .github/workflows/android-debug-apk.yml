@@ -1,4 +1,4 @@
-name: Android Debug APK
+name: Gold AI Android APK
 
 on:
   push:
@@ -11,6 +11,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      GOLD_AI_KEYSTORE_BASE64: ${{ secrets.GOLD_AI_KEYSTORE_BASE64 }}
+      GOLD_AI_KEYSTORE_PASSWORD: ${{ secrets.GOLD_AI_KEYSTORE_PASSWORD }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -31,13 +34,48 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build debug APK
-        run: gradle assembleDebug
+      - name: Prepare persistent release signing key
+        if: ${{ env.GOLD_AI_KEYSTORE_BASE64 != '' && env.GOLD_AI_KEYSTORE_PASSWORD != '' }}
+        shell: bash
+        run: |
+          KEY_PATH="$RUNNER_TEMP/gold-ai-release.jks"
+          printf '%s' "$GOLD_AI_KEYSTORE_BASE64" | base64 --decode > "$KEY_PATH"
+          test -s "$KEY_PATH"
+          echo "GOLD_AI_KEYSTORE_PATH=$KEY_PATH" >> "$GITHUB_ENV"
 
-      - name: Upload APK artifact
+      - name: Build debug APK
+        run: gradle --no-daemon assembleDebug
+
+      - name: Build signed release APK
+        if: ${{ env.GOLD_AI_KEYSTORE_BASE64 != '' && env.GOLD_AI_KEYSTORE_PASSWORD != '' }}
+        run: gradle --no-daemon assembleRelease
+
+      - name: Upload debug APK (testing only)
         uses: actions/upload-artifact@v4
         with:
           name: Gold-AI-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Upload signed release APK (install this for seamless future updates)
+        if: ${{ env.GOLD_AI_KEYSTORE_BASE64 != '' && env.GOLD_AI_KEYSTORE_PASSWORD != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gold-AI-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Package complete source code
+        shell: bash
+        run: |
+          zip -r Gold-AI-full-source.zip . -x ".git/*" ".gradle/*" "*/build/*"
+
+      - name: Upload full source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gold-AI-full-source
+          path: Gold-AI-full-source.zip
+          if-no-files-found: error
+          retention-days: 30
