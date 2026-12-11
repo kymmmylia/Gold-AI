@@ -22,7 +22,7 @@ class MultiTimeframeConfluenceEngineTest {
                 6 -> -1.4
                 else -> -0.8
             }
-            val base = (if (bullish) 2_300.0 else 2_600.0) + direction * index * 0.8 + wave
+            val base = (if (bullish) 2_300.0 else 2_600.0) + direction * index * 0.3 + wave
             val open = base
             val close = base + direction * 0.15
             PriceCandle(
