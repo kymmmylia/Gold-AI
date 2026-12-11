@@ -133,6 +133,46 @@ class PriceZoneEngineTest {
     }
 
     @Test
+    fun identifiesBodyBasedBearishOrderBlockBeforeDisplacement() {
+        val candles = bearishSetup()
+        val result = PriceZoneEngine.analyze(candles, "M5", nowFor(candles))
+        val zone = result.orderBlocks.single()
+
+        assertEquals(ZoneDirection.BEARISH, zone.direction)
+        assertEquals(99.0, zone.lowerPrice, 0.000001)
+        assertEquals(100.0, zone.upperPrice, 0.000001)
+        assertEquals(candles[13].timestampSeconds, zone.originTimestampSeconds)
+    }
+
+    @Test
+    fun marksBearishGapFilledWhenWickTraversesTheFullGap() {
+        val candles = bearishSetup().toMutableList()
+        candles.add(candle(16, open = 98.8, high = 99.0, low = 98.0, close = 98.7))
+        val result = PriceZoneEngine.analyze(candles, "M5", nowFor(candles))
+
+        assertEquals(PriceZoneStatus.FILLED, result.fairValueGaps.single().status)
+    }
+
+    @Test
+    fun invalidatesBearishGapWhenCompletedCandleClosesBeyondItsDistalEdge() {
+        val candles = bearishSetup().toMutableList()
+        candles.add(candle(16, open = 98.8, high = 99.5, low = 98.6, close = 99.2))
+        val result = PriceZoneEngine.analyze(candles, "M5", nowFor(candles))
+
+        assertEquals(PriceZoneStatus.INVALIDATED, result.fairValueGaps.single().status)
+    }
+
+    @Test
+    fun doesNotInventAnOrderBlockWithoutAnOpposingOriginCandle() {
+        val candles = bullishSetup().toMutableList()
+        candles[13] = candle(13, open = 100.0, high = 101.2, low = 99.0, close = 100.0)
+        val result = PriceZoneEngine.analyze(candles, "M5", nowFor(candles))
+
+        assertEquals(1, result.fairValueGaps.size)
+        assertTrue(result.orderBlocks.isEmpty())
+    }
+
+    @Test
     fun invalidatesBullishOrderBlockWhenPriceClosesBeyondOriginWick() {
         val candles = bullishSetup().toMutableList()
         candles.add(candle(16, open = 100.0, high = 100.5, low = 99.0, close = 99.5))
