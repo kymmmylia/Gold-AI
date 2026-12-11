@@ -9,12 +9,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: gold-ai-android-build-${{ github.ref }}
+  group: gold-ai-stage-3-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     env:
       GOLD_AI_KEYSTORE_BASE64: ${{ secrets.GOLD_AI_KEYSTORE_BASE64 }}
       GOLD_AI_KEYSTORE_PASSWORD: ${{ secrets.GOLD_AI_KEYSTORE_PASSWORD }}
