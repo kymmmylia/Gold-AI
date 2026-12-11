@@ -3,8 +3,8 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.3.0
-- Version code: 3
+- Version: 0.4.0
+- Version code: 4
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
@@ -21,13 +21,28 @@ Six reference-inspired top-level sections:
 Theme: dark charcoal/emerald background, gold branding and teal highlights. App launcher label is Gold AI.
 
 ## Functional modules in this build
-- **Outlook:** public XAUUSD reference spot quote, data timestamp/freshness, 24-hour high/low derived from the available M5 candles, and raw OHLC trend/momentum/range context.
-- **Signals:** WAIT-first monitor. It does not invent BUY/SELL calls. Full qualified signal engine and backtest validation remain a later stage.
-- **Live Chart:** selectable M1, M5, M15, M30, H1, H4 and D1 candles. H4 candles are aggregated from hourly candles. The chart draws OHLC candles and available volume.
+- **Outlook:** public XAUUSD reference spot quote, data timestamp/freshness, 24-hour high/low derived from available M5 candles, raw OHLC trend/momentum/range context, and validated candle-quality diagnostics.
+- **Signals:** WAIT-first monitor with candle-quality diagnostics. It does not invent BUY/SELL calls. Full qualified signal engine and backtest validation remain later stages.
+- **Live Chart:** selectable M1, M5, M15, M30, H1, H4 and D1 candles. H4 candles are aggregated from validated hourly candles. The chart draws OHLC candles and available volume, with source-data quality diagnostics.
 - **Tools:** position-size calculator, risk calculator, XAUUSD pip-value calculator, reward/risk calculator, paper journal and navigation to economic calendar.
 - **Journal:** records are saved locally with SharedPreferences. BUY/SELL entry, stop-loss and take-profit are validated. A user can mark an open paper record WIN or LOSS.
 - **Stats:** period filters and actual win rate, net pips, average win/loss and profit factor calculated from journal records only.
 - **News:** fetches public Forex Factory weekly JSON, filters upcoming USD high/medium impact events within the current weekly window, and discards stale past events. Times are shown in the phone's local timezone.
+
+## Stage 3.1 — Quantitative data foundation
+
+Implemented:
+- Canonical timeframe definitions for M1, M5, M15, M30, H1, H4 and D1.
+- Pure Kotlin OHLC validation and chronological normalization.
+- Rejects non-positive/non-finite OHLC prices, malformed high/low relationships, negative/non-finite volume, invalid timestamps and timestamps more than 120 seconds ahead of the device clock.
+- Consolidates duplicate timestamps deterministically by keeping the last valid record.
+- Reports source candle counts, rejected and duplicate records, potential short missing intervals, latest-candle age, freshness class and minimum history readiness.
+- Potential gaps are limited to short intervals; larger gaps are not automatically classified as missing bars because they may represent closed-market/session gaps.
+- H4 candles are aggregated from validated H1 candles.
+- Unit tests cover OHLC validation, ordering, duplicate handling, future timestamps, gap diagnostics, stale data, H4 aggregation and timeframe lookup.
+- Data-quality diagnostics are visible on Outlook, Signals and Live Chart.
+- Existing UI, paper journal, calculators, statistics and news modules are preserved.
+- This stage is a data foundation only. It does not generate BUY/SELL signals, use machine learning, or establish predictive accuracy.
 
 ## Data source notes
 XAUS documentation: `https://xaus.com/api/`.
@@ -51,7 +66,7 @@ Never commit the private keystore or password. Install the signed release artifa
 - builds signed release APK only when the persistent signing secrets are available;
 - uploads complete source ZIP as a separate artifact.
 
-## Not yet implemented
+## Remaining Stage 3 work\n- Stage 3.2: swing structure, BOS/CHoCH and liquidity detection.\n- Stage 3.3: FVG, order-block and displacement analysis.\n- Stage 3.4: multi-timeframe confluence.\n- Stage 3.5: transparent signal scoring and structural risk planning.\n- Stage 3.6: integrated audit and release validation.\n\n## Not yet implemented
 - Fully qualified quantitative BUY/SELL/WAIT signal engine and out-of-sample validation.
 - Persistent cloud sync.
 - Reliable 24/7 background updates; Android background execution is subject to OS battery/network restrictions.
