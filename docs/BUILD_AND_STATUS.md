@@ -3,8 +3,8 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.5.0
-- Version code: 6
+- Version: 0.6.0
+- Version code: 7
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
@@ -60,6 +60,18 @@ Implemented:
 
 Scope note: the currently inspected repository contains a deterministic OHLC data foundation and price-action context module; it does not expose a separate 28-feature signal-vector implementation. That feature model must be located and integrated before later signal-scoring stages are enabled. Stage 3.2 does not claim to replace or validate it.
 
+## Stage 3.3 — Displacement, FVG and order-block zones
+
+Implemented in source:
+- Displacement baseline uses the average true range of the preceding 14 completed candles. Qualification thresholds: candle range >= 1.5x baseline ATR, body >= 0.8x ATR, body/range >= 0.65, and a directional close in the outer 20% of the range.
+- Bullish FVG: the third candle's low is above the first candle's high. Bearish FVG: the third candle's high is below the first candle's low. The middle candle must qualify as displacement and the gap must be >= max($0.05, 0.05x baseline ATR).
+- FVG creation waits for the third candle close. A later completed candle updates the zone through Fresh, Mitigated, Filled or Invalidated states. A close beyond the distal edge invalidates the zone.
+- Candidate OB uses the body of the last opposite-direction candle found within the preceding three candles before displacement. An OB is emitted only when the displacement also forms a qualifying FVG. A completed close beyond the source candle's far wick invalidates the candidate.
+- Signals and Live Chart show recent displacement diagnostics, active-zone counts, latest FVG/OB candidates and lifecycle status.
+- Chart overlays draw FVGs as low-opacity bands and candidate OBs as thin outlines behind candles; at most two active zones of each type are drawn to limit clutter.
+- Tests cover bullish and bearish FVG/OB detection, small non-displacement rejection, incomplete third-candle exclusion, mitigation, fill, invalidation, missing OB origin and deterministic IDs.
+- This is deterministic OHLC price-action analysis. It is not broker order-book data, proof of institutional orders or a qualified trade signal.
+
 ## Data source notes
 XAUS documentation: `https://xaus.com/api/`.
 - `/api/v1/spot?compact=1` supplies an indicative spot mid-price and a data_state timestamp. It is not a broker-dealable quote and does not supply bid/ask or spread.
@@ -83,8 +95,8 @@ Never commit the private keystore or password. Install the signed release artifa
 - uploads complete source ZIP as a separate artifact.
 
 ## Remaining Stage 3 work
-- Stage 3.2: implemented; awaiting automated build/test verification and device retest.
-- Stage 3.3: FVG, order-block and displacement analysis.
+- Stage 3.2: implemented; automated build/tests passed in v0.5.0; phone retest remains user verification.
+- Stage 3.3: implementation added; automated build/test verification pending.
 - Stage 3.4: multi-timeframe confluence.
 - Stage 3.5: transparent signal scoring and structural risk planning.
 - Stage 3.6: integrated audit and release validation.
