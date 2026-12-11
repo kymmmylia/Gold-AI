@@ -3,8 +3,8 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.7.0
-- Version code: 8
+- Version: 0.8.0
+- Version code: 9
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
@@ -82,6 +82,18 @@ Implemented in source:
 - Tests cover bullish and bearish FVG/OB detection, small non-displacement rejection, incomplete third-candle exclusion, mitigation, fill, invalidation, missing OB origin and deterministic IDs.
 - This is deterministic OHLC price-action analysis. It is not broker order-book data, proof of institutional orders or a qualified trade signal.
 
+## Stage 3.4 — Multi-timeframe confluence
+
+Implemented:
+- Fetches H4, H1, M30, M15, M5 and optional M1 reference candles concurrently from the public XAUS chart API. H4 uses the existing validated H1 aggregation path.
+- Requires recent or delayed, completed and validated candles on all five core timeframes: H4, H1, M30, M15 and M5. M1 is optional.
+- Computes each timeframe's context from confirmed MarketStructureEngine bias, raw OHLC trend, latest confirmed BOS/CHoCH, active FVG/OB direction and latest liquidity sweep.
+- Transparent weights: H4 4.0, H1 3.0, M30 2.0, M15 2.0, M5 1.5 and M1 0.5. The weighted score is normalized to a directional context. A minimum opposing share on both sides marks a timeframe conflict.
+- Signals and Live Chart display the multi-timeframe bias, weighted directional agreement, ready timeframe count, per-timeframe role, structure/price-action state and active zone counts.
+- Multi-timeframe computation runs on Dispatchers.Default; public data retrieval is parallel on Dispatchers.IO. Refresh occurs on startup, on demand and every 10 minutes.
+- Automated tests cover all-bullish and all-bearish alignment, conflict detection, missing core data, optional M1, incomplete-candle exclusion and deterministic ordering.
+- This is a confluence/context layer only. Agreement is not confidence, win probability or a trade trigger; no EMA, RSI or MACD is used, and no broker orders are sent.
+
 ## Data source notes
 XAUS documentation: `https://xaus.com/api/`.
 - `/api/v1/spot?compact=1` supplies an indicative spot mid-price and a data_state timestamp. It is not a broker-dealable quote and does not supply bid/ask or spread.
@@ -106,8 +118,9 @@ Never commit the private keystore or password. Install the signed release artifa
 
 ## Remaining Stage 3 work
 - Stage 3.2: implemented; automated build/tests passed in v0.5.0; phone retest remains user verification.
-- Stage 3.3: implementation added; automated build/test verification pending.
-- Stage 3.4: multi-timeframe confluence.
+- Stage 3.3: displacement-confirmed FVG, body-based candidate OB, zone lifecycle and chart overlays.
+- Stage 3.4: weighted multi-timeframe confluence and conflict detection; automated build/test verification pending.
+- Stage 3.5: qualified signal scoring and historical validation.
 - Stage 3.5: transparent signal scoring and structural risk planning.
 - Stage 3.6: integrated audit and release validation.
 
