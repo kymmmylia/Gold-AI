@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MultiTimeframeConfluenceEngineTest {
-    private val startTimestamp = 1_700_000_000L
+    private val now = 1_700_000_000L
 
     private fun candles(timeframeCode: String, bullish: Boolean, count: Int = 60): List<PriceCandle> {
         val interval = MarketTimeframe.fromCode(timeframeCode)!!.intervalSeconds
@@ -15,7 +15,7 @@ class MultiTimeframeConfluenceEngineTest {
             val open = base
             val close = base + if (bullish) 0.35 else -0.35
             PriceCandle(
-                timestampSeconds = startTimestamp + index * interval,
+                timestampSeconds = now - (count - index) * interval,
                 open = open,
                 high = maxOf(open, close) + 0.12,
                 low = minOf(open, close) - 0.12,
@@ -30,14 +30,7 @@ class MultiTimeframeConfluenceEngineTest {
             candles(code, code in bullishTimeframes)
         }
 
-    private fun nowFor(market: Map<String, List<PriceCandle>>): Long =
-        market.values.maxOf { series ->
-            val timeframe = MarketTimeframe.values().first { tf ->
-                series.first().timestampSeconds + tf.intervalSeconds ==
-                    series.getOrNull(1)?.timestampSeconds ?: Long.MIN_VALUE
-            }
-            series.last().timestampSeconds + timeframe.intervalSeconds
-        }
+    private fun nowFor(market: Map<String, List<PriceCandle>>): Long = now
 
     @Test
     fun alignsBullishWhenAllRequiredTimeframesAreBullish() {
