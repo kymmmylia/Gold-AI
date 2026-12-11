@@ -1,50 +1,45 @@
 # Gold AI
 
-Android-first XAUUSD quantitative market-analysis application.
+Android-first XAUUSD market-analysis and paper-research app.
 
-## Project
-- App name: Gold AI
+- App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Instrument: XAUUSD (gold)
-- Minimum Android: API 26 (Android 8.0)
-- Current version: 0.2.0
+- Version: `0.3.0` (versionCode 3)
+- Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Implemented
+## Six main sections
 
-### Stage 1 — Android foundation
-- Dark gold-and-teal Android interface.
-- Overview, Analysis, History and Settings screens.
-- Free GitHub Actions debug APK build.
+1. **Outlook** — reference spot quote, 24-hour range derived from M5 candles, raw price-action context and market status.
+2. **Signals** — WAIT-first signal monitor and actual journal records. Qualified BUY/SELL engine is intentionally reserved for the next validation stage.
+3. **Live Chart** — M1, M5, M15, M30, H1, H4 and D1 reference chart selectors; H4 is aggregated from hourly candles.
+4. **Tools** — position sizing, risk, pip value, reward/risk and local paper-trade journal.
+5. **Stats** — win rate, wins/losses, net pips and profit factor calculated only from user-recorded and manually closed journal entries.
+6. **News** — USD high/medium-impact events from the public Forex Factory weekly JSON feed.
 
-### Stage 2 — Public market data
-- Public XAUS XAU/USD spot endpoint; no API key required.
-- Spot refresh about every 30 seconds while the app is open.
-- Price timestamp and provider freshness checks.
-- 5-minute OHLC reference chart from the XAUS chart endpoint.
-- Manual refresh and data-source disclosure.
-- Stale or invalid data is not presented as fresh.
+## Data sources and limitations
 
-## Data limitations
+- XAUS public API: `https://xaus.com/api/` — no API key required. Spot is indicative XAU/USD mid-market data, not broker bid/ask or a Market4You execution quote. Chart intervals can be proxy-based/delayed. Respect source caching and rate limits.
+- Economic calendar: `https://nfs.faireconomy.media/ff_calendar_thisweek.json` — public weekly feed. Event times are converted to the device timezone. Confirm critical releases against official issuers; calendar schedules can change.
+- The app refreshes in the foreground. Continuous background operation is not claimed.
+- No fake prices, fabricated signals, sample win-rate figures or guaranteed profitability claims.
 
-The spot endpoint provides an indicative mid-market XAU/USD reference price, not a tradable broker quote. It does not supply broker bid/ask or spread. The chart endpoint uses a Yahoo Finance proxy and may be delayed. This is not a Market4You feed.
+## Update-safe installation
 
-Stage 2 refresh runs only while the app is open. Continuous background polling and notifications are not implemented.
+The package name remains `com.goldai.mobile` and versionCode increases with each update. To allow Android to install future releases over the previous version, every release must use the same persistent signing key.
 
-## Signal status
+The GitHub Actions workflow builds a debug APK for testing and a signed release APK when these two repository Actions secrets are configured:
 
-The app deliberately displays **WAIT**. Stage 2 connects public data and a reference chart; it does not yet implement validated BUY/SELL signals, model training, paper-trade statistics or broker execution. No profitability or win-rate guarantee is made.
+- `GOLD_AI_KEYSTORE_BASE64`
+- `GOLD_AI_KEYSTORE_PASSWORD`
 
-## Free test APK
+Add them under **Settings → Secrets and variables → Actions → New repository secret**. Do not commit the keystore or passwords to this public repository. Install the signed `Gold-AI-release-apk` artifact as the ongoing update channel. A previously installed debug build signed with a different key may require a one-time uninstall before the first signed release; future signed releases with this same key can update in place.
 
-The workflow `.github/workflows/android-debug-apk.yml` builds a debug APK on pushes to `main` and manual dispatches.
+## Free build
 
-1. Open the repository's **Actions** tab.
-2. Select **Android Debug APK**.
-3. Open the latest completed successful run.
-4. Download the `Gold-AI-debug-apk` artifact ZIP.
-5. Extract it and install `app-debug.apk` on Android.
+Open **Actions → Gold AI Android APK**. A push to `main` starts a build automatically. Download:
+- `Gold-AI-release-apk` (after signing secrets are configured)
+- `Gold-AI-debug-apk` (testing only)
+- `Gold-AI-full-source` (complete source ZIP)
 
-A debug APK is for testing, not a signed production release.
-
-See [docs/BUILD_AND_STATUS.md](docs/BUILD_AND_STATUS.md) for detailed implementation status.
+All standard Android compilation is done with GitHub Actions; no laptop or paid build service is required.
