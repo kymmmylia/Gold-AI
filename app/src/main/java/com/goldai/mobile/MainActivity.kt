@@ -243,7 +243,7 @@ private fun GoldAiApp() {
                         onRefresh = { scope.launch { refreshQuote(); refreshM5() } },
                         onSignals = { selectedTab = "Signals" }
                     )
-                    "Signals" -> SignalsScreen(quote = quote, candles = m5Candles, journalEntries = journalEntries)
+                    "Signals" -> SignalsScreen(quote = quote, candles = chartCandles, timeframe = selectedTimeframe, onTimeframe = { selectedTimeframe = it }, journalEntries = journalEntries)
                     "Live Chart" -> LiveChartScreen(
                         quote = quote,
                         candles = chartCandles,
@@ -423,14 +423,15 @@ private fun OutlookScreen(
 private fun SignalsScreen(
     quote: SpotQuote?,
     candles: List<PriceCandle>,
+    timeframe: String,
+    onTimeframe: (String) -> Unit,
     journalEntries: List<PaperTrade>
 ) {
-    var timeframe by remember { mutableStateOf("M5") }
     Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
         SectionHeading("Trading Signals", "XAUUSD • Price-action setup monitor")
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("All", "M1", "M5", "M15", "M30", "H1", "H4", "D1").forEach {
-                TabPill(it, timeframe == it) { timeframe = it }
+            Timeframes.forEach {
+                TabPill(it, timeframe == it) { onTimeframe(it) }
             }
         }
         CardSurface {
