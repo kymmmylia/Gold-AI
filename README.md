@@ -4,7 +4,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.5.0` (versionCode 6)
+- Version: `0.6.0` (versionCode 7)
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
@@ -39,6 +39,16 @@ Android-first XAUUSD market-analysis and paper-research app.
 - Unit tests cover pivot confirmation, incomplete-candle exclusion, BOS/CHoCH sequencing, wick sweeps, internal/external pools and insufficient history.
 - This is deterministic OHLC price-action analysis, not order-book liquidity, a qualified BUY/SELL engine, or proof of predictive performance. Signal qualification remains disabled.
 
+## Stage 3.3 — Displacement, fair value gaps and order blocks
+
+- Detects completed-candle displacement using a 14-bar average true-range baseline. A candidate must have range >= 1.5x baseline ATR, body >= 0.8x ATR, body/range >= 0.65, and a directional close in the outer 20% of the candle range.
+- Bullish and bearish FVG candidates use a three-candle non-overlap rule. The middle candle must pass the displacement test; the gap must be at least max($0.05, 0.05x baseline ATR).
+- FVG zones are created only after the third candle has completed. Zone status is replayed using later completed candles: Fresh, Mitigated, Filled or Invalidated.
+- Candidate order blocks are the body range of the last opposite-direction candle within the three candles before the displacement candle. An OB candidate is created only alongside a displacement-confirmed FVG. A completed close beyond the source candle's far wick invalidates the candidate.
+- Signals and Live Chart show the latest FVG and OB candidates, recent displacement diagnostics and active-zone counts. The chart draws low-opacity FVG bands and thin OB outlines behind candles; it limits overlays to two active zones per type.
+- Regression tests cover bullish/bearish FVGs, bullish/bearish order blocks, non-displacement rejection, third-candle completion, mitigation/fill/invalidation and deterministic identifiers.
+- These are OHLC-derived price-action proxies. They do not reveal broker order-book liquidity, prove institutional orders, or create BUY/SELL signals.
+
 ## Data sources and limitations
 
 - XAUS public API: `https://xaus.com/api/` — no API key required. Spot is indicative XAU/USD mid-market data, not broker bid/ask or a Market4You execution quote. Chart intervals can be proxy-based/delayed. Respect source caching and rate limits.
@@ -71,7 +81,8 @@ All standard Android compilation is done with GitHub Actions; no laptop or paid 
 
 - Stage 3.1: quantitative candle-data foundation and diagnostics.
 - Stage 3.2: confirmed swing structure, BOS/CHoCH, internal/external liquidity proxies and wick-sweep candidates.
-- Stage 3.3 onward: FVG/order-block/displacement zones, multi-timeframe confluence, signal scoring and historical validation are not yet implemented.
+- Stage 3.3: displacement-confirmed FVGs, body-based candidate order blocks, zone lifecycle and chart overlays.
+- Stage 3.4 onward: multi-timeframe confluence, qualified signal scoring and historical validation are not yet implemented.
 - The current repository does not expose a separate 28-feature signal-vector implementation; Stage 3.2 is an OHLC structure layer. Any previously specified 28-feature model must be located and integrated before signal scoring is enabled.
 
 ## Release verification
