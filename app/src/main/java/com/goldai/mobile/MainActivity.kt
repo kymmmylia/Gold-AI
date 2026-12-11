@@ -181,6 +181,15 @@ private fun GoldAiApp() {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
+            qualifiedSignal = qualifiedSignal.copy(
+                side = QualifiedSignalSide.WAIT,
+                entryPrice = null,
+                stopLoss = null,
+                takeProfit = null,
+                riskReward = null,
+                targetMethod = null,
+                reason = "The latest M5 candle refresh failed. The previous directional setup has been invalidated until fresh completed data is available."
+            )
             if (selectedTimeframe == "M5") chartError = error.message ?: "Chart request failed."
         }
     }
@@ -245,6 +254,15 @@ private fun GoldAiApp() {
             throw cancelled
         } catch (error: Exception) {
             multiTimeframeError = error.message ?: "Unable to refresh multi-timeframe reference data."
+            qualifiedSignal = qualifiedSignal.copy(
+                side = QualifiedSignalSide.WAIT,
+                entryPrice = null,
+                stopLoss = null,
+                takeProfit = null,
+                riskReward = null,
+                targetMethod = null,
+                reason = "The latest multi-timeframe refresh failed. The previous directional setup has been invalidated until all required reference candles are refreshed."
+            )
         } finally {
             multiTimeframeLoading = false
         }
