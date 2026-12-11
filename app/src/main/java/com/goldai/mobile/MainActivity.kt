@@ -662,7 +662,7 @@ private fun PriceZonesCard(snapshot: PriceZoneSnapshot) {
             }
             Text(snapshot.message, color = Muted, fontSize = 9.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MiniMetric("DISPLACEMENTS", snapshot.displacements.size.toString(), Modifier.weight(1f))
+                MiniMetric("RECENT DISPL.", snapshot.displacements.size.toString(), Modifier.weight(1f))
                 MiniMetric(
                     "ACTIVE FVG",
                     snapshot.fairValueGaps.count { it.isActive }.toString(),
@@ -783,10 +783,13 @@ private fun CandleChart(candles: List<PriceCandle>, zones: List<PriceZone>) {
             drawLine(Color(0xFF1A3540), Offset(0f, yLine), Offset(size.width, yLine), 1f)
         }
 
-        zones.filter { it.isActive && it.upperPrice >= minPrice && it.lowerPrice <= maxPrice }
-            .sortedByDescending { it.createdTimestampSeconds }
-            .take(4)
-            .forEach { zone ->
+        val visibleZones = zones.filter { it.isActive && it.upperPrice >= minPrice && it.lowerPrice <= maxPrice }
+        val chartZones = PriceZoneKind.values().flatMap { kind ->
+            visibleZones.filter { it.kind == kind }
+                .sortedByDescending { it.createdTimestampSeconds }
+                .take(2)
+        }
+        chartZones.forEach { zone ->
                 val foundIndex = visible.indexOfFirst { it.timestampSeconds >= zone.startTimestampSeconds }
                 val startIndex = when {
                     foundIndex >= 0 -> foundIndex
