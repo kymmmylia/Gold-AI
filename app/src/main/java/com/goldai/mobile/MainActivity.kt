@@ -128,8 +128,8 @@ private fun GoldAiApp() {
     var multiTimeframeCandles by remember { mutableStateOf<Map<String, List<PriceCandle>>>(emptyMap()) }
     var multiTimeframeLoading by remember { mutableStateOf(false) }
     var multiTimeframeError by remember { mutableStateOf<String?>(null) }
-    val confluence = remember(multiTimeframeCandles) {
-        MultiTimeframeConfluenceEngine.analyze(multiTimeframeCandles)
+    var confluence by remember {
+        mutableStateOf(MultiTimeframeConfluenceEngine.analyze(emptyMap()))
     }
 
     suspend fun refreshQuote() {
@@ -203,7 +203,11 @@ private fun GoldAiApp() {
                     }
                 }.awaitAll()
             }
-            multiTimeframeCandles = results.associate { (code, result) -> code to result.first }
+            val refreshedCandles = results.associate { (code, result) -> code to result.first }
+            multiTimeframeCandles = refreshedCandles
+            confluence = withContext(Dispatchers.Default) {
+                MultiTimeframeConfluenceEngine.analyze(refreshedCandles)
+            }
             val missing = results.filter { it.second.first.isEmpty() }.map { it.first }
             multiTimeframeError = if (missing.isEmpty()) null else "Reference candles unavailable for: ${missing.joinToString(", ")}."
         } catch (cancelled: CancellationException) {
