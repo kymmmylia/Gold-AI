@@ -3,8 +3,8 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.4.0
-- Version code: 4
+- Version: 0.4.1
+- Version code: 5
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
@@ -38,9 +38,10 @@ Implemented:
 - Consolidates duplicate timestamps deterministically by keeping the last valid record.
 - Reports source candle counts, rejected and duplicate records, potential short missing intervals, latest-candle age, freshness class and minimum history readiness.
 - Potential gaps are limited to short intervals; larger gaps are not automatically classified as missing bars because they may represent closed-market/session gaps.
-- H4 candles are aggregated from validated H1 candles.
+- H4 candles are aggregated only when all four expected consecutive H1 bars are present and the H4 interval has closed. Incomplete, misaligned and still-forming H4 buckets are excluded.
 - Unit tests cover OHLC validation, ordering, duplicate handling, future timestamps, gap diagnostics, stale data, H4 aggregation and timeframe lookup.
-- Data-quality diagnostics are visible on Outlook, Signals and Live Chart.
+- Data-quality diagnostics are visible on Outlook, Signals and Live Chart. The mobile metric rows use equal-width responsive columns with text ellipsis to avoid horizontal clipping.
+- The displayed candle age is explicitly labelled as timestamp age; the RECENT category is not treated as a trading-signal freshness guarantee.
 - Existing UI, paper journal, calculators, statistics and news modules are preserved.
 - This stage is a data foundation only. It does not generate BUY/SELL signals, use machine learning, or establish predictive accuracy.
 
