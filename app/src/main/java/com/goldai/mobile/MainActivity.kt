@@ -81,7 +81,7 @@ private val Green = Color(0xFF32D39A)
 private val Border = Color(0xFF23404A)
 
 private val MainTabs = listOf("Outlook", "Signals", "Live Chart", "Tools", "Stats", "News")
-private val Timeframes = listOf("M1", "M5", "M15", "M30", "H1", "H4", "D1")
+private val Timeframes = MarketTimeframe.values().map { it.code }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
