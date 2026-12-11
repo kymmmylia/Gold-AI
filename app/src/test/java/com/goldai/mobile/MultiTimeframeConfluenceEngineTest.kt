@@ -1,0 +1,115 @@
+package com.goldai.mobile
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MultiTimeframeConfluenceEngineTest {
+    private val startTimestamp = 1_700_000_000L
+
+    private fun candles(timeframeCode: String, bullish: Boolean, count: Int = 60): List<PriceCandle> {
+        val interval = MarketTimeframe.fromCode(timeframeCode)!!.intervalSeconds
+        return (0 until count).map { index ->
+            val base = if (bullish) 2_300.0 + index * 0.6 else 2_600.0 - index * 0.6
+            val open = base
+            val close = base + if (bullish) 0.35 else -0.35
+            PriceCandle(
+                timestampSeconds = startTimestamp + index * interval,
+                open = open,
+                high = maxOf(open, close) + 0.12,
+                low = minOf(open, close) - 0.12,
+                close = close,
+                volume = 10.0
+            )
+        }
+    }
+
+    private fun market(bullishTimeframes: Set<String>): Map<String, List<PriceCandle>> =
+        listOf("H4", "H1", "M30", "M15", "M5", "M1").associateWith { code ->
+            candles(code, code in bullishTimeframes)
+        }
+
+    private fun nowFor(market: Map<String, List<PriceCandle>>): Long =
+        market.values.maxOf { series ->
+            val timeframe = MarketTimeframe.values().first { tf ->
+                series.first().timestampSeconds + tf.intervalSeconds ==
+                    series.getOrNull(1)?.timestampSeconds ?: Long.MIN_VALUE
+            }
+            series.last().timestampSeconds + timeframe.intervalSeconds
+        }
+
+    @Test
+    fun alignsBullishWhenAllRequiredTimeframesAreBullish() {
+        val data = market(setOf("H4", "H1", "M30", "M15", "M5", "M1"))
+        val result = MultiTimeframeConfluenceEngine.analyze(data, nowFor(data))
+
+        assertTrue(result.isReady)
+        assertEquals(ConfluenceBias.BULLISH, result.bias)
+        assertEquals(100, result.agreementPercent)
+        assertFalse(result.conflictDetected)
+    }
+
+    @Test
+    fun alignsBearishWhenAllRequiredTimeframesAreBearish() {
+        val data = market(emptySet())
+        val result = MultiTimeframeConfluenceEngine.analyze(data, nowFor(data))
+
+        assertTrue(result.isReady)
+        assertEquals(ConfluenceBias.BEARISH, result.bias)
+        assertEquals(100, result.agreementPercent)
+        assertFalse(result.conflictDetected)
+    }
+
+    @Test
+    fun flagsConflictingBullishAndBearishTimeframeEvidence() {
+        val data = market(setOf("H4", "H1", "M30"))
+        val result = MultiTimeframeConfluenceEngine.analyze(data, nowFor(data))
+
+        assertTrue(result.isReady)
+        assertTrue(result.conflictDetected)
+        assertTrue(result.message.contains("conflict", ignoreCase = true))
+    }
+
+    @Test
+    fun requiresAllFiveCoreTimeframesButDoesNotRequireM1() {
+        val data = market(setOf("H4", "H1", "M30", "M15", "M5")) - "M1"
+        val result = MultiTimeframeConfluenceEngine.analyze(data, nowFor(data))
+
+        assertTrue(result.isReady)
+        assertEquals(5, result.readyTimeframeCount)
+        assertEquals(0, result.missingRequiredTimeframes.size)
+    }
+
+    @Test
+    fun reportsMissingCoreTimeframeWithoutInventingDirection() {
+        val data = market(setOf("H4", "H1", "M30", "M15", "M5")) - "H4"
+        val result = MultiTimeframeConfluenceEngine.analyze(data, nowFor(data))
+
+        assertFalse(result.isReady)
+        assertTrue(result.missingRequiredTimeframes.contains("H4"))
+        assertTrue(result.message.contains("H4"))
+    }
+
+    @Test
+    fun ignoresStillFormingLatestCandleInEachTimeframe() {
+        val data = market(setOf("H4", "H1", "M30", "M15", "M5", "M1")).toMutableMap()
+        val m5 = data.getValue("M5")
+        data["M5"] = m5.dropLast(1) + m5.last().copy(timestampSeconds = m5.last().timestampSeconds + 1_000L)
+        val now = nowFor(market(setOf("H4", "H1", "M30", "M15", "M5", "M1")))
+        val result = MultiTimeframeConfluenceEngine.analyze(data, now)
+        val m5Row = result.rows.first { it.timeframe == "M5" }
+
+        assertEquals(m5.size - 1, m5Row.confirmedCandleCount)
+    }
+
+    @Test
+    fun returnsAllSixTimeframeRolesInDeterministicOrder() {
+        val data = market(setOf("H4", "H1", "M30", "M15", "M5", "M1"))
+        val result = MultiTimeframeConfluenceEngine.analyze(data, nowFor(data))
+
+        assertEquals(listOf("H4", "H1", "M30", "M15", "M5", "M1"), result.rows.map { it.timeframe })
+        assertEquals("Macro context", result.rows.first().role)
+        assertEquals("Entry refinement", result.rows.last().role)
+    }
+}
