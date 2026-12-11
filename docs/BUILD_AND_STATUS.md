@@ -127,7 +127,7 @@ Implemented in source:
 - Historical validation uses a rolling out-of-sample window comprising the final 30% of loaded M5 candles, at most 36 sampled decision points and a 12-candle forward outcome horizon. Every timeframe is truncated at each historical decision time to prevent future candles from entering the signal calculation.
 - Historical outcomes distinguish wins, losses, expired setups and ambiguous same-candle stop/target touches. Gap-through-stop is treated as a loss. The hit rate is withheld until at least 30 resolved wins/losses exist.
 - M5 refresh recomputes the current signal. Multi-timeframe refresh recomputes confluence, signal and historical replay. A failed reference-data refresh invalidates a previous directional signal back to WAIT.
-- Unit tests cover timeframe-specific historical truncation, BUY target hits, SELL stop hits, ambiguous candles, gap-through-stop and insufficient history. GitHub Actions run 94 completed unit tests and APK build steps successfully for the preceding Stage 3.5 candidate; the final version-code release build remains to be run.
+- Unit tests cover timeframe-specific historical truncation, BUY target hits, SELL stop hits, ambiguous candles, gap-through-stop and insufficient history. GitHub Actions run #94 passed the initial Stage 3.5 candidate. Run #97 passed unit tests, debug APK, signed release APK and full source archive for Gold AI v0.8.1 (version code 10).
 
 Scope and limitations:
 - The inspected main branch contains no separate 28-feature quant-vector implementation or model artifact. This Stage 3.5 layer therefore uses the seven explicitly listed, existing OHLC/structure/confluence evidence groups; it does not claim to preserve or replace an unavailable 28-feature model. That model must be supplied or located before it can be integrated and audited.
@@ -136,7 +136,7 @@ Scope and limitations:
 
 ## Remaining Stage 3 work
 - Stage 3.1–3.4: implemented in the current source; phone-side retesting and ongoing data-source monitoring remain user verification.
-- Stage 3.5: signal qualification, risk planning, historical replay and UI integration implemented; final versioned APK build and integrated audit are pending.
+- Stage 3.5: signal qualification, risk planning, historical replay and UI integration implemented; v0.8.1 signed release build passed in CI run #97. Integrated audit and phone retest remain.
 - Stage 3.6: integrated regression audit, release validation and final phone retest.
 
 ## Not yet implemented
