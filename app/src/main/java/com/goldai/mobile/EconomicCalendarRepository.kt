@@ -38,6 +38,9 @@ internal object EconomicCalendarRepository {
                 BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
             }
             val array = JSONArray(body)
+            val nowMillis = System.currentTimeMillis()
+            val earliestMillis = nowMillis - 3 * 60 * 60 * 1000L
+            val latestMillis = nowMillis + 8 * 24 * 60 * 60 * 1000L
             return buildList {
                 for (i in 0 until array.length()) {
                     val item = array.optJSONObject(i) ?: continue
@@ -49,12 +52,14 @@ internal object EconomicCalendarRepository {
                     val time = runCatching { OffsetDateTime.parse(dateText).toInstant() }
                         .recoverCatching { Instant.parse(dateText) }
                         .getOrNull() ?: continue
+                    val eventMillis = time.toEpochMilli()
+                    if (eventMillis !in earliestMillis..latestMillis) continue
                     add(
                         CalendarEvent(
                             title = title,
                             currency = currency,
                             impact = impact,
-                            timestampMillis = time.toEpochMilli(),
+                            timestampMillis = eventMillis,
                             forecast = item.optString("forecast", "").ifBlank { "—" },
                             previous = item.optString("previous", "").ifBlank { "—" },
                             actual = item.optString("actual", "").ifBlank { "—" }
