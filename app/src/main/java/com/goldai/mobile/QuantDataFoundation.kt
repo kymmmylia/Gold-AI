@@ -130,15 +130,27 @@ internal object QuantDataPipeline {
         return CandleSeriesSnapshot(ordered, quality)
     }
 
-    fun aggregateFourHourCandles(hourlyCandles: List<PriceCandle>): List<PriceCandle> {
+    fun aggregateFourHourCandles(
+        hourlyCandles: List<PriceCandle>,
+        nowEpochSeconds: Long = System.currentTimeMillis() / 1_000L
+    ): List<PriceCandle> {
         return hourlyCandles
             .groupBy { it.timestampSeconds / FOUR_HOURS_SECONDS }
             .toSortedMap()
             .mapNotNull { (bucket, group) ->
-                val ordered = group.sortedBy { it.timestampSeconds }
-                if (ordered.isEmpty()) return@mapNotNull null
+                val bucketStart = bucket * FOUR_HOURS_SECONDS
+                val bucketEnd = bucketStart + FOUR_HOURS_SECONDS
+                val ordered = group.distinctBy { it.timestampSeconds }.sortedBy { it.timestampSeconds }
+                val expectedTimestamps = (0L..3L).map { bucketStart + it * 3_600L }
+
+                // Never present a partial or still-forming H4 bucket as a completed candle.
+                if (nowEpochSeconds < bucketEnd) return@mapNotNull null
+                if (ordered.size != 4 || ordered.map { it.timestampSeconds } != expectedTimestamps) {
+                    return@mapNotNull null
+                }
+
                 PriceCandle(
-                    timestampSeconds = bucket * FOUR_HOURS_SECONDS,
+                    timestampSeconds = bucketStart,
                     open = ordered.first().open,
                     high = ordered.maxOf { it.high },
                     low = ordered.minOf { it.low },
