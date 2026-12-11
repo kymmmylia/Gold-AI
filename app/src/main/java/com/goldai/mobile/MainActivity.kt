@@ -55,6 +55,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -122,6 +125,12 @@ private fun GoldAiApp() {
     var quoteLoading by remember { mutableStateOf(false) }
     var chartLoading by remember { mutableStateOf(false) }
     var newsLoading by remember { mutableStateOf(false) }
+    var multiTimeframeCandles by remember { mutableStateOf<Map<String, List<PriceCandle>>>(emptyMap()) }
+    var multiTimeframeLoading by remember { mutableStateOf(false) }
+    var multiTimeframeError by remember { mutableStateOf<String?>(null) }
+    val confluence = remember(multiTimeframeCandles) {
+        MultiTimeframeConfluenceEngine.analyze(multiTimeframeCandles)
+    }
 
     suspend fun refreshQuote() {
         quoteLoading = true
@@ -176,6 +185,36 @@ private fun GoldAiApp() {
         }
     }
 
+    suspend fun refreshMultiTimeframe() {
+        multiTimeframeLoading = true
+        try {
+            val codes = listOf("H4", "H1", "M30", "M15", "M5", "M1")
+            val results = coroutineScope {
+                codes.map { code ->
+                    async(Dispatchers.IO) {
+                        val result = try {
+                            MarketDataRepository.fetchCandleSnapshot(code).candles to null
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            emptyList<PriceCandle>() to (error.message ?: "Reference data unavailable")
+                        }
+                        code to result
+                    }
+                }.awaitAll()
+            }
+            multiTimeframeCandles = results.associate { (code, result) -> code to result.first }
+            val missing = results.filter { it.second.first.isEmpty() }.map { it.first }
+            multiTimeframeError = if (missing.isEmpty()) null else "Reference candles unavailable for: ${missing.joinToString(", ")}."
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            multiTimeframeError = error.message ?: "Unable to refresh multi-timeframe reference data."
+        } finally {
+            multiTimeframeLoading = false
+        }
+    }
+
     suspend fun refreshNews() {
         newsLoading = true
         try {
@@ -193,6 +232,7 @@ private fun GoldAiApp() {
     LaunchedEffect(Unit) {
         refreshQuote()
         refreshM5()
+        refreshMultiTimeframe()
         while (isActive) {
             delay(60_000L)
             refreshQuote()
@@ -205,6 +245,9 @@ private fun GoldAiApp() {
 
     LaunchedEffect(selectedTab) {
         if (selectedTab == "News" && newsEvents.isEmpty()) refreshNews()
+        if ((selectedTab == "Signals" || selectedTab == "Live Chart") &&
+            multiTimeframeCandles.isEmpty() && !multiTimeframeLoading
+        ) refreshMultiTimeframe()
     }
 
     LaunchedEffect(Unit) {
@@ -212,6 +255,13 @@ private fun GoldAiApp() {
             delay(5 * 60_000L)
             refreshM5()
             if (selectedTimeframe != "M5") refreshChart(selectedTimeframe)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        while (isActive) {
+            delay(10 * 60_000L)
+            refreshMultiTimeframe()
         }
     }
 
@@ -251,7 +301,18 @@ private fun GoldAiApp() {
                         onRefresh = { scope.launch { refreshQuote(); refreshM5() } },
                         onSignals = { selectedTab = "Signals" }
                     )
-                    "Signals" -> SignalsScreen(quote = quote, candles = chartCandles, timeframe = selectedTimeframe, dataQuality = chartQuality, onTimeframe = { selectedTimeframe = it }, journalEntries = journalEntries)
+                    "Signals" -> SignalsScreen(
+                        quote = quote,
+                        candles = chartCandles,
+                        timeframe = selectedTimeframe,
+                        dataQuality = chartQuality,
+                        onTimeframe = { selectedTimeframe = it },
+                        journalEntries = journalEntries,
+                        confluence = confluence,
+                        confluenceLoading = multiTimeframeLoading,
+                        confluenceError = multiTimeframeError,
+                        onRefreshConfluence = { scope.launch { refreshMultiTimeframe() } }
+                    )
                     "Live Chart" -> LiveChartScreen(
                         quote = quote,
                         candles = chartCandles,
@@ -260,7 +321,11 @@ private fun GoldAiApp() {
                         isLoading = chartLoading,
                         error = chartError,
                         onTimeframe = { selectedTimeframe = it },
-                        onRefresh = { scope.launch { refreshQuote(); refreshChart(selectedTimeframe) } }
+                        onRefresh = { scope.launch { refreshQuote(); refreshChart(selectedTimeframe) } },
+                        confluence = confluence,
+                        confluenceLoading = multiTimeframeLoading,
+                        confluenceError = multiTimeframeError,
+                        onRefreshConfluence = { scope.launch { refreshMultiTimeframe() } }
                     )
                     "Tools" -> ToolsScreen(
                         journalEntries = journalEntries,
@@ -469,7 +534,11 @@ private fun SignalsScreen(
     timeframe: String,
     dataQuality: CandleDataQuality?,
     onTimeframe: (String) -> Unit,
-    journalEntries: List<PaperTrade>
+    journalEntries: List<PaperTrade>,
+    confluence: MultiTimeframeConfluenceSnapshot,
+    confluenceLoading: Boolean,
+    confluenceError: String?,
+    onRefreshConfluence: () -> Unit
 ) {
     val context = PriceActionContextEngine.summarize(candles)
     val structure = remember(candles, timeframe) {
@@ -509,6 +578,7 @@ private fun SignalsScreen(
                 Text("Not generated — setup qualification is pending.", color = White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
             }
         }
+        MultiTimeframeConfluenceCard(confluence, confluenceLoading, confluenceError, onRefreshConfluence)
         DataQualityCard(dataQuality)
         MarketStructureCard(structure)
         PriceZonesCard(zones)
@@ -530,7 +600,11 @@ private fun LiveChartScreen(
     isLoading: Boolean,
     error: String?,
     onTimeframe: (String) -> Unit,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    confluence: MultiTimeframeConfluenceSnapshot,
+    confluenceLoading: Boolean,
+    confluenceError: String?,
+    onRefreshConfluence: () -> Unit
 ) {
     val zones = remember(candles, timeframe) {
         PriceZoneEngine.analyze(candles, timeframe)
@@ -595,6 +669,7 @@ private fun LiveChartScreen(
                 Text("Source: XAUS public chart API. Some intervals are proxy-based and may be delayed; this is not a broker execution chart.", color = Muted, fontSize = 8.sp)
             }
         }
+        MultiTimeframeConfluenceCard(confluence, confluenceLoading, confluenceError, onRefreshConfluence)
         DataQualityCard(dataQuality)
         MarketStructureCard(structure)
         PriceZonesCard(zones)
@@ -607,6 +682,62 @@ private fun LiveChartScreen(
                     MiniMetric("VOLATILITY", context?.volatility ?: "—", Modifier.weight(1f))
                 }
                 Text("No EMA, RSI or MACD. Chart overlays are contextual OHLC analysis, not trade execution instructions.", color = Muted, fontSize = 8.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MultiTimeframeConfluenceCard(
+    snapshot: MultiTimeframeConfluenceSnapshot,
+    isLoading: Boolean,
+    error: String?,
+    onRefresh: () -> Unit
+) {
+    CardSurface {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("MULTI-TIMEFRAME CONFLUENCE", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text("H4 / H1 macro • M30 / M15 confirm • M5 setup • M1 refine", color = Muted, fontSize = 7.sp)
+                }
+                StatusTag(
+                    when {
+                        snapshot.conflictDetected -> "CONFLICT"
+                        snapshot.isReady -> "ANALYZED"
+                        isLoading -> "LOADING"
+                        else -> "PARTIAL"
+                    },
+                    snapshot.isReady && !snapshot.conflictDetected
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MiniMetric("BIAS", snapshot.bias.label.uppercase(), Modifier.weight(1f))
+                MiniMetric("AGREEMENT", if (snapshot.isReady) "${snapshot.agreementPercent}%" else "—", Modifier.weight(1f))
+                MiniMetric("READY TF", "${snapshot.readyTimeframeCount}/6", Modifier.weight(1f))
+            }
+            Text(snapshot.message, color = White, fontSize = 9.sp, fontWeight = FontWeight.Medium)
+            HorizontalDivider(color = Border)
+            snapshot.rows.forEach { row ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("${row.timeframe}  •  ${row.role}", color = White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            "Structure ${row.structureBias.label}  •  OHLC ${row.priceActionTrend}  •  FVG/OB ${row.activeBullishZones}/${row.activeBearishZones}",
+                            color = Muted,
+                            fontSize = 7.sp
+                        )
+                    }
+                    StatusTag(
+                        if (!row.isReady) "WAITING" else row.direction.label.uppercase(),
+                        row.isReady && row.direction == ConfluenceBias.BULLISH
+                    )
+                }
+            }
+            if (error != null) Text(error, color = Warning, fontSize = 8.sp)
+            Text(snapshot.warning, color = Muted, fontSize = 7.sp)
+            TextButton(onClick = onRefresh, modifier = Modifier.align(Alignment.End)) {
+                Text(if (isLoading) "REFRESHING…" else "↻ REFRESH TIMEFRAMES", color = Gold, fontSize = 8.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
