@@ -11,14 +11,25 @@ class MultiTimeframeConfluenceEngineTest {
     private fun candles(timeframeCode: String, bullish: Boolean, count: Int = 60): List<PriceCandle> {
         val interval = MarketTimeframe.fromCode(timeframeCode)!!.intervalSeconds
         return (0 until count).map { index ->
-            val base = if (bullish) 2_300.0 + index * 0.6 else 2_600.0 - index * 0.6
+            val direction = if (bullish) 1.0 else -1.0
+            val wave = when (index % 8) {
+                0 -> 0.0
+                1 -> 0.8
+                2 -> 1.4
+                3 -> 0.8
+                4 -> 0.0
+                5 -> -0.8
+                6 -> -1.4
+                else -> -0.8
+            }
+            val base = (if (bullish) 2_300.0 else 2_600.0) + direction * index * 0.8 + wave
             val open = base
-            val close = base + if (bullish) 0.35 else -0.35
+            val close = base + direction * 0.15
             PriceCandle(
                 timestampSeconds = now - (count - index) * interval,
                 open = open,
-                high = maxOf(open, close) + 0.12,
-                low = minOf(open, close) - 0.12,
+                high = maxOf(open, close) + 0.2,
+                low = minOf(open, close) - 0.2,
                 close = close,
                 volume = 10.0
             )
