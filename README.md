@@ -43,3 +43,8 @@ Open **Actions → Gold AI Android APK**. A push to `main` starts a build automa
 - `Gold-AI-full-source` (complete source ZIP)
 
 All standard Android compilation is done with GitHub Actions; no laptop or paid build service is required.
+
+
+## Release verification
+
+A fresh GitHub Actions build is triggered by this commit after the repository signing secrets were reported as configured. Use the `Gold-AI-release-apk` artifact only when the workflow confirms the signed release build succeeded; the debug artifact is for testing and is not the update-safe release channel.
