@@ -256,8 +256,8 @@ internal object MarketStructureEngine {
         }
 
         val liquidityPools = buildLiquidityPools(
-            highs = confirmedHighs,
-            lows = confirmedLows,
+            highs = confirmedHighs.filter { it.index !in brokenHighIndices && it.index !in sweptHighIndices },
+            lows = confirmedLows.filter { it.index !in brokenLowIndices && it.index !in sweptLowIndices },
             candles = completed
         )
         val ready = completed.size >= MINIMUM_CONFIRMED_CANDLES &&
