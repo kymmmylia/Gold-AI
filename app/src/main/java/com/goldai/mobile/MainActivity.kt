@@ -731,6 +731,11 @@ private fun MultiTimeframeConfluenceCard(
                             color = Muted,
                             fontSize = 7.sp
                         )
+                        Text(
+                            "${row.latestEventLabel}  •  ${row.latestSweepLabel}  •  ${row.dataFreshness.name}",
+                            color = Muted.copy(alpha = 0.82f),
+                            fontSize = 7.sp
+                        )
                     }
                     StatusTag(
                         if (!row.isReady) "WAITING" else row.direction.label.uppercase(),
