@@ -447,6 +447,10 @@ private fun SignalsScreen(
             }
         }
         DataQualityCard(dataQuality)
+        val structure = remember(candles, timeframe) {
+            MarketStructureEngine.analyze(candles, timeframe)
+        }
+        MarketStructureCard(structure)
         CardSurface {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -530,6 +534,10 @@ private fun LiveChartScreen(
             }
         }
         DataQualityCard(dataQuality)
+        val structure = remember(candles, timeframe) {
+            MarketStructureEngine.analyze(candles, timeframe)
+        }
+        MarketStructureCard(structure)
         val context = PriceActionContextEngine.summarize(candles)
         CardSurface {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -540,6 +548,87 @@ private fun LiveChartScreen(
                     MiniMetric("RANGE", context?.let { price(it.rangeLow) + " – " + price(it.rangeHigh) } ?: "—", Modifier.weight(1f))
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun MarketStructureCard(snapshot: MarketStructureSnapshot) {
+    CardSurface {
+        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("MARKET STRUCTURE", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text(
+                        "${snapshot.timeframe} • ${snapshot.confirmedCandleCount} completed candles",
+                        color = Muted,
+                        fontSize = 8.sp
+                    )
+                }
+                StatusTag(snapshot.bias.label.uppercase(), snapshot.bias == StructureBias.BULLISH)
+            }
+            Text(snapshot.message, color = Muted, fontSize = 9.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                MiniMetric(
+                    "LAST SWING HIGH",
+                    snapshot.swingHighs.lastOrNull()?.price?.let { price(it) } ?: "—",
+                    Modifier.weight(1f)
+                )
+                MiniMetric(
+                    "LAST SWING LOW",
+                    snapshot.swingLows.lastOrNull()?.price?.let { price(it) } ?: "—",
+                    Modifier.weight(1f)
+                )
+            }
+            HorizontalDivider(color = Border)
+            Text("LATEST STRUCTURE EVENT", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            val event = snapshot.latestEvent
+            if (event == null) {
+                Text("No confirmed BOS / CHoCH close-cross in the loaded window.", color = White, fontSize = 9.sp)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StatusTag(event.type.name.replace("_", " "), event.direction == StructureDirection.BULLISH)
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        "${event.direction.label} • ${price(event.level)}",
+                        color = White,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+            HorizontalDivider(color = Border)
+            Text("LIQUIDITY LEVELS", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            if (snapshot.liquidityPools.isEmpty()) {
+                Text("Waiting for confirmed swing levels.", color = Muted, fontSize = 9.sp)
+            } else {
+                snapshot.liquidityPools.take(4).forEach { pool ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(
+                                "${pool.classification.label.uppercase()} ${pool.side.shortLabel}",
+                                color = White,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text("${pool.touches} confirmed swing touch(es)", color = Muted, fontSize = 7.sp)
+                        }
+                        Text(price(pool.price), color = GoldBright, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            snapshot.latestSweep?.let { sweep ->
+                Text(
+                    "Latest sweep candidate: ${sweep.side.shortLabel} at ${price(sweep.level)} (wick ${price(sweep.wickExtreme)})",
+                    color = Teal,
+                    fontSize = 8.sp
+                )
+            }
+            Text(snapshot.warning, color = Muted, fontSize = 7.sp)
         }
     }
 }
