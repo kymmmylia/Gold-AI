@@ -451,6 +451,10 @@ private fun SignalsScreen(
             MarketStructureEngine.analyze(candles, timeframe)
         }
         MarketStructureCard(structure)
+        val zones = remember(candles, timeframe) {
+            PriceZoneEngine.analyze(candles, timeframe)
+        }
+        PriceZonesCard(zones)
         CardSurface {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -512,6 +516,9 @@ private fun LiveChartScreen(
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Timeframes.forEach { TabPill(it, timeframe == it) { onTimeframe(it) } }
         }
+        val zones = remember(candles, timeframe) {
+            PriceZoneEngine.analyze(candles, timeframe)
+        }
         CardSurface {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -521,10 +528,11 @@ private fun LiveChartScreen(
                     TextButton(onClick = onRefresh) { Text("↻ Refresh", color = Gold, fontSize = 10.sp) }
                 }
                 when {
-                    candles.isNotEmpty() -> CandleChart(candles)
+                    candles.isNotEmpty() -> CandleChart(candles, zones.activeZones)
                     isLoading -> ChartPlaceholder("LOADING $timeframe DATA…")
                     else -> ChartPlaceholder(error ?: "CHART DATA UNAVAILABLE")
                 }
+                Text("Overlay: active FVG bands and candidate OB outlines; historical candles remain visible.", color = Muted, fontSize = 7.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     MiniMetric("HIGH", candles.maxOfOrNull { it.high }?.let { price(it) } ?: "—", Modifier.weight(1f))
                     MiniMetric("LOW", candles.minOfOrNull { it.low }?.let { price(it) } ?: "—", Modifier.weight(1f))
@@ -538,6 +546,7 @@ private fun LiveChartScreen(
             MarketStructureEngine.analyze(candles, timeframe)
         }
         MarketStructureCard(structure)
+        PriceZonesCard(zones)
         val context = PriceActionContextEngine.summarize(candles)
         CardSurface {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -634,6 +643,85 @@ private fun MarketStructureCard(snapshot: MarketStructureSnapshot) {
 }
 
 @Composable
+private fun PriceZonesCard(snapshot: PriceZoneSnapshot) {
+    CardSurface {
+        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("FVG & ORDER BLOCKS", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text(
+                        "${snapshot.timeframe} • ${snapshot.confirmedCandleCount} completed candles",
+                        color = Muted,
+                        fontSize = 8.sp
+                    )
+                }
+                StatusTag(
+                    if (snapshot.isReady) "ANALYZED" else "BUILDING",
+                    snapshot.isReady
+                )
+            }
+            Text(snapshot.message, color = Muted, fontSize = 9.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MiniMetric("DISPLACEMENTS", snapshot.displacements.size.toString(), Modifier.weight(1f))
+                MiniMetric(
+                    "ACTIVE FVG",
+                    snapshot.fairValueGaps.count { it.isActive }.toString(),
+                    Modifier.weight(1f)
+                )
+                MiniMetric(
+                    "ACTIVE OB",
+                    snapshot.orderBlocks.count { it.isActive }.toString(),
+                    Modifier.weight(1f)
+                )
+            }
+            HorizontalDivider(color = Border)
+            Text("LATEST FAIR VALUE GAP", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            PriceZoneRow("FVG", snapshot.latestFairValueGap)
+            HorizontalDivider(color = Border)
+            Text("LATEST ORDER BLOCK CANDIDATE", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            PriceZoneRow("OB", snapshot.latestOrderBlock)
+            snapshot.displacements.lastOrNull()?.let { event ->
+                Text(
+                    "Latest displacement: ${event.direction.label} • range/ATR ${"%.2f".format(Locale.US, event.candleRange / event.referenceAtr)}× • body ${"%.0f".format(Locale.US, event.bodyToRangeRatio * 100)}%",
+                    color = GoldBright,
+                    fontSize = 8.sp
+                )
+            }
+            Text(snapshot.warning, color = Muted, fontSize = 7.sp)
+            Text("Zone labels are analytical context only. No BUY/SELL signal is generated.", color = Warning, fontSize = 7.sp)
+        }
+    }
+}
+
+@Composable
+private fun PriceZoneRow(label: String, zone: PriceZone?) {
+    if (zone == null) {
+        Text("No confirmed ${label} candidate in the loaded window.", color = Muted, fontSize = 9.sp)
+        return
+    }
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                "${zone.direction.label} • ${price(zone.lowerPrice)} – ${price(zone.upperPrice)}",
+                color = if (zone.direction == ZoneDirection.BULLISH) Teal else Red,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                "Created ${Instant.ofEpochSecond(zone.createdTimestampSeconds).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("dd MMM HH:mm", Locale.US))}",
+                color = Muted,
+                fontSize = 7.sp
+            )
+        }
+        StatusTag(zone.status.label.uppercase(), zone.isActive)
+    }
+}
+
+@Composable
 private fun DataQualityCard(quality: CandleDataQuality?) {
     CardSurface {
         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -671,7 +759,7 @@ private fun DataQualityCard(quality: CandleDataQuality?) {
 }
 
 @Composable
-private fun CandleChart(candles: List<PriceCandle>) {
+private fun CandleChart(candles: List<PriceCandle>, zones: List<PriceZone>) {
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
@@ -694,6 +782,67 @@ private fun CandleChart(candles: List<PriceCandle>) {
             val yLine = priceHeight * line / 4f
             drawLine(Color(0xFF1A3540), Offset(0f, yLine), Offset(size.width, yLine), 1f)
         }
+
+        zones.filter { it.isActive && it.upperPrice >= minPrice && it.lowerPrice <= maxPrice }
+            .sortedByDescending { it.createdTimestampSeconds }
+            .take(4)
+            .forEach { zone ->
+                val foundIndex = visible.indexOfFirst { it.timestampSeconds >= zone.startTimestampSeconds }
+                val startIndex = when {
+                    foundIndex >= 0 -> foundIndex
+                    zone.startTimestampSeconds < visible.first().timestampSeconds -> 0
+                    else -> -1
+                }
+                if (startIndex >= 0) {
+                    val zoneColor = when (zone.kind) {
+                        PriceZoneKind.FAIR_VALUE_GAP ->
+                            if (zone.direction == ZoneDirection.BULLISH) Teal else Red
+                        PriceZoneKind.ORDER_BLOCK ->
+                            if (zone.direction == ZoneDirection.BULLISH) GoldBright else Warning
+                    }
+                    val top = minOf(y(zone.upperPrice), y(zone.lowerPrice))
+                    val bottom = maxOf(y(zone.upperPrice), y(zone.lowerPrice))
+                    val rectTop = top.coerceIn(0f, priceHeight)
+                    val rectBottom = bottom.coerceIn(0f, priceHeight)
+                    val left = spacing * startIndex
+                    val zoneSize = Size(
+                        (size.width - left).coerceAtLeast(1f),
+                        (rectBottom - rectTop).coerceAtLeast(1f)
+                    )
+                    if (zone.kind == PriceZoneKind.FAIR_VALUE_GAP) {
+                        drawRect(
+                            color = zoneColor.copy(alpha = 0.10f),
+                            topLeft = Offset(left, rectTop),
+                            size = zoneSize
+                        )
+                        drawLine(
+                            zoneColor.copy(alpha = 0.72f),
+                            Offset(left, rectTop),
+                            Offset(size.width, rectTop),
+                            1f
+                        )
+                        drawLine(
+                            zoneColor.copy(alpha = 0.72f),
+                            Offset(left, rectBottom),
+                            Offset(size.width, rectBottom),
+                            1f
+                        )
+                    } else {
+                        drawRect(
+                            color = zoneColor.copy(alpha = 0.055f),
+                            topLeft = Offset(left, rectTop),
+                            size = zoneSize
+                        )
+                        drawRect(
+                            color = zoneColor.copy(alpha = 0.72f),
+                            topLeft = Offset(left, rectTop),
+                            size = zoneSize,
+                            style = Stroke(width = 1f)
+                        )
+                    }
+                }
+            }
+
         visible.forEachIndexed { index, candle ->
             val x = spacing * index + spacing / 2f
             val up = candle.close >= candle.open
