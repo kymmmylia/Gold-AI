@@ -162,6 +162,17 @@ private fun GoldAiApp() {
             val snapshot = withContext(Dispatchers.IO) { MarketDataRepository.fetchCandleSnapshot("M5") }
             m5Candles = snapshot.candles
             m5Quality = snapshot.quality
+            if (multiTimeframeCandles.isNotEmpty()) {
+                val refreshedTimeframes = multiTimeframeCandles + ("M5" to snapshot.candles)
+                multiTimeframeCandles = refreshedTimeframes
+                val analysis = withContext(Dispatchers.Default) {
+                    val currentConfluence = MultiTimeframeConfluenceEngine.analyze(refreshedTimeframes)
+                    val currentSignal = SignalQualificationEngine.evaluate(refreshedTimeframes, currentConfluence)
+                    currentConfluence to currentSignal
+                }
+                confluence = analysis.first
+                qualifiedSignal = analysis.second
+            }
             if (selectedTimeframe == "M5") {
                 chartCandles = snapshot.candles
                 chartQuality = snapshot.quality
