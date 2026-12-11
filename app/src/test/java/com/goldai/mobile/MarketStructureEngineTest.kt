@@ -46,7 +46,7 @@ class MarketStructureEngineTest {
         )
 
         assertEquals(candles.size - 1, result.confirmedCandleCount)
-        assertFalse(result.swingHighs.any { it.index == candles.lastIndex })
+        assertFalse(result.swingHighs.any { it.index == candles.lastIndex - 2 })
     }
 
     @Test
