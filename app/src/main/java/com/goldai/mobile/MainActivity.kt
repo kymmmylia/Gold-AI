@@ -536,7 +536,7 @@ private fun LiveChartScreen(
                 Text("PRICE ACTION CONTEXT", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     MiniMetric("STRUCTURE", context?.trend ?: "—", Modifier.weight(1f))
-                    MiniMetric("MOMENTUM", context?.momentum ?: "—")
+                    MiniMetric("MOMENTUM", context?.momentum ?: "—", Modifier.weight(1f))
                     MiniMetric("RANGE", context?.let { price(it.rangeLow) + " – " + price(it.rangeHigh) } ?: "—", Modifier.weight(1f))
                 }
             }
