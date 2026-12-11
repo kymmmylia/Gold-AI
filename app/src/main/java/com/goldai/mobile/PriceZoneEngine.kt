@@ -212,7 +212,7 @@ internal object PriceZoneEngine {
             .map { it.zone }
             .distinctBy { it.id }
             .takeLast(MAX_ZONES_PER_KIND)
-        val displacements = displacementByIndex.values.takeLast(MAX_DISPLACEMENTS)
+        val displacements = displacementByIndex.values.toList().takeLast(MAX_DISPLACEMENTS)
 
         val message = when {
             !ready -> "Waiting for at least $MINIMUM_CONFIRMED_CANDLES completed candles. Any detected zones remain provisional."
