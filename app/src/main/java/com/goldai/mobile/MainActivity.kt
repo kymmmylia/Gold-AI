@@ -398,9 +398,9 @@ private fun OutlookScreen(
                 fontSize = 11.sp
             )
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                InsightTile("TREND", context?.trend ?: "—", context?.trend == "Bullish")
-                InsightTile("MOMENTUM", context?.momentum ?: "—", context?.momentum == "Strong")
-                InsightTile("VOLATILITY", context?.volatility ?: "—", context?.volatility == "High")
+                InsightTile("TREND", context?.trend ?: "—", context?.trend == "Bullish", Modifier.weight(1f))
+                InsightTile("MOMENTUM", context?.momentum ?: "—", context?.momentum == "Strong", Modifier.weight(1f))
+                InsightTile("VOLATILITY", context?.volatility ?: "—", context?.volatility == "High", Modifier.weight(1f))
             }
             Text("Context uses recent raw OHLC price movement and candle ranges; no EMA, RSI or MACD.", color = Muted, fontSize = 8.sp)
         }
@@ -817,7 +817,7 @@ private fun TradeRow(trade: PaperTrade, onOutcome: ((Long, Boolean) -> Unit)?) {
             } else if (onOutcome != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     OutlinedButton(onClick = { onOutcome(trade.id, true) }, modifier = Modifier.weight(1f)) { Text("Mark Win", color = Teal, fontSize = 10.sp) }
-                    OutlinedButton(onClick = { onOutcome(trade.id, false) }, modifier = Modifier.weight(1f) { Text("Mark Loss", color = Red, fontSize = 10.sp) }
+                    OutlinedButton(onClick = { onOutcome(trade.id, false) }, modifier = Modifier.weight(1f)) { Text("Mark Loss", color = Red, fontSize = 10.sp) }
                 }
             }
             Text(formatDate(trade.createdAt), color = Muted, fontSize = 8.sp)
@@ -1017,9 +1017,9 @@ private fun MiniMetric(label: String, value: String) {
 }
 
 @Composable
-private fun InsightTile(label: String, value: String, positive: Boolean) {
+private fun InsightTile(label: String, value: String, positive: Boolean, modifier: Modifier = Modifier) {
     Surface(
-        modifier = Modifier.weight(1f),
+        modifier = modifier,
         color = PanelAlt,
         shape = RoundedCornerShape(10.dp),
         border = androidx.compose.foundation.BorderStroke(0.6.dp, Border)
@@ -1103,9 +1103,8 @@ private fun CardSurface(content: @Composable () -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = Panel),
         shape = RoundedCornerShape(16.dp),
-        border = androidx.compose.foundation.BorderStroke(0.7.dp, Border),
-        content = content
-    )
+        border = androidx.compose.foundation.BorderStroke(0.7.dp, Border)
+    ) { content() }
 }
 
 private fun number(value: String): Double = value.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0
