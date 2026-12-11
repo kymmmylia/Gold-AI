@@ -4,7 +4,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.4.1` (versionCode 5)
+- Version: `0.5.0` (versionCode 6)
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
@@ -27,6 +27,17 @@ Android-first XAUUSD market-analysis and paper-research app.
 - Automated JUnit tests run in GitHub Actions before APK compilation.
 - Responsive metric rows are constrained for narrow phone screens. Freshness labels describe candle timestamp age and are not a signal-freshness guarantee.
 - This foundation does not generate trading signals and does not claim broker-grade tick data.
+
+## Stage 3.2 — Market structure and liquidity
+
+- Confirms swing highs and lows only after two completed candles to the right of each pivot; still-forming candles are excluded.
+- Detects BOS, CHoCH and initial structure breaks only when a completed candle close crosses a previously confirmed swing level.
+- Establishes an initial bullish/bearish bias from higher-high/higher-low or lower-high/lower-low sequences; subsequent bias changes require a confirmed opposing close-break.
+- Maps external swing extremes and internal repeated swing-level clusters as buy-side (BSL) and sell-side (SSL) liquidity proxies. Cluster tolerance adapts to recent median candle range.
+- Flags candidate liquidity sweeps when a wick trades beyond a confirmed level and the candle closes back through it.
+- Shows the structure bias, latest confirmed event, swing levels, liquidity pools and latest sweep candidate in Signals and Live Chart.
+- Unit tests cover pivot confirmation, incomplete-candle exclusion, BOS/CHoCH sequencing, wick sweeps, internal/external pools and insufficient history.
+- This is deterministic OHLC price-action analysis, not order-book liquidity, a qualified BUY/SELL engine, or proof of predictive performance. Signal qualification remains disabled.
 
 ## Data sources and limitations
 
@@ -59,7 +70,9 @@ All standard Android compilation is done with GitHub Actions; no laptop or paid 
 ## Development status
 
 - Stage 3.1: quantitative candle-data foundation and diagnostics.
-- Stage 3.2 onward: market structure, liquidity, price zones, multi-timeframe confluence, signal scoring and validation are not yet implemented.
+- Stage 3.2: confirmed swing structure, BOS/CHoCH, internal/external liquidity proxies and wick-sweep candidates.
+- Stage 3.3 onward: FVG/order-block/displacement zones, multi-timeframe confluence, signal scoring and historical validation are not yet implemented.
+- The current repository does not expose a separate 28-feature signal-vector implementation; Stage 3.2 is an OHLC structure layer. Any previously specified 28-feature model must be located and integrated before signal scoring is enabled.
 
 ## Release verification
 
