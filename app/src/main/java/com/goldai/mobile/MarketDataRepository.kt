@@ -29,7 +29,7 @@ internal data class PriceCandle(
 
 internal object MarketDataRepository {
     private const val BASE_URL = "https://xaus.com"
-    private const val USER_AGENT = "GoldAI-Android/0.3.0"
+    private const val USER_AGENT = "GoldAI-Android/0.4.0"
 
     fun fetchSpotQuote(): SpotQuote {
         val json = getJson("/api/v1/spot?compact=1")
@@ -53,15 +53,24 @@ internal object MarketDataRepository {
             throw IOException("The provider response has no price timestamp.")
         }
 
+        val now = Instant.now()
+        val parsedAsOf = runCatching { Instant.parse(asOf) }.getOrNull()
+        if (parsedAsOf != null && parsedAsOf.isAfter(now.plusSeconds(120L))) {
+            throw IOException("The gold-price timestamp is unexpectedly in the future.")
+        }
         val providerAge = dataState.optLong("age_seconds", -1L).takeIf { it >= 0L }
-        val localAge = runCatching {
-            Duration.between(Instant.parse(asOf), Instant.now()).seconds.coerceAtLeast(0L)
-        }.getOrNull()
+        val localAge = parsedAsOf?.let {
+            Duration.between(it, now).seconds.coerceAtLeast(0L)
+        }
         val age = listOfNotNull(providerAge, localAge).maxOrNull()
         val generatedAt = json.optString("updated_at", "")
-        val responseAge = runCatching {
-            Duration.between(Instant.parse(generatedAt), Instant.now()).seconds.coerceAtLeast(0L)
-        }.getOrNull()
+        val parsedGeneratedAt = runCatching { Instant.parse(generatedAt) }.getOrNull()
+        if (parsedGeneratedAt != null && parsedGeneratedAt.isAfter(now.plusSeconds(120L))) {
+            throw IOException("The market-data response timestamp is unexpectedly in the future.")
+        }
+        val responseAge = parsedGeneratedAt?.let {
+            Duration.between(it, now).seconds.coerceAtLeast(0L)
+        }
         val fresh = providerStatus == "fresh" && age != null && age <= 90L &&
             (responseAge == null || responseAge <= 180L)
 
@@ -81,16 +90,25 @@ internal object MarketDataRepository {
 
     fun fetchFiveMinuteCandles(): List<PriceCandle> = fetchCandles("M5")
 
-    fun fetchCandles(timeframe: String): List<PriceCandle> {
-        val request = when (timeframe.uppercase()) {
-            "M1" -> ChartRequest("1m", "1d", false)
-            "M5" -> ChartRequest("5m", "5d", false)
-            "M15" -> ChartRequest("15m", "5d", false)
-            "M30" -> ChartRequest("30m", "1mo", false)
-            "H1" -> ChartRequest("1h", "3mo", false)
-            "H4" -> ChartRequest("1h", "3mo", true)
-            "D1" -> ChartRequest("1d", "1y", false)
-            else -> ChartRequest("5m", "5d", false)
+    fun fetchCandles(timeframe: String): List<PriceCandle> =
+        fetchCandleSnapshot(timeframe).candles
+
+    fun fetchCandleSnapshot(timeframeCode: String): CandleSeriesSnapshot {
+        val timeframe = MarketTimeframe.fromCode(timeframeCode)
+            ?: throw IOException("Unsupported chart timeframe: $timeframeCode")
+        val sourceTimeframe = if (timeframe == MarketTimeframe.H4) {
+            MarketTimeframe.H1
+        } else {
+            timeframe
+        }
+        val request = when (timeframe) {
+            MarketTimeframe.M1 -> ChartRequest("1m", "1d")
+            MarketTimeframe.M5 -> ChartRequest("5m", "5d")
+            MarketTimeframe.M15 -> ChartRequest("15m", "5d")
+            MarketTimeframe.M30 -> ChartRequest("30m", "1mo")
+            MarketTimeframe.H1 -> ChartRequest("1h", "3mo")
+            MarketTimeframe.H4 -> ChartRequest("1h", "3mo")
+            MarketTimeframe.D1 -> ChartRequest("1d", "1y")
         }
         val json = getJson(
             "/api/v1/chart?symbol=xau&range=${request.range}&interval=${request.interval}"
@@ -98,50 +116,45 @@ internal object MarketDataRepository {
         val points = json.optJSONArray("points")
             ?: throw IOException("The chart provider returned no candle list.")
 
-        val candles = buildList {
+        val rawCandles = buildList {
             for (index in 0 until points.length()) {
                 val point = points.optJSONObject(index) ?: continue
-                val candle = PriceCandle(
-                    timestampSeconds = point.optLong("t", 0L),
-                    open = point.optDouble("o", Double.NaN),
-                    high = point.optDouble("h", Double.NaN),
-                    low = point.optDouble("l", Double.NaN),
-                    close = point.optDouble("c", Double.NaN),
-                    volume = point.optDouble("v", 0.0)
-                )
-                val validNumbers = candle.open.isFinite() && candle.high.isFinite() &&
-                    candle.low.isFinite() && candle.close.isFinite()
-                if (
-                    candle.timestampSeconds > 0L && validNumbers &&
-                    candle.open > 0.0 && candle.high > 0.0 && candle.low > 0.0 &&
-                    candle.close > 0.0 && candle.volume.isFinite() &&
-                    candle.high >= maxOf(candle.open, candle.close, candle.low) &&
-                    candle.low <= minOf(candle.open, candle.close, candle.high)
-                ) {
-                    add(candle)
-                }
-            }
-        }.sortedBy { it.timestampSeconds }
-
-        val normalized = if (request.aggregateFourHours) aggregateFourHourCandles(candles) else candles
-        return normalized.takeLast(1500)
-    }
-
-    private fun aggregateFourHourCandles(hourly: List<PriceCandle>): List<PriceCandle> {
-        return hourly.groupBy { it.timestampSeconds / 14_400L }
-            .toSortedMap()
-            .mapNotNull { (bucket, group) ->
-                val ordered = group.sortedBy { it.timestampSeconds }
-                if (ordered.isEmpty()) return@mapNotNull null
-                PriceCandle(
-                    timestampSeconds = bucket * 14_400L,
-                    open = ordered.first().open,
-                    high = ordered.maxOf { it.high },
-                    low = ordered.minOf { it.low },
-                    close = ordered.last().close,
-                    volume = ordered.sumOf { it.volume }
+                add(
+                    PriceCandle(
+                        timestampSeconds = point.optLong("t", 0L),
+                        open = point.optDouble("o", Double.NaN),
+                        high = point.optDouble("h", Double.NaN),
+                        low = point.optDouble("l", Double.NaN),
+                        close = point.optDouble("c", Double.NaN),
+                        volume = point.optDouble("v", 0.0)
+                    )
                 )
             }
+        }
+
+        val sourceSnapshot = QuantDataPipeline.prepare(rawCandles, sourceTimeframe)
+        val analysisCandles = if (timeframe == MarketTimeframe.H4) {
+            QuantDataPipeline.aggregateFourHourCandles(sourceSnapshot.candles)
+        } else {
+            sourceSnapshot.candles
+        }
+        val analysisSnapshot = QuantDataPipeline.prepare(analysisCandles, timeframe)
+        val combinedQuality = if (timeframe == MarketTimeframe.H4) {
+            analysisSnapshot.quality.copy(
+                sourceCandlesReceived = sourceSnapshot.quality.sourceCandlesReceived,
+                validSourceCandles = sourceSnapshot.quality.validSourceCandles,
+                rejectedSourceCandles = sourceSnapshot.quality.rejectedSourceCandles,
+                duplicateSourceCandles = sourceSnapshot.quality.duplicateSourceCandles,
+                warnings = (sourceSnapshot.quality.warnings + analysisSnapshot.quality.warnings).distinct()
+            )
+        } else {
+            analysisSnapshot.quality
+        }
+
+        return analysisSnapshot.copy(
+            candles = analysisSnapshot.candles.takeLast(1_500),
+            quality = combinedQuality
+        )
     }
 
     private fun getJson(path: String): JSONObject {
@@ -177,7 +190,6 @@ internal object MarketDataRepository {
 
     private data class ChartRequest(
         val interval: String,
-        val range: String,
-        val aggregateFourHours: Boolean
+        val range: String
     )
 }
