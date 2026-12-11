@@ -382,9 +382,9 @@ private fun OutlookScreen(
             }
             HorizontalDivider(color = Border)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                MiniMetric("24H HIGH", dayHigh?.let { price(it) } ?: "—")
-                MiniMetric("24H LOW", dayLow?.let { price(it) } ?: "—")
-                MiniMetric("SPREAD", "N/A")
+                MiniMetric("24H HIGH", dayHigh?.let { price(it) } ?: "—", Modifier.weight(1f))
+                MiniMetric("24H LOW", dayLow?.let { price(it) } ?: "—", Modifier.weight(1f))
+                MiniMetric("SPREAD", "N/A", Modifier.weight(1f))
             }
             Text("Spread is not supplied by the public spot feed. Values are not Market4You bid/ask prices.", color = Muted, fontSize = 8.sp)
             Button(onClick = onRefresh, modifier = Modifier.fillMaxWidth()) {
@@ -467,9 +467,9 @@ private fun SignalsScreen(
                 HorizontalDivider(color = Border)
                 val context = PriceActionContextEngine.summarize(candles)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    MiniMetric("TREND", context?.trend ?: "—")
-                    MiniMetric("MOMENTUM", context?.momentum ?: "—")
-                    MiniMetric("VOLATILITY", context?.volatility ?: "—")
+                    MiniMetric("TREND", context?.trend ?: "—", Modifier.weight(1f))
+                    MiniMetric("MOMENTUM", context?.momentum ?: "—", Modifier.weight(1f))
+                    MiniMetric("VOLATILITY", context?.volatility ?: "—", Modifier.weight(1f))
                 }
                 MiniMetric("ENTRY / SL / TP", "Not generated — awaiting Stage 3 validation")
             }
@@ -522,9 +522,9 @@ private fun LiveChartScreen(
                     else -> ChartPlaceholder(error ?: "CHART DATA UNAVAILABLE")
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    MiniMetric("HIGH", candles.maxOfOrNull { it.high }?.let { price(it) } ?: "—")
-                    MiniMetric("LOW", candles.minOfOrNull { it.low }?.let { price(it) } ?: "—")
-                    MiniMetric("CANDLES", candles.size.toString())
+                    MiniMetric("HIGH", candles.maxOfOrNull { it.high }?.let { price(it) } ?: "—", Modifier.weight(1f))
+                    MiniMetric("LOW", candles.minOfOrNull { it.low }?.let { price(it) } ?: "—", Modifier.weight(1f))
+                    MiniMetric("CANDLES", candles.size.toString(), Modifier.weight(1f))
                 }
                 Text("Source: XAUS public chart API. Some intervals are proxy-based and may be delayed; not a broker execution chart.", color = Muted, fontSize = 8.sp)
             }
@@ -535,9 +535,9 @@ private fun LiveChartScreen(
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("PRICE ACTION CONTEXT", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    MiniMetric("STRUCTURE", context?.trend ?: "—")
+                    MiniMetric("STRUCTURE", context?.trend ?: "—", Modifier.weight(1f))
                     MiniMetric("MOMENTUM", context?.momentum ?: "—")
-                    MiniMetric("RANGE", context?.let { price(it.rangeLow) + " – " + price(it.rangeHigh) } ?: "—")
+                    MiniMetric("RANGE", context?.let { price(it.rangeLow) + " – " + price(it.rangeHigh) } ?: "—", Modifier.weight(1f))
                 }
             }
         }
@@ -557,12 +557,12 @@ private fun DataQualityCard(quality: CandleDataQuality?) {
                 Text("Waiting for a validated candle snapshot.", color = Muted, fontSize = 9.sp)
             } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    MiniMetric("ANALYSIS BARS", quality.analysisCandles.toString())
-                    MiniMetric("REJECTED", quality.rejectedSourceCandles.toString())
-                    MiniMetric("POTENTIAL GAPS", quality.potentialMissingCandles.toString())
+                    MiniMetric("ANALYSIS BARS", quality.analysisCandles.toString(), Modifier.weight(1f))
+                    MiniMetric("REJECTED", quality.rejectedSourceCandles.toString(), Modifier.weight(1f))
+                    MiniMetric("POTENTIAL GAPS", quality.potentialMissingCandles.toString(), Modifier.weight(1f))
                 }
                 Text(
-                    "Last candle age: ${formatAge(quality.lastCandleAgeSeconds)}  •  Duplicates consolidated: ${quality.duplicateSourceCandles}",
+                    "Last candle timestamp age: ${formatAge(quality.lastCandleAgeSeconds)}  •  Duplicates consolidated: ${quality.duplicateSourceCandles}",
                     color = Muted,
                     fontSize = 8.sp
                 )
@@ -576,7 +576,7 @@ private fun DataQualityCard(quality: CandleDataQuality?) {
                     Text("• $warning", color = Warning, fontSize = 8.sp)
                 }
             }
-            Text("Age diagnostics cannot distinguish a closed market from a delayed public feed.", color = Muted, fontSize = 7.sp)
+            Text("RECENT is a data-age category, not a trading-signal freshness guarantee. Public feeds may be delayed.", color = Muted, fontSize = 7.sp)
         }
     }
 }
@@ -861,9 +861,9 @@ private fun TradeRow(trade: PaperTrade, onOutcome: ((Long, Boolean) -> Unit)?) {
                 Text(trade.outcome, color = when (trade.outcome) { "WIN" -> Teal; "LOSS" -> Red; else -> Warning }, fontWeight = FontWeight.Bold, fontSize = 9.sp)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                MiniMetric("ENTRY", price(trade.entry))
-                MiniMetric("STOP LOSS", price(trade.stopLoss))
-                MiniMetric("TAKE PROFIT", price(trade.takeProfit))
+                MiniMetric("ENTRY", price(trade.entry), Modifier.weight(1f))
+                MiniMetric("STOP LOSS", price(trade.stopLoss), Modifier.weight(1f))
+                MiniMetric("TAKE PROFIT", price(trade.takeProfit), Modifier.weight(1f))
             }
             if (trade.isClosed) {
                 ResultLine("Recorded result", trade.resultPips?.let { String.format(Locale.US, "%+.1f pips (0.01 step)", it) } ?: "—")
@@ -992,9 +992,9 @@ private fun NewsScreen(
                 Text("NEWS SENTIMENT", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 Text("Event calendar only — no bullish/bearish sentiment is inferred from the event schedule.", color = Muted, fontSize = 9.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    MiniMetric("HIGH IMPACT", events.count { it.impact == "High" }.toString())
-                    MiniMetric("MEDIUM IMPACT", events.count { it.impact == "Medium" }.toString())
-                    MiniMetric("USD EVENTS", events.size.toString())
+                    MiniMetric("HIGH IMPACT", events.count { it.impact == "High" }.toString(), Modifier.weight(1f))
+                    MiniMetric("MEDIUM IMPACT", events.count { it.impact == "Medium" }.toString(), Modifier.weight(1f))
+                    MiniMetric("USD EVENTS", events.size.toString(), Modifier.weight(1f))
                 }
             }
         }
@@ -1062,9 +1062,9 @@ private fun ResultLine(label: String, value: String) {
 }
 
 @Composable
-private fun MiniMetric(label: String, value: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(label, color = Muted, fontSize = 7.sp, letterSpacing = 0.4.sp)
+private fun MiniMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(label, color = Muted, fontSize = 7.sp, letterSpacing = 0.4.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(value, color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
