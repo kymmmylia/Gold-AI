@@ -1101,6 +1101,7 @@ private fun ChartPlaceholder(message: String) {
 @Composable
 private fun CardSurface(content: @Composable () -> Unit) {
     Card(
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Panel),
         shape = RoundedCornerShape(16.dp),
         border = androidx.compose.foundation.BorderStroke(0.7.dp, Border)
