@@ -4,9 +4,21 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.6.0` (versionCode 7)
+- Version: `0.7.0` (versionCode 8)
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
+
+## Premium UI refresh — v0.7.0
+
+- Reworked the six primary screens with a consistent premium charcoal, gold and teal visual system.
+- Refined the Gold AI brand header, active navigation pills, gradient glass-style cards, spacing and typography.
+- Outlook now has a larger XAUUSD price hero and clearer public-feed disclosure.
+- Signals uses a prominent WAIT-first status card; it does not fabricate BUY/SELL examples.
+- Live Chart has a clearer chart header and FVG / order-block legend while retaining the live reference OHLC chart.
+- Stats remains based only on actual local paper-journal outcomes.
+- News adds an event-impact mix summary based on the actual calendar; it is explicitly not market sentiment.
+- Tools keeps the six working calculators / journal / calendar entry points with improved tool tiles.
+- Added a compact feature strip and preserved the existing application ID and signing configuration for in-place updates.
 
 ## Six main sections
 
