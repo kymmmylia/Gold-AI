@@ -1,53 +1,58 @@
-# Gold AI — Build and Status
+# Gold AI — Build and Functional Status
 
-## Project
-- Android application name: Gold AI
+## Application identity
+- Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Language: Kotlin
-- UI: Jetpack Compose
-- Minimum Android version: Android 8.0 (API 26)
-- Current version: 0.2.0 (versionCode 2)
-- Instrument target: XAUUSD (Gold)
+- Version: 0.3.0
+- Version code: 3
+- Minimum Android: API 26
+- Kotlin + Jetpack Compose
+- Analysis-only and paper-research mode; no broker execution.
 
-## Stage 1 — Android foundation
-- Kotlin / Jetpack Compose Android project.
-- Gold-and-teal dark interface.
-- Overview, Analysis, History and Settings navigation.
-- Free GitHub Actions debug APK build.
+## UI redesign
+Six reference-inspired top-level sections:
+- Outlook
+- Signals
+- Live Chart
+- Tools
+- Stats
+- News
 
-## Stage 2 — Public market-data integration
-Implemented in this version:
-- Public XAUS spot endpoint: `GET https://xaus.com/api/v1/spot?compact=1`.
-- No API key is required by the provider.
-- Spot quote refreshes about every 30 seconds while the app is open.
-- The app validates the returned price, provider state and timestamp.
-- Quotes are marked stale if the provider reports stale/unavailable data, or the age cannot be verified / exceeds the app freshness threshold.
-- 5-minute OHLC reference chart requested from `/api/v1/chart?symbol=xau&range=1d&interval=5m`.
-- The chart endpoint is documented by XAUS as a Yahoo Finance proxy; it is not a broker execution feed.
-- Manual refresh and explicit source/time labels are shown.
+Theme: dark charcoal/emerald background, gold branding and teal highlights. App launcher label is Gold AI.
 
-## Important market-data limitations
-The XAUS spot endpoint supplies an indicative XAU/USD mid-market reference price, not a tradable broker quote. It does not provide bid, ask, spread or a Market4You quote. The chart endpoint is a separate proxy-based OHLC reference series and may be delayed. Do not use these public reference prices as if they were broker execution prices.
+## Functional modules in this build
+- **Outlook:** public XAUUSD reference spot quote, data timestamp/freshness, 24-hour high/low derived from the available M5 candles, and raw OHLC trend/momentum/range context.
+- **Signals:** WAIT-first monitor. It does not invent BUY/SELL calls. Full qualified signal engine and backtest validation remain a later stage.
+- **Live Chart:** selectable M1, M5, M15, M30, H1, H4 and D1 candles. H4 candles are aggregated from hourly candles. The chart draws OHLC candles and available volume.
+- **Tools:** position-size calculator, risk calculator, XAUUSD pip-value calculator, reward/risk calculator, paper journal and navigation to economic calendar.
+- **Journal:** records are saved locally with SharedPreferences. BUY/SELL entry, stop-loss and take-profit are validated. A user can mark an open paper record WIN or LOSS.
+- **Stats:** period filters and actual win rate, net pips, average win/loss and profit factor calculated from journal records only.
+- **News:** fetches public Forex Factory weekly JSON and filters USD high/medium impact events. Times are shown in the phone's local timezone.
 
-The app updates only while it is open in Stage 2. Continuous background polling and notifications are not implemented yet.
+## Data source notes
+XAUS documentation: `https://xaus.com/api/`.
+- `/api/v1/spot?compact=1` supplies an indicative spot mid-price and a data_state timestamp. It is not a broker-dealable quote and does not supply bid/ask or spread.
+- `/api/v1/chart` supports documented intervals: 1m, 2m, 5m, 15m, 30m, 60m, 90m, 1h and 1d. H4 is aggregated locally from hourly candles.
+- Public data may be delayed/cached. The app does not claim tick-by-tick broker data.
+- Forex Factory calendar JSON is a public weekly schedule feed; verify important event times against official issuers.
 
-## Signal engine status
-The app intentionally continues to display WAIT. Stage 2 adds data access and chart display only; it does not yet implement the quantitative signal engine, model training, validated BUY/SELL qualification, or paper-trade performance statistics. A live price is not itself a trade signal.
+## Update/signing policy
+The application ID remains `com.goldai.mobile`; version code is incremented for future releases. Android requires the same signing certificate to update an installed app in place.
 
-## Safety
-- Analysis-only and paper-research architecture.
-- No broker order execution.
-- No guaranteed win rate or profitability claim.
-- Never display synthetic prices as live market data.
+GitHub Actions reads these repository secrets when configured:
+- `GOLD_AI_KEYSTORE_BASE64`
+- `GOLD_AI_KEYSTORE_PASSWORD`
 
-## Free GitHub build
-The workflow at `.github/workflows/android-debug-apk.yml` builds a debug APK on pushes to `main` and on manual dispatches. The APK is uploaded as a GitHub Actions artifact named `Gold-AI-debug-apk`.
+Never commit the private keystore or password. Install the signed release artifact for the persistent update channel. A previously installed debug APK with another signing key can require a one-time uninstall during migration; subsequent releases signed with the persistent key update in place.
 
-A debug APK is for testing, not a production release. A release build requires secure signing; do not commit keystores or passwords to this public repository.
+## Build workflow
+`.github/workflows/android-debug-apk.yml`:
+- builds debug APK for test;
+- builds signed release APK only when the persistent signing secrets are available;
+- uploads complete source ZIP as a separate artifact.
 
-## Next stage
-1. Add local persistence for validated quote/candle history.
-2. Add data-quality checks and reconnect/backoff tests.
-3. Implement real quantitative features and explicit BUY/SELL/WAIT qualification gates.
-4. Add a paper-trading journal and verified statistics.
-5. Add battery-aware background refresh/notifications with Android OS limits clearly stated.
+## Not yet implemented
+- Fully qualified quantitative BUY/SELL/WAIT signal engine and out-of-sample validation.
+- Persistent cloud sync.
+- Reliable 24/7 background updates; Android background execution is subject to OS battery/network restrictions.
+- Broker integration or order execution.
