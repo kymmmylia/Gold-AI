@@ -4,18 +4,28 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.3.0` (versionCode 3)
+- Version: `0.4.0` (versionCode 4)
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
 ## Six main sections
 
 1. **Outlook** — reference spot quote, 24-hour range derived from M5 candles, raw price-action context and market status.
-2. **Signals** — WAIT-first signal monitor and actual journal records. Qualified BUY/SELL engine is intentionally reserved for the next validation stage.
+2. **Signals** — WAIT-first signal monitor, validated candle-quality diagnostics and actual journal records. Qualified BUY/SELL engine remains reserved for later validation stages.
 3. **Live Chart** — M1, M5, M15, M30, H1, H4 and D1 reference chart selectors; H4 is aggregated from hourly candles.
 4. **Tools** — position sizing, risk, pip value, reward/risk and local paper-trade journal.
 5. **Stats** — win rate, wins/losses, net pips and profit factor calculated only from user-recorded and manually closed journal entries.
 6. **News** — USD high/medium-impact events from the public Forex Factory weekly JSON feed.
+
+## Stage 3.1 — Quantitative data foundation
+
+- Canonical M1, M5, M15, M30, H1, H4 and D1 timeframe definitions.
+- Pure Kotlin OHLC validation, chronological sorting and duplicate-timestamp consolidation.
+- Rejects invalid OHLC values, negative/non-finite volume and candle timestamps too far in the future.
+- Reports recent/delayed/stale candle age, potential short data gaps, rejected records and minimum analysis history.
+- H4 candles are aggregated from validated H1 bars.
+- Automated JUnit tests run in GitHub Actions before APK compilation.
+- This foundation does not generate trading signals and does not claim broker-grade tick data.
 
 ## Data sources and limitations
 
@@ -45,6 +55,6 @@ Open **Actions → Gold AI Android APK**. A push to `main` starts a build automa
 All standard Android compilation is done with GitHub Actions; no laptop or paid build service is required.
 
 
-## Release verification
+## Development status\n\n- Stage 3.1: quantitative candle-data foundation and diagnostics.\n- Stage 3.2 onward: market structure, liquidity, price zones, multi-timeframe confluence, signal scoring and validation are not yet implemented.\n\n## Release verification
 
 A fresh GitHub Actions build is triggered by this commit after the repository signing secrets were reported as configured. Use the `Gold-AI-release-apk` artifact only when the workflow confirms the signed release build succeeded; the debug artifact is for testing and is not the update-safe release channel.
