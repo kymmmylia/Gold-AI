@@ -27,7 +27,7 @@ Theme: dark charcoal/emerald background, gold branding and teal highlights. App 
 - **Tools:** position-size calculator, risk calculator, XAUUSD pip-value calculator, reward/risk calculator, paper journal and navigation to economic calendar.
 - **Journal:** records are saved locally with SharedPreferences. BUY/SELL entry, stop-loss and take-profit are validated. A user can mark an open paper record WIN or LOSS.
 - **Stats:** period filters and actual win rate, net pips, average win/loss and profit factor calculated from journal records only.
-- **News:** fetches public Forex Factory weekly JSON and filters USD high/medium impact events. Times are shown in the phone's local timezone.
+- **News:** fetches public Forex Factory weekly JSON, filters upcoming USD high/medium impact events within the current weekly window, and discards stale past events. Times are shown in the phone's local timezone.
 
 ## Data source notes
 XAUS documentation: `https://xaus.com/api/`.
