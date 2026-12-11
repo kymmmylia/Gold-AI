@@ -4,6 +4,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val releaseStorePath = System.getenv("GOLD_AI_KEYSTORE_PATH")
+val releaseStorePassword = System.getenv("GOLD_AI_KEYSTORE_PASSWORD")
+val hasReleaseSigning = !releaseStorePath.isNullOrBlank() && !releaseStorePassword.isNullOrBlank()
+
 android {
     namespace = "com.goldai.mobile"
     compileSdk = 35
@@ -12,8 +16,32 @@ android {
         applicationId = "com.goldai.mobile"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
+    }
+
+    signingConfigs {
+        create("goldAiRelease") {
+            if (hasReleaseSigning) {
+                storeFile = file(releaseStorePath!!)
+                storePassword = releaseStorePassword
+                keyAlias = "goldai-release"
+                keyPassword = releaseStorePassword
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix = ""
+            versionNameSuffix = ""
+        }
+        release {
+            isMinifyEnabled = false
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("goldAiRelease")
+            }
+        }
     }
 
     buildFeatures {
