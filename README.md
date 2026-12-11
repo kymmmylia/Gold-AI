@@ -4,7 +4,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.4.0` (versionCode 4)
+- Version: `0.4.1` (versionCode 5)
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
@@ -23,8 +23,9 @@ Android-first XAUUSD market-analysis and paper-research app.
 - Pure Kotlin OHLC validation, chronological sorting and duplicate-timestamp consolidation.
 - Rejects invalid OHLC values, negative/non-finite volume and candle timestamps too far in the future.
 - Reports recent/delayed/stale candle age, potential short data gaps, rejected records and minimum analysis history.
-- H4 candles are aggregated from validated H1 bars.
+- H4 candles are aggregated only from four consecutive, completed H1 bars; partial and still-forming H4 buckets are excluded.
 - Automated JUnit tests run in GitHub Actions before APK compilation.
+- Responsive metric rows are constrained for narrow phone screens. Freshness labels describe candle timestamp age and are not a signal-freshness guarantee.
 - This foundation does not generate trading signals and does not claim broker-grade tick data.
 
 ## Data sources and limitations
