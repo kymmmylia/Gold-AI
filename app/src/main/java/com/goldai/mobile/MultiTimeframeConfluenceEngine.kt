@@ -19,6 +19,7 @@ internal data class TimeframeConfluenceRow(
     val activeBearishZones: Int,
     val latestSweepLabel: String,
     val confirmedCandleCount: Int,
+    val dataFreshness: CandleFreshness,
     val normalizedScore: Double,
     val direction: ConfluenceBias,
     val isReady: Boolean
@@ -86,7 +87,8 @@ internal object MultiTimeframeConfluenceEngine {
         val rows = specs.map { spec ->
             val timeframe = MarketTimeframe.fromCode(spec.code)!!
             val raw = normalizedCandles[spec.code].orEmpty()
-            val validated = QuantDataPipeline.prepare(raw, timeframe, nowEpochSeconds).candles
+            val prepared = QuantDataPipeline.prepare(raw, timeframe, nowEpochSeconds)
+            val validated = prepared.candles
             val completed = validated.filter {
                 it.timestampSeconds + timeframe.intervalSeconds <= nowEpochSeconds
             }
@@ -135,7 +137,8 @@ internal object MultiTimeframeConfluenceEngine {
                 normalizedScore <= -DIRECTION_THRESHOLD -> ConfluenceBias.BEARISH
                 else -> ConfluenceBias.NEUTRAL
             }
-            val ready = structure.isReady && zones.isReady && context != null
+            val ready = structure.isReady && zones.isReady && context != null &&
+                prepared.quality.freshness in setOf(CandleFreshness.RECENT, CandleFreshness.DELAYED)
 
             TimeframeConfluenceRow(
                 timeframe = spec.code,
@@ -148,6 +151,7 @@ internal object MultiTimeframeConfluenceEngine {
                 activeBearishZones = bearishZones,
                 latestSweepLabel = sweep?.let { "${it.side.shortLabel} sweep" } ?: "No recent sweep",
                 confirmedCandleCount = structure.confirmedCandleCount,
+                dataFreshness = prepared.quality.freshness,
                 normalizedScore = normalizedScore,
                 direction = direction,
                 isReady = ready
@@ -183,6 +187,8 @@ internal object MultiTimeframeConfluenceEngine {
             }
             conflict -> "Timeframe conflict detected. Higher- and lower-timeframe price-action evidence is not aligned; maintain WAIT."
             bias == ConfluenceBias.NEUTRAL -> "No dominant multi-timeframe direction. Price-action evidence is mixed or sideways; maintain WAIT."
+            readyRows.any { it.dataFreshness == CandleFreshness.DELAYED } ->
+                "${bias.label} context across ${readyRows.size} timeframes, but some reference candles are delayed. This is not a trade signal."
             else -> "${bias.label} context across ${readyRows.size} validated timeframes with ${agreement}% directional agreement. This is not a trade signal."
         }
 
