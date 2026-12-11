@@ -85,8 +85,8 @@ class MarketStructureEngineTest {
     fun identifiesRepeatedInternalBuySideLiquidityAndExternalHigh() {
         val candles = series(
             listOf(
-                100.0, 105.0, 110.0, 104.0, 102.0, 106.0, 109.0, 110.1, 105.0,
-                103.0, 107.0, 110.0, 106.0, 104.0, 108.0, 115.0, 110.0, 108.0, 105.0
+                100.0, 105.0, 110.1, 104.0, 102.0, 106.0, 109.0, 110.0, 105.0,
+                103.0, 107.0, 110.05, 106.0, 104.0, 108.0, 115.0, 110.0, 108.0, 105.0
             )
         )
         val result = MarketStructureEngine.analyze(candles, "M5", nowFor(candles))
