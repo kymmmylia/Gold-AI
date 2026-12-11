@@ -1,0 +1,533 @@
+package com.goldai.mobile
+
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+internal enum class QualifiedSignalSide(val label: String) {
+    BUY("BUY"),
+    SELL("SELL"),
+    WAIT("WAIT")
+}
+
+internal data class SignalScoreComponent(
+    val name: String,
+    val points: Int,
+    val maximumPoints: Int,
+    val evidence: String
+)
+
+internal data class QualifiedSignalSnapshot(
+    val side: QualifiedSignalSide,
+    val candidateSide: QualifiedSignalSide?,
+    val scorePercent: Int,
+    val components: List<SignalScoreComponent>,
+    val entryPrice: Double?,
+    val stopLoss: Double?,
+    val takeProfit: Double?,
+    val riskReward: Double?,
+    val targetMethod: String?,
+    val asOfEpochSeconds: Long?,
+    val reason: String,
+    val warning: String
+) {
+    val isQualified: Boolean
+        get() = side != QualifiedSignalSide.WAIT
+}
+
+internal enum class HistoricalOutcome {
+    WIN,
+    LOSS,
+    EXPIRED,
+    AMBIGUOUS
+}
+
+internal data class HistoricalTradeResult(
+    val outcome: HistoricalOutcome,
+    val barsHeld: Int
+)
+
+internal data class HistoricalValidationSnapshot(
+    val evaluationPoints: Int,
+    val qualifiedSignals: Int,
+    val wins: Int,
+    val losses: Int,
+    val expired: Int,
+    val ambiguous: Int,
+    val winRatePercent: Int?,
+    val isReady: Boolean,
+    val outOfSampleStartEpochSeconds: Long?,
+    val outOfSampleEndEpochSeconds: Long?,
+    val message: String,
+    val warning: String
+) {
+    val resolvedTrades: Int
+        get() = wins + losses
+}
+
+/**
+ * Transparent price-action qualification and rolling historical replay.
+ *
+ * Inputs are completed public OHLC candles, confirmed market structure,
+ * displacement/FVG/OB context and the existing multi-timeframe snapshot.
+ * No EMA, RSI, MACD, broker order-book assumption or order execution is used.
+ *
+ * Historical replay truncates every timeframe at each historical decision
+ * time. Future candles are used only after the decision to label its outcome.
+ * A candle touching both stop and target is marked ambiguous, not counted
+ * as a win. Win rate is withheld until at least 30 resolved outcomes exist.
+ */
+internal object SignalQualificationEngine {
+    private const val MINIMUM_M5_HISTORY = 48
+    private const val MINIMUM_MTF_AGREEMENT = 65
+    private const val QUALIFICATION_THRESHOLD = 75
+    private const val MAX_EVENT_AGE_BARS = 12
+    private const val MAX_DISPLACEMENT_AGE_BARS = 8
+    private const val MAX_SWEEP_AGE_BARS = 12
+    private const val FORWARD_HORIZON_BARS = 12
+    private const val MINIMUM_RESOLVED_FOR_WIN_RATE = 30
+    private const val DEFAULT_MAX_REPLAY_POINTS = 80
+    private const val MINIMUM_STOP_DISTANCE = 0.05
+    private const val FALLBACK_TARGET_R = 1.8
+    private const val MINIMUM_TARGET_R = 1.5
+
+    private data class RiskPlan(
+        val entry: Double,
+        val stop: Double,
+        val target: Double,
+        val riskReward: Double,
+        val targetMethod: String
+    )
+
+    fun evaluate(
+        candlesByTimeframe: Map<String, List<PriceCandle>>,
+        confluence: MultiTimeframeConfluenceSnapshot,
+        nowEpochSeconds: Long = System.currentTimeMillis() / 1_000L
+    ): QualifiedSignalSnapshot {
+        val m5 = candlesByTimeframe.entries
+            .firstOrNull { it.key.equals("M5", ignoreCase = true) }
+            ?.value.orEmpty()
+        val prepared = QuantDataPipeline.prepare(m5, MarketTimeframe.M5, nowEpochSeconds)
+        val completed = prepared.candles
+            .filter { it.timestampSeconds + MarketTimeframe.M5.intervalSeconds <= nowEpochSeconds }
+            .takeLast(240)
+        val latest = completed.lastOrNull()
+        val structure = MarketStructureEngine.analyze(completed, "M5", nowEpochSeconds)
+        val zones = PriceZoneEngine.analyze(completed, "M5", nowEpochSeconds)
+        val context = PriceActionContextEngine.summarize(completed)
+
+        val candidateSide = when (confluence.bias) {
+            ConfluenceBias.BULLISH -> QualifiedSignalSide.BUY
+            ConfluenceBias.BEARISH -> QualifiedSignalSide.SELL
+            ConfluenceBias.NEUTRAL -> null
+        }
+        val expectedStructureBias = when (candidateSide) {
+            QualifiedSignalSide.BUY -> StructureBias.BULLISH
+            QualifiedSignalSide.SELL -> StructureBias.BEARISH
+            else -> StructureBias.NEUTRAL
+        }
+        val expectedStructureDirection = when (candidateSide) {
+            QualifiedSignalSide.BUY -> StructureDirection.BULLISH
+            QualifiedSignalSide.SELL -> StructureDirection.BEARISH
+            else -> null
+        }
+        val expectedZoneDirection = when (candidateSide) {
+            QualifiedSignalSide.BUY -> ZoneDirection.BULLISH
+            QualifiedSignalSide.SELL -> ZoneDirection.BEARISH
+            else -> null
+        }
+
+        val requiredRows = confluence.rows.filter {
+            it.timeframe in MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES
+        }
+        val allCoreRecent = requiredRows.size == MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES.size &&
+            requiredRows.all { it.isReady && it.dataFreshness == CandleFreshness.RECENT }
+
+        val latestEvent = structure.latestEvent
+        val eventAgeBars = latest?.let { candle ->
+            latestEvent?.let {
+                ((candle.timestampSeconds - it.candleTimestampSeconds) /
+                    MarketTimeframe.M5.intervalSeconds).coerceAtLeast(0L).toInt()
+            }
+        }
+        val eventAligned = expectedStructureDirection != null &&
+            latestEvent != null &&
+            latestEvent.direction == expectedStructureDirection &&
+            latestEvent.type in setOf(StructureEventType.BOS, StructureEventType.CHOCH) &&
+            eventAgeBars != null && eventAgeBars <= MAX_EVENT_AGE_BARS
+
+        val latestDisplacement = zones.displacements.maxByOrNull { it.candleTimestampSeconds }
+        val displacementAgeBars = latest?.let { candle ->
+            latestDisplacement?.let {
+                ((candle.timestampSeconds - it.candleTimestampSeconds) /
+                    MarketTimeframe.M5.intervalSeconds).coerceAtLeast(0L).toInt()
+            }
+        }
+        val displacementAligned = expectedZoneDirection != null &&
+            latestDisplacement?.direction == expectedZoneDirection &&
+            displacementAgeBars != null && displacementAgeBars <= MAX_DISPLACEMENT_AGE_BARS
+
+        val entry = latest?.close
+        val recentAverageRange = completed.takeLast(20)
+            .map { it.high - it.low }
+            .average()
+            .takeIf { it.isFinite() && it > 0.0 }
+            ?: 0.0
+        val zoneTolerance = max(0.10, recentAverageRange * 0.5)
+        val alignedZoneNearPrice = entry != null && expectedZoneDirection != null &&
+            zones.activeZones.any { zone ->
+                if (zone.direction != expectedZoneDirection) {
+                    false
+                } else {
+                    val distance = when {
+                        entry in zone.lowerPrice..zone.upperPrice -> 0.0
+                        entry < zone.lowerPrice -> zone.lowerPrice - entry
+                        else -> entry - zone.upperPrice
+                    }
+                    distance <= zoneTolerance
+                }
+            }
+
+        val latestSweep = structure.latestSweep
+        val sweepAgeBars = latest?.let { candle ->
+            latestSweep?.let {
+                ((candle.timestampSeconds - it.timestampSeconds) /
+                    MarketTimeframe.M5.intervalSeconds).coerceAtLeast(0L).toInt()
+            }
+        }
+        val supportiveSweepSide = when (candidateSide) {
+            QualifiedSignalSide.BUY -> LiquiditySide.SELL_SIDE
+            QualifiedSignalSide.SELL -> LiquiditySide.BUY_SIDE
+            else -> null
+        }
+        val supportiveSweep = supportiveSweepSide != null &&
+            latestSweep?.side == supportiveSweepSide &&
+            sweepAgeBars != null && sweepAgeBars <= MAX_SWEEP_AGE_BARS
+
+        val trendAligned = candidateSide != null && context?.trend == candidateSide.label
+        val mtfPoints = if (confluence.isReady && candidateSide != null) {
+            (confluence.agreementPercent * 0.30).roundToInt().coerceIn(0, 30)
+        } else 0
+        val components = listOf(
+            SignalScoreComponent(
+                "Multi-timeframe agreement",
+                mtfPoints,
+                30,
+                if (confluence.isReady) "${confluence.agreementPercent}% directional agreement" else "Core timeframes are not ready"
+            ),
+            SignalScoreComponent(
+                "M5 market structure",
+                if (structure.isReady && candidateSide != null && structure.bias == expectedStructureBias) 20 else 0,
+                20,
+                "M5 structure: ${structure.bias.label}"
+            ),
+            SignalScoreComponent(
+                "Confirmed BOS / CHoCH",
+                if (eventAligned) 15 else 0,
+                15,
+                latestEvent?.let { "${it.type.label} ${it.direction.label}; age ${eventAgeBars ?: "—"} bars" }
+                    ?: "No confirmed structure break"
+            ),
+            SignalScoreComponent(
+                "Displacement",
+                if (displacementAligned) 15 else 0,
+                15,
+                latestDisplacement?.let { "${it.direction.label}; age ${displacementAgeBars ?: "—"} bars" }
+                    ?: "No completed displacement event"
+            ),
+            SignalScoreComponent(
+                "Active FVG / order block",
+                if (alignedZoneNearPrice) 10 else 0,
+                10,
+                if (alignedZoneNearPrice) "Aligned active zone is near the latest M5 close" else "No nearby active aligned zone"
+            ),
+            SignalScoreComponent(
+                "Liquidity sweep",
+                if (supportiveSweep) 5 else 0,
+                5,
+                latestSweep?.let { "${it.side.shortLabel} sweep; age ${sweepAgeBars ?: "—"} bars" }
+                    ?: "No recent sweep"
+            ),
+            SignalScoreComponent(
+                "Raw OHLC direction",
+                if (trendAligned) 5 else 0,
+                5,
+                "M5 price-action trend: ${context?.trend ?: "Unavailable"}"
+            )
+        )
+        val score = components.sumOf { it.points }.coerceIn(0, 100)
+        val riskPlan = if (entry != null && candidateSide != null && structure.isReady) {
+            buildRiskPlan(candidateSide, entry, structure, recentAverageRange)
+        } else null
+
+        val blockReason = when {
+            completed.size < MINIMUM_M5_HISTORY ->
+                "Waiting for at least ${MINIMUM_M5_HISTORY} completed M5 candles."
+            confluence.conflictDetected ->
+                "Multi-timeframe conflict detected. Maintain WAIT until the core timeframes align."
+            !confluence.isReady ->
+                confluence.message
+            !allCoreRecent ->
+                "At least one required timeframe is delayed, stale or not validated. No fresh signal is shown."
+            prepared.quality.freshness != CandleFreshness.RECENT ->
+                "The M5 candle feed is not recent. Wait for fresh completed market data."
+            candidateSide == null ->
+                "No dominant multi-timeframe direction. Maintain WAIT."
+            confluence.agreementPercent < MINIMUM_MTF_AGREEMENT ->
+                "Directional agreement is below the ${MINIMUM_MTF_AGREEMENT}% qualification threshold."
+            !structure.isReady ->
+                "M5 confirmed market structure is not ready."
+            structure.bias != expectedStructureBias ->
+                "M5 structure does not confirm the higher-timeframe direction."
+            !eventAligned ->
+                "A recent, direction-aligned M5 BOS or CHoCH is required."
+            !displacementAligned ->
+                "A recent, direction-aligned completed displacement is required."
+            riskPlan == null ->
+                "No valid structural stop-loss level is available."
+            score < QUALIFICATION_THRESHOLD ->
+                "Price-action score is ${score}/100; at least ${QUALIFICATION_THRESHOLD} is required."
+            else -> null
+        }
+
+        val qualified = blockReason == null && riskPlan != null && candidateSide != null
+        return QualifiedSignalSnapshot(
+            side = if (qualified) candidateSide!! else QualifiedSignalSide.WAIT,
+            candidateSide = candidateSide,
+            scorePercent = score,
+            components = components,
+            entryPrice = if (qualified) riskPlan?.entry else null,
+            stopLoss = if (qualified) riskPlan?.stop else null,
+            takeProfit = if (qualified) riskPlan?.target else null,
+            riskReward = if (qualified) riskPlan?.riskReward else null,
+            targetMethod = if (qualified) riskPlan?.targetMethod else null,
+            asOfEpochSeconds = latest?.let { it.timestampSeconds + MarketTimeframe.M5.intervalSeconds },
+            reason = blockReason ?: "All qualification gates passed using completed M5 candles and validated multi-timeframe context.",
+            warning = "Research and paper-analysis only. Prices are public-feed references, not Market4You bid/ask quotes or executable orders. A score is not a win probability."
+        )
+    }
+
+    fun replayHistorical(
+        candlesByTimeframe: Map<String, List<PriceCandle>>,
+        nowEpochSeconds: Long = System.currentTimeMillis() / 1_000L,
+        maxEvaluationPoints: Int = DEFAULT_MAX_REPLAY_POINTS
+    ): HistoricalValidationSnapshot {
+        val rawM5 = candlesByTimeframe.entries
+            .firstOrNull { it.key.equals("M5", ignoreCase = true) }
+            ?.value.orEmpty()
+        val m5 = QuantDataPipeline.prepare(rawM5, MarketTimeframe.M5, nowEpochSeconds).candles
+            .filter { it.timestampSeconds + MarketTimeframe.M5.intervalSeconds <= nowEpochSeconds }
+        val startIndex = maxOf(MINIMUM_M5_HISTORY, (m5.size * 0.70).toInt())
+        val lastEntryIndex = m5.size - FORWARD_HORIZON_BARS - 1
+
+        if (m5.size < 120 || startIndex > lastEntryIndex || maxEvaluationPoints <= 0) {
+            return HistoricalValidationSnapshot(
+                evaluationPoints = 0,
+                qualifiedSignals = 0,
+                wins = 0,
+                losses = 0,
+                expired = 0,
+                ambiguous = 0,
+                winRatePercent = null,
+                isReady = false,
+                outOfSampleStartEpochSeconds = m5.getOrNull(startIndex)?.timestampSeconds,
+                outOfSampleEndEpochSeconds = m5.getOrNull(lastEntryIndex)?.timestampSeconds,
+                message = "Insufficient completed M5 history for a rolling out-of-sample replay. At least 120 completed candles are required.",
+                warning = "No historical win rate is estimated from an insufficient sample."
+            )
+        }
+
+        val eligiblePoints = lastEntryIndex - startIndex + 1
+        val stride = ceil(eligiblePoints.toDouble() / maxEvaluationPoints.toDouble())
+            .toInt()
+            .coerceAtLeast(1)
+        var index = startIndex
+        var evaluationPoints = 0
+        var qualifiedSignals = 0
+        var wins = 0
+        var losses = 0
+        var expired = 0
+        var ambiguous = 0
+
+        while (index <= lastEntryIndex && evaluationPoints < maxEvaluationPoints) {
+            val decisionTime = m5[index].timestampSeconds + MarketTimeframe.M5.intervalSeconds
+            val historicalData = completedCandlesAt(candlesByTimeframe, decisionTime)
+            val historicalConfluence = MultiTimeframeConfluenceEngine.analyze(historicalData, decisionTime)
+            val signal = evaluate(historicalData, historicalConfluence, decisionTime)
+            evaluationPoints += 1
+
+            if (signal.isQualified) {
+                qualifiedSignals += 1
+                val future = m5.subList(
+                    index + 1,
+                    minOf(index + 1 + FORWARD_HORIZON_BARS, m5.size)
+                )
+                val outcome = resolveHistoricalOutcome(
+                    side = signal.side,
+                    entry = signal.entryPrice!!,
+                    stopLoss = signal.stopLoss!!,
+                    takeProfit = signal.takeProfit!!,
+                    futureCandles = future
+                )
+                when (outcome.outcome) {
+                    HistoricalOutcome.WIN -> wins += 1
+                    HistoricalOutcome.LOSS -> losses += 1
+                    HistoricalOutcome.EXPIRED -> expired += 1
+                    HistoricalOutcome.AMBIGUOUS -> ambiguous += 1
+                }
+                index += maxOf(stride, outcome.barsHeld + 1)
+            } else {
+                index += stride
+            }
+        }
+
+        val resolved = wins + losses
+        val winRate = if (resolved >= MINIMUM_RESOLVED_FOR_WIN_RATE) {
+            (wins.toDouble() / resolved.toDouble() * 100.0).roundToInt()
+        } else null
+        val message = when {
+            qualifiedSignals == 0 ->
+                "No qualified setups were found in the out-of-sample replay window. No win rate is displayed."
+            winRate == null ->
+                "${qualifiedSignals} historical setup(s) found; ${resolved} resolved outcome(s). At least ${MINIMUM_RESOLVED_FOR_WIN_RATE} resolved outcomes are required before displaying a win rate."
+            else ->
+                "Out-of-sample replay: ${winRate}% historical hit rate across ${resolved} resolved setups. This is descriptive history, not a forecast."
+        }
+
+        return HistoricalValidationSnapshot(
+            evaluationPoints = evaluationPoints,
+            qualifiedSignals = qualifiedSignals,
+            wins = wins,
+            losses = losses,
+            expired = expired,
+            ambiguous = ambiguous,
+            winRatePercent = winRate,
+            isReady = true,
+            outOfSampleStartEpochSeconds = m5.getOrNull(startIndex)?.timestampSeconds,
+            outOfSampleEndEpochSeconds = m5.getOrNull(lastEntryIndex)?.timestampSeconds,
+            message = message,
+            warning = "Rolling out-of-sample OHLC replay; each decision uses only candles completed at that time. Future bars label outcomes only. Same-candle stop/target touches are ambiguous. Public historical data may be delayed or incomplete."
+        )
+    }
+
+    internal fun completedCandlesAt(
+        candlesByTimeframe: Map<String, List<PriceCandle>>,
+        decisionTimeEpochSeconds: Long
+    ): Map<String, List<PriceCandle>> = buildMap {
+        candlesByTimeframe.forEach { (code, candles) ->
+            val timeframe = MarketTimeframe.fromCode(code) ?: return@forEach
+            put(
+                timeframe.code,
+                candles.filter {
+                    it.timestampSeconds + timeframe.intervalSeconds <= decisionTimeEpochSeconds
+                }
+            )
+        }
+    }
+
+    internal fun resolveHistoricalOutcome(
+        side: QualifiedSignalSide,
+        entry: Double,
+        stopLoss: Double,
+        takeProfit: Double,
+        futureCandles: List<PriceCandle>
+    ): HistoricalTradeResult {
+        require(side != QualifiedSignalSide.WAIT)
+        require(entry.isFinite() && stopLoss.isFinite() && takeProfit.isFinite())
+        require(entry > 0.0 && stopLoss > 0.0 && takeProfit > 0.0)
+
+        futureCandles.forEachIndexed { index, candle ->
+            val stopHit = when (side) {
+                QualifiedSignalSide.BUY -> candle.low <= stopLoss
+                QualifiedSignalSide.SELL -> candle.high >= stopLoss
+                QualifiedSignalSide.WAIT -> false
+            }
+            val targetHit = when (side) {
+                QualifiedSignalSide.BUY -> candle.high >= takeProfit
+                QualifiedSignalSide.SELL -> candle.low <= takeProfit
+                QualifiedSignalSide.WAIT -> false
+            }
+            val gapThroughStop = when (side) {
+                QualifiedSignalSide.BUY -> candle.open <= stopLoss
+                QualifiedSignalSide.SELL -> candle.open >= stopLoss
+                QualifiedSignalSide.WAIT -> false
+            }
+            val gapThroughTarget = when (side) {
+                QualifiedSignalSide.BUY -> candle.open >= takeProfit
+                QualifiedSignalSide.SELL -> candle.open <= takeProfit
+                QualifiedSignalSide.WAIT -> false
+            }
+
+            val outcome = when {
+                gapThroughStop -> HistoricalOutcome.LOSS
+                gapThroughTarget -> HistoricalOutcome.WIN
+                stopHit && targetHit -> HistoricalOutcome.AMBIGUOUS
+                stopHit -> HistoricalOutcome.LOSS
+                targetHit -> HistoricalOutcome.WIN
+                else -> null
+            }
+            if (outcome != null) return HistoricalTradeResult(outcome, index + 1)
+        }
+        return HistoricalTradeResult(HistoricalOutcome.EXPIRED, futureCandles.size)
+    }
+
+    private fun buildRiskPlan(
+        side: QualifiedSignalSide,
+        entry: Double,
+        structure: MarketStructureSnapshot,
+        averageRange: Double
+    ): RiskPlan? {
+        if (side == QualifiedSignalSide.WAIT || !entry.isFinite() || entry <= 0.0) return null
+        val buffer = max(MINIMUM_STOP_DISTANCE, averageRange * 0.10)
+        val stopReference = when (side) {
+            QualifiedSignalSide.BUY -> structure.swingLows
+                .filter { it.price < entry }
+                .maxByOrNull { it.price }
+                ?.price
+            QualifiedSignalSide.SELL -> structure.swingHighs
+                .filter { it.price > entry }
+                .minByOrNull { it.price }
+                ?.price
+            QualifiedSignalSide.WAIT -> null
+        } ?: return null
+
+        val stop = when (side) {
+            QualifiedSignalSide.BUY -> stopReference - buffer
+            QualifiedSignalSide.SELL -> stopReference + buffer
+            QualifiedSignalSide.WAIT -> return null
+        }
+        val risk = abs(entry - stop)
+        if (!risk.isFinite() || risk < MINIMUM_STOP_DISTANCE) return null
+
+        val liquidityTarget = when (side) {
+            QualifiedSignalSide.BUY -> structure.liquidityPools
+                .filter { it.side == LiquiditySide.BUY_SIDE && it.price > entry }
+                .map { it.price }
+                .filter { (it - entry) / risk >= MINIMUM_TARGET_R }
+                .minOrNull()
+            QualifiedSignalSide.SELL -> structure.liquidityPools
+                .filter { it.side == LiquiditySide.SELL_SIDE && it.price < entry }
+                .map { it.price }
+                .filter { (entry - it) / risk >= MINIMUM_TARGET_R }
+                .maxOrNull()
+            QualifiedSignalSide.WAIT -> null
+        }
+        val target = liquidityTarget ?: when (side) {
+            QualifiedSignalSide.BUY -> entry + risk * FALLBACK_TARGET_R
+            QualifiedSignalSide.SELL -> entry - risk * FALLBACK_TARGET_R
+            QualifiedSignalSide.WAIT -> return null
+        }
+        val reward = abs(target - entry)
+        val riskReward = reward / risk
+        if (!riskReward.isFinite() || riskReward < MINIMUM_TARGET_R) return null
+
+        return RiskPlan(
+            entry = entry,
+            stop = stop,
+            target = target,
+            riskReward = riskReward,
+            targetMethod = if (liquidityTarget != null) "Nearest qualifying opposing liquidity pool" else "1.8R planning target"
+        )
+    }
+}
