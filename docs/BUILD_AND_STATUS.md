@@ -116,16 +116,31 @@ Never commit the private keystore or password. Install the signed release artifa
 - builds signed release APK only when the persistent signing secrets are available;
 - uploads complete source ZIP as a separate artifact.
 
+## Stage 3.5 — Qualified signal scoring and historical validation
+
+Implemented in source:
+- Adds a transparent 0–100 M5 price-action score with seven evidence groups: multi-timeframe agreement (30), M5 structure (20), confirmed BOS/CHoCH (15), displacement (15), nearby active FVG/order block (10), recent supportive liquidity sweep (5), and raw OHLC direction (5).
+- BUY/SELL qualification is gated by complete and recent core timeframes, no detected multi-timeframe conflict, at least 65% directional agreement, aligned M5 structure, a recent direction-aligned BOS/CHoCH, recent aligned displacement, a valid structural stop, at least 75/100 evidence points and a minimum 1:1.5 planned reward/risk.
+- Signals use completed M5 candles only. Entry is the latest completed M5 close. Stop is placed beyond the nearest confirmed opposing swing with a range-based buffer. Target uses a qualifying opposing liquidity pool when available; otherwise a 1.8R planning target is used.
+- The Signals screen displays BUY/SELL/WAIT, score breakdown, reference entry, stop, target, reward/risk, decision-candle time and the reason for any WAIT decision.
+- The score is a deterministic rule-evidence score, not a probability of winning, machine-learning confidence or a performance guarantee.
+- Historical validation uses a rolling out-of-sample window comprising the final 30% of loaded M5 candles, at most 36 sampled decision points and a 12-candle forward outcome horizon. Every timeframe is truncated at each historical decision time to prevent future candles from entering the signal calculation.
+- Historical outcomes distinguish wins, losses, expired setups and ambiguous same-candle stop/target touches. Gap-through-stop is treated as a loss. The hit rate is withheld until at least 30 resolved wins/losses exist.
+- M5 refresh recomputes the current signal. Multi-timeframe refresh recomputes confluence, signal and historical replay. A failed reference-data refresh invalidates a previous directional signal back to WAIT.
+- Unit tests cover timeframe-specific historical truncation, BUY target hits, SELL stop hits, ambiguous candles, gap-through-stop and insufficient history. GitHub Actions run 94 completed unit tests and APK build steps successfully for the preceding Stage 3.5 candidate; the final version-code release build remains to be run.
+
+Scope and limitations:
+- The inspected main branch contains no separate 28-feature quant-vector implementation or model artifact. This Stage 3.5 layer therefore uses the seven explicitly listed, existing OHLC/structure/confluence evidence groups; it does not claim to preserve or replace an unavailable 28-feature model. That model must be supplied or located before it can be integrated and audited.
+- Historical validation is constrained by the public provider's loaded M5 history and OHLC bars. It is a preliminary descriptive replay, not a tick-accurate broker backtest; it does not model spread, slippage, commissions, execution latency or intrabar price path.
+- The public XAUS reference feed is not a broker bid/ask feed and does not provide tick-by-tick Market4You data. The app remains analysis-only and sends no orders.
+
 ## Remaining Stage 3 work
-- Stage 3.2: implemented; automated build/tests passed in v0.5.0; phone retest remains user verification.
-- Stage 3.3: displacement-confirmed FVG, body-based candidate OB, zone lifecycle and chart overlays.
-- Stage 3.4: weighted multi-timeframe confluence and conflict detection; automated build/test verification pending.
-- Stage 3.5: qualified signal scoring and historical validation.
-- Stage 3.5: transparent signal scoring and structural risk planning.
-- Stage 3.6: integrated audit and release validation.
+- Stage 3.1–3.4: implemented in the current source; phone-side retesting and ongoing data-source monitoring remain user verification.
+- Stage 3.5: signal qualification, risk planning, historical replay and UI integration implemented; final versioned APK build and integrated audit are pending.
+- Stage 3.6: integrated regression audit, release validation and final phone retest.
 
 ## Not yet implemented
-- Fully qualified quantitative BUY/SELL/WAIT signal engine and out-of-sample validation.
+- The original 28-feature quant-vector/model layer referenced in earlier project requirements; no corresponding source module or model artifact is present in the connected repository's main branch.
 - Persistent cloud sync.
 - Reliable 24/7 background updates; Android background execution is subject to OS battery/network restrictions.
 - Broker integration or order execution.
