@@ -81,7 +81,7 @@ internal data class PriceZoneSnapshot(
  */
 internal object PriceZoneEngine {
     private const val ATR_LOOKBACK = 14
-    private const val MINIMUM_CONFIRMED_CANDLES = 24
+    private const val MINIMUM_CONFIRMED_CANDLES = 16
     private const val MAX_ANALYSIS_CANDLES = 500
     private const val MAX_ZONES_PER_KIND = 10
     private const val MAX_DISPLACEMENTS = 10
