@@ -2,47 +2,49 @@
 
 Android-first XAUUSD quantitative market-analysis application.
 
-## Project status
-
-**Initial Android foundation committed.** The project includes a Kotlin/Jetpack Compose app, dark gold-and-teal UI, bottom navigation, and a GitHub Actions workflow that builds a debug APK.
-
+## Project
 - App name: Gold AI
 - Package: `com.goldai.mobile`
-- Instrument: XAUUSD
+- Instrument: XAUUSD (gold)
 - Minimum Android: API 26 (Android 8.0)
-- Current version: 0.1.0
-- Build: Android Gradle Plugin 8.7.3, Gradle 8.9, JDK 17
+- Current version: 0.2.0
+- Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current functionality
+## Implemented
 
-- Overview, Analysis, History and Settings screens
-- Interactive bottom navigation
-- Explicit feed-disconnected and model-not-trained states
-- WAIT state until validated data and signal qualification are implemented
+### Stage 1 — Android foundation
+- Dark gold-and-teal Android interface.
+- Overview, Analysis, History and Settings screens.
+- Free GitHub Actions debug APK build.
 
-**Not implemented yet:** live market feed, live candle chart, model training, validated BUY/SELL signals, persistent trading journal and notifications. The app does not invent live prices or signal results.
+### Stage 2 — Public market data
+- Public XAUS XAU/USD spot endpoint; no API key required.
+- Spot refresh about every 30 seconds while the app is open.
+- Price timestamp and provider freshness checks.
+- 5-minute OHLC reference chart from the XAUS chart endpoint.
+- Manual refresh and data-source disclosure.
+- Stale or invalid data is not presented as fresh.
 
-## Build a free test APK
+## Data limitations
 
-A GitHub Actions workflow is configured at `.github/workflows/android-debug-apk.yml`. It runs on pushes to `main` and manual dispatches.
+The spot endpoint provides an indicative mid-market XAU/USD reference price, not a tradable broker quote. It does not supply broker bid/ask or spread. The chart endpoint uses a Yahoo Finance proxy and may be delayed. This is not a Market4You feed.
+
+Stage 2 refresh runs only while the app is open. Continuous background polling and notifications are not implemented.
+
+## Signal status
+
+The app deliberately displays **WAIT**. Stage 2 connects public data and a reference chart; it does not yet implement validated BUY/SELL signals, model training, paper-trade statistics or broker execution. No profitability or win-rate guarantee is made.
+
+## Free test APK
+
+The workflow `.github/workflows/android-debug-apk.yml` builds a debug APK on pushes to `main` and manual dispatches.
 
 1. Open the repository's **Actions** tab.
 2. Select **Android Debug APK**.
-3. Open a completed successful run.
-4. Download the `Gold-AI-debug-apk` artifact.
-5. Extract the ZIP and install `app-debug.apk` on Android.
+3. Open the latest completed successful run.
+4. Download the `Gold-AI-debug-apk` artifact ZIP.
+5. Extract it and install `app-debug.apk` on Android.
 
-This is a debug APK for testing, not a signed production release. No paid service or secret key is required for this initial build.
+A debug APK is for testing, not a signed production release.
 
-## Build locally
-
-Open the repository in Android Studio, allow Gradle sync, then choose **Build > Build Bundle(s) / APK(s) > Build APK(s)**.
-
-## Safety
-
-- Analysis-only and paper-research architecture.
-- Broker order execution is not included.
-- No guaranteed win rate or profitability claim.
-- Real market data and realistic execution costs must be validated before assessing model performance.
-
-See [docs/BUILD_AND_STATUS.md](docs/BUILD_AND_STATUS.md) for detailed status and next stages.
+See [docs/BUILD_AND_STATUS.md](docs/BUILD_AND_STATUS.md) for detailed implementation status.
