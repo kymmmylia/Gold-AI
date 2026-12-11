@@ -365,7 +365,7 @@ internal object MarketStructureEngine {
         highest: Boolean,
         tolerance: Double
     ): LiquidityPool? {
-        val extreme = if (highest) points.maxByOrNull { it.price } else points.minByOrNull { it.price }
+        val extreme = (if (highest) points.maxByOrNull { it.price } else points.minByOrNull { it.price })
             ?: return null
         val cluster = points.filter { abs(it.price - extreme.price) <= tolerance }
         return LiquidityPool(
