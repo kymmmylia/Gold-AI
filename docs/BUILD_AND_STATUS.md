@@ -66,7 +66,14 @@ Never commit the private keystore or password. Install the signed release artifa
 - builds signed release APK only when the persistent signing secrets are available;
 - uploads complete source ZIP as a separate artifact.
 
-## Remaining Stage 3 work\n- Stage 3.2: swing structure, BOS/CHoCH and liquidity detection.\n- Stage 3.3: FVG, order-block and displacement analysis.\n- Stage 3.4: multi-timeframe confluence.\n- Stage 3.5: transparent signal scoring and structural risk planning.\n- Stage 3.6: integrated audit and release validation.\n\n## Not yet implemented
+## Remaining Stage 3 work
+- Stage 3.2: swing structure, BOS/CHoCH and liquidity detection.
+- Stage 3.3: FVG, order-block and displacement analysis.
+- Stage 3.4: multi-timeframe confluence.
+- Stage 3.5: transparent signal scoring and structural risk planning.
+- Stage 3.6: integrated audit and release validation.
+
+## Not yet implemented
 - Fully qualified quantitative BUY/SELL/WAIT signal engine and out-of-sample validation.
 - Persistent cloud sync.
 - Reliable 24/7 background updates; Android background execution is subject to OS battery/network restrictions.
