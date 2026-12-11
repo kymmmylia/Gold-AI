@@ -1,0 +1,204 @@
+package com.goldai.mobile
+
+/**
+ * Canonical candle intervals used by every quantitative module.
+ * Freshness thresholds are diagnostic windows, not exchange-session calendars.
+ */
+internal enum class MarketTimeframe(
+    val code: String,
+    val intervalSeconds: Long,
+    val recentAfterSeconds: Long
+) {
+    M1("M1", 60L, 300L),
+    M5("M5", 300L, 900L),
+    M15("M15", 900L, 2_700L),
+    M30("M30", 1_800L, 5_400L),
+    H1("H1", 3_600L, 10_800L),
+    H4("H4", 14_400L, 43_200L),
+    D1("D1", 86_400L, 172_800L);
+
+    companion object {
+        fun fromCode(value: String): MarketTimeframe? =
+            values().firstOrNull { it.code == value.trim().uppercase() }
+    }
+}
+
+internal enum class CandleFreshness {
+    NO_DATA,
+    RECENT,
+    DELAYED,
+    STALE
+}
+
+/**
+ * Diagnostics distinguish source-candle validation from the candles delivered
+ * to the analysis timeframe. For H4, source candles are H1 and analysis candles
+ * are aggregated H4 candles.
+ */
+internal data class CandleDataQuality(
+    val timeframe: String,
+    val sourceCandlesReceived: Int,
+    val validSourceCandles: Int,
+    val rejectedSourceCandles: Int,
+    val duplicateSourceCandles: Int,
+    val analysisCandles: Int,
+    val potentialMissingCandles: Int,
+    val lastCandleAgeSeconds: Long?,
+    val freshness: CandleFreshness,
+    val hasMinimumHistory: Boolean,
+    val warnings: List<String>
+)
+
+internal data class CandleSeriesSnapshot(
+    val candles: List<PriceCandle>,
+    val quality: CandleDataQuality
+)
+
+/**
+ * Pure Kotlin OHLC processing. This class performs no network access and does
+ * not generate trading signals.
+ */
+internal object QuantDataPipeline {
+    const val MINIMUM_HISTORY_CANDLES = 12
+    private const val MAX_FUTURE_CLOCK_SKEW_SECONDS = 120L
+    private const val FOUR_HOURS_SECONDS = 14_400L
+
+    fun prepare(
+        rawCandles: List<PriceCandle>,
+        timeframeCode: String,
+        nowEpochSeconds: Long = System.currentTimeMillis() / 1_000L
+    ): CandleSeriesSnapshot {
+        val timeframe = MarketTimeframe.fromCode(timeframeCode)
+            ?: throw IllegalArgumentException("Unsupported timeframe: $timeframeCode")
+        return prepare(rawCandles, timeframe, nowEpochSeconds)
+    }
+
+    fun prepare(
+        rawCandles: List<PriceCandle>,
+        timeframe: MarketTimeframe,
+        nowEpochSeconds: Long = System.currentTimeMillis() / 1_000L
+    ): CandleSeriesSnapshot {
+        var rejected = 0
+        var duplicates = 0
+        val byTimestamp = linkedMapOf<Long, PriceCandle>()
+
+        rawCandles.forEach { candle ->
+            if (!isValid(candle, nowEpochSeconds)) {
+                rejected += 1
+            } else {
+                if (byTimestamp.containsKey(candle.timestampSeconds)) {
+                    duplicates += 1
+                }
+                // The last valid record for a timestamp wins deterministically.
+                byTimestamp[candle.timestampSeconds] = candle
+            }
+        }
+
+        val ordered = byTimestamp.values.sortedBy { it.timestampSeconds }
+        val potentialGaps = countPotentialMissingCandles(ordered, timeframe)
+        val lastAge = ordered.lastOrNull()?.let {
+            (nowEpochSeconds - it.timestampSeconds).coerceAtLeast(0L)
+        }
+        val freshness = determineFreshness(lastAge, timeframe)
+        val warnings = buildList {
+            if (rejected > 0) add("$rejected invalid source candle(s) were excluded.")
+            if (duplicates > 0) add("$duplicates duplicate timestamp(s) were consolidated.")
+            if (potentialGaps > 0) add("$potentialGaps potential missing candle interval(s) detected.")
+            if (ordered.size < MINIMUM_HISTORY_CANDLES) {
+                add("At least $MINIMUM_HISTORY_CANDLES valid candles are required for the initial analysis window.")
+            }
+            if (freshness == CandleFreshness.DELAYED) {
+                add("The latest candle is older than the recent-data window.")
+            } else if (freshness == CandleFreshness.STALE) {
+                add("The latest candle is stale; a closed market can also cause an older timestamp.")
+            }
+        }
+
+        val quality = CandleDataQuality(
+            timeframe = timeframe.code,
+            sourceCandlesReceived = rawCandles.size,
+            validSourceCandles = ordered.size,
+            rejectedSourceCandles = rejected,
+            duplicateSourceCandles = duplicates,
+            analysisCandles = ordered.size,
+            potentialMissingCandles = potentialGaps,
+            lastCandleAgeSeconds = lastAge,
+            freshness = freshness,
+            hasMinimumHistory = ordered.size >= MINIMUM_HISTORY_CANDLES,
+            warnings = warnings
+        )
+        return CandleSeriesSnapshot(ordered, quality)
+    }
+
+    fun aggregateFourHourCandles(hourlyCandles: List<PriceCandle>): List<PriceCandle> {
+        return hourlyCandles
+            .groupBy { it.timestampSeconds / FOUR_HOURS_SECONDS }
+            .toSortedMap()
+            .mapNotNull { (bucket, group) ->
+                val ordered = group.sortedBy { it.timestampSeconds }
+                if (ordered.isEmpty()) return@mapNotNull null
+                PriceCandle(
+                    timestampSeconds = bucket * FOUR_HOURS_SECONDS,
+                    open = ordered.first().open,
+                    high = ordered.maxOf { it.high },
+                    low = ordered.minOf { it.low },
+                    close = ordered.last().close,
+                    volume = ordered.sumOf { it.volume }
+                )
+            }
+    }
+
+    private fun isValid(candle: PriceCandle, nowEpochSeconds: Long): Boolean {
+        val validPrices = candle.open.isFinite() &&
+            candle.high.isFinite() &&
+            candle.low.isFinite() &&
+            candle.close.isFinite() &&
+            candle.open > 0.0 &&
+            candle.high > 0.0 &&
+            candle.low > 0.0 &&
+            candle.close > 0.0
+
+        return candle.timestampSeconds > 0L &&
+            candle.timestampSeconds <= nowEpochSeconds + MAX_FUTURE_CLOCK_SKEW_SECONDS &&
+            validPrices &&
+            candle.volume.isFinite() &&
+            candle.volume >= 0.0 &&
+            candle.high >= maxOf(candle.open, candle.close) &&
+            candle.low <= minOf(candle.open, candle.close) &&
+            candle.high >= candle.low
+    }
+
+    private fun countPotentialMissingCandles(
+        candles: List<PriceCandle>,
+        timeframe: MarketTimeframe
+    ): Int {
+        if (candles.size < 2) return 0
+        // Larger gaps are treated as possible session closures, not missing bars.
+        // Daily candles use a tighter limit so normal weekend closures are ignored.
+        val maximumGapIntervals = if (timeframe == MarketTimeframe.D1) 2L else 6L
+        var missing = 0
+        candles.zipWithNext().forEach { (previous, next) ->
+            val delta = next.timestampSeconds - previous.timestampSeconds
+            if (
+                delta > timeframe.intervalSeconds * 3L / 2L &&
+                delta <= timeframe.intervalSeconds * maximumGapIntervals
+            ) {
+                val intervals = delta / timeframe.intervalSeconds
+                missing += (intervals - 1L).coerceAtLeast(1L).toInt()
+            }
+        }
+        return missing
+    }
+
+    private fun determineFreshness(
+        ageSeconds: Long?,
+        timeframe: MarketTimeframe
+    ): CandleFreshness {
+        if (ageSeconds == null) return CandleFreshness.NO_DATA
+        return when {
+            ageSeconds <= timeframe.recentAfterSeconds -> CandleFreshness.RECENT
+            ageSeconds <= timeframe.recentAfterSeconds * 3L -> CandleFreshness.DELAYED
+            else -> CandleFreshness.STALE
+        }
+    }
+}
