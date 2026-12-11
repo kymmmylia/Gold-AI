@@ -112,6 +112,8 @@ private fun GoldAiApp() {
     var quoteError by remember { mutableStateOf<String?>(null) }
     var m5Candles by remember { mutableStateOf<List<PriceCandle>>(emptyList()) }
     var chartCandles by remember { mutableStateOf<List<PriceCandle>>(emptyList()) }
+    var m5Quality by remember { mutableStateOf<CandleDataQuality?>(null) }
+    var chartQuality by remember { mutableStateOf<CandleDataQuality?>(null) }
     var chartError by remember { mutableStateOf<String?>(null) }
     var newsEvents by remember { mutableStateOf<List<CalendarEvent>>(emptyList()) }
     var newsError by remember { mutableStateOf<String?>(null) }
@@ -136,11 +138,13 @@ private fun GoldAiApp() {
 
     suspend fun refreshM5() {
         try {
-            val result = withContext(Dispatchers.IO) { MarketDataRepository.fetchCandles("M5") }
-            m5Candles = result
+            val snapshot = withContext(Dispatchers.IO) { MarketDataRepository.fetchCandleSnapshot("M5") }
+            m5Candles = snapshot.candles
+            m5Quality = snapshot.quality
             if (selectedTimeframe == "M5") {
-                chartCandles = result
-                chartError = if (result.isEmpty()) "No 5-minute candles were returned." else null
+                chartCandles = snapshot.candles
+                chartQuality = snapshot.quality
+                chartError = if (snapshot.candles.isEmpty()) "No 5-minute candles were returned." else null
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -152,14 +156,16 @@ private fun GoldAiApp() {
     suspend fun refreshChart(timeframe: String) {
         if (timeframe == "M5" && m5Candles.isNotEmpty()) {
             chartCandles = m5Candles
+            chartQuality = m5Quality
             chartError = null
             return
         }
         chartLoading = true
         try {
-            val result = withContext(Dispatchers.IO) { MarketDataRepository.fetchCandles(timeframe) }
-            chartCandles = result
-            chartError = if (result.isEmpty()) "The provider returned no candles for $timeframe." else null
+            val snapshot = withContext(Dispatchers.IO) { MarketDataRepository.fetchCandleSnapshot(timeframe) }
+            chartCandles = snapshot.candles
+            chartQuality = snapshot.quality
+            chartError = if (snapshot.candles.isEmpty()) "The provider returned no candles for $timeframe." else null
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -240,14 +246,16 @@ private fun GoldAiApp() {
                         quote = quote,
                         quoteError = quoteError,
                         candles = m5Candles,
+                        quality = m5Quality,
                         onRefresh = { scope.launch { refreshQuote(); refreshM5() } },
                         onSignals = { selectedTab = "Signals" }
                     )
-                    "Signals" -> SignalsScreen(quote = quote, candles = chartCandles, timeframe = selectedTimeframe, onTimeframe = { selectedTimeframe = it }, journalEntries = journalEntries)
+                    "Signals" -> SignalsScreen(quote = quote, candles = chartCandles, timeframe = selectedTimeframe, dataQuality = chartQuality, onTimeframe = { selectedTimeframe = it }, journalEntries = journalEntries)
                     "Live Chart" -> LiveChartScreen(
                         quote = quote,
                         candles = chartCandles,
                         timeframe = selectedTimeframe,
+                        dataQuality = chartQuality,
                         isLoading = chartLoading,
                         error = chartError,
                         onTimeframe = { selectedTimeframe = it },
@@ -338,6 +346,7 @@ private fun OutlookScreen(
     quote: SpotQuote?,
     quoteError: String?,
     candles: List<PriceCandle>,
+    quality: CandleDataQuality?,
     onRefresh: () -> Unit,
     onSignals: () -> Unit
 ) {
@@ -406,6 +415,8 @@ private fun OutlookScreen(
         }
     }
 
+    DataQualityCard(quality)
+
     CardSurface {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("SIGNAL STATUS", color = White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -424,6 +435,7 @@ private fun SignalsScreen(
     quote: SpotQuote?,
     candles: List<PriceCandle>,
     timeframe: String,
+    dataQuality: CandleDataQuality?,
     onTimeframe: (String) -> Unit,
     journalEntries: List<PaperTrade>
 ) {
@@ -434,6 +446,7 @@ private fun SignalsScreen(
                 TabPill(it, timeframe == it) { onTimeframe(it) }
             }
         }
+        DataQualityCard(dataQuality)
         CardSurface {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -475,6 +488,7 @@ private fun LiveChartScreen(
     quote: SpotQuote?,
     candles: List<PriceCandle>,
     timeframe: String,
+    dataQuality: CandleDataQuality?,
     isLoading: Boolean,
     error: String?,
     onTimeframe: (String) -> Unit,
@@ -515,6 +529,7 @@ private fun LiveChartScreen(
                 Text("Source: XAUS public chart API. Some intervals are proxy-based and may be delayed; not a broker execution chart.", color = Muted, fontSize = 8.sp)
             }
         }
+        DataQualityCard(dataQuality)
         val context = PriceActionContextEngine.summarize(candles)
         CardSurface {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -525,6 +540,43 @@ private fun LiveChartScreen(
                     MiniMetric("RANGE", context?.let { price(it.rangeLow) + " – " + price(it.rangeHigh) } ?: "—")
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DataQualityCard(quality: CandleDataQuality?) {
+    CardSurface {
+        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("DATA QUALITY", color = White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                val freshness = quality?.freshness ?: CandleFreshness.NO_DATA
+                StatusTag(freshness.name.replace("_", " "), freshness == CandleFreshness.RECENT)
+            }
+            if (quality == null) {
+                Text("Waiting for a validated candle snapshot.", color = Muted, fontSize = 9.sp)
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    MiniMetric("ANALYSIS BARS", quality.analysisCandles.toString())
+                    MiniMetric("REJECTED", quality.rejectedSourceCandles.toString())
+                    MiniMetric("POTENTIAL GAPS", quality.potentialMissingCandles.toString())
+                }
+                Text(
+                    "Last candle age: ${formatAge(quality.lastCandleAgeSeconds)}  •  Duplicates consolidated: ${quality.duplicateSourceCandles}",
+                    color = Muted,
+                    fontSize = 8.sp
+                )
+                Text(
+                    if (quality.hasMinimumHistory) "Initial analysis history: sufficient" else "Initial analysis history: insufficient (minimum 12 valid candles)",
+                    color = if (quality.hasMinimumHistory) Teal else Warning,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                quality.warnings.take(3).forEach { warning ->
+                    Text("• $warning", color = Warning, fontSize = 8.sp)
+                }
+            }
+            Text("Age diagnostics cannot distinguish a closed market from a delayed public feed.", color = Muted, fontSize = 7.sp)
         }
     }
 }
@@ -1107,6 +1159,16 @@ private fun CardSurface(content: @Composable () -> Unit) {
         shape = RoundedCornerShape(16.dp),
         border = androidx.compose.foundation.BorderStroke(0.7.dp, Border)
     ) { content() }
+}
+
+private fun formatAge(seconds: Long?): String {
+    if (seconds == null) return "N/A"
+    return when {
+        seconds < 60L -> "${seconds}s"
+        seconds < 3_600L -> "${seconds / 60L}m"
+        seconds < 86_400L -> "${seconds / 3_600L}h ${(seconds % 3_600L) / 60L}m"
+        else -> "${seconds / 86_400L}d ${(seconds % 86_400L) / 3_600L}h"
+    }
 }
 
 private fun number(value: String): Double = value.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0
