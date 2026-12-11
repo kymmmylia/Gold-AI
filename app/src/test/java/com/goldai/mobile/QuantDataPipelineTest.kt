@@ -112,4 +112,40 @@ class QuantDataPipelineTest {
         assertEquals(MarketTimeframe.M15, MarketTimeframe.fromCode("m15"))
         assertEquals(null, MarketTimeframe.fromCode("M2"))
     }
+    @Test
+    fun doesNotCreateH4FromIncompleteHourlyBucket() {
+        val hourly = listOf(
+            candle(14_400L),
+            candle(18_000L),
+            candle(21_600L)
+        )
+
+        assertTrue(QuantDataPipeline.aggregateFourHourCandles(hourly, nowEpochSeconds = 28_800L).isEmpty())
+    }
+
+    @Test
+    fun doesNotCreateH4FromNonContiguousHourlyBars() {
+        val hourly = listOf(
+            candle(14_400L),
+            candle(18_000L),
+            candle(21_600L),
+            candle(25_800L)
+        )
+
+        assertTrue(QuantDataPipeline.aggregateFourHourCandles(hourly, nowEpochSeconds = 28_800L).isEmpty())
+    }
+
+    @Test
+    fun excludesH4BucketUntilItsFourHourClose() {
+        val hourly = listOf(
+            candle(14_400L),
+            candle(18_000L),
+            candle(21_600L),
+            candle(25_200L)
+        )
+
+        assertTrue(QuantDataPipeline.aggregateFourHourCandles(hourly, nowEpochSeconds = 28_799L).isEmpty())
+        assertEquals(1, QuantDataPipeline.aggregateFourHourCandles(hourly, nowEpochSeconds = 28_800L).size)
+    }
+
 }
