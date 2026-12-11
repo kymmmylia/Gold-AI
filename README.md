@@ -4,7 +4,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.7.0` (versionCode 8)
+- Version: `0.8.0` (versionCode 9)
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
@@ -19,6 +19,16 @@ Android-first XAUUSD market-analysis and paper-research app.
 - News adds an event-impact mix summary based on the actual calendar; it is explicitly not market sentiment.
 - Tools keeps the six working calculators / journal / calendar entry points with improved tool tiles.
 - Added a compact feature strip and preserved the existing application ID and signing configuration for in-place updates.
+
+## Stage 3.4 — Multi-timeframe confluence
+
+- Retrieves validated public OHLC candles for H4, H1, M30, M15, M5 and optional M1 in parallel. H4 is aggregated from H1 by the existing data pipeline.
+- Requires completed, validated and recent/delayed data on H4, H1, M30, M15 and M5. M1 is optional entry refinement.
+- Each timeframe contributes transparent weighted context from confirmed structure bias, raw OHLC trend, latest BOS/CHoCH event, active FVG/OB direction and latest liquidity-sweep context.
+- Weights: H4 4.0, H1 3.0, M30 2.0, M15 2.0, M5 1.5 and M1 0.5. Missing/stale core timeframes are excluded from readiness; mixed directional evidence is flagged as conflict.
+- Signals and Live Chart show per-timeframe role, structure/price-action context, active-zone counts, directional agreement and data readiness. Confluence is calculated off the UI thread and refreshed every 10 minutes or manually.
+- Unit tests cover bullish/bearish alignment, mixed-timeframe conflicts, missing core data, optional M1, completed-candle filtering and deterministic timeframe order.
+- Agreement is a weighted directional-context share, not confidence, win probability or a BUY/SELL signal. No lagging indicators or broker execution are introduced.
 
 ## Six main sections
 
@@ -94,7 +104,8 @@ All standard Android compilation is done with GitHub Actions; no laptop or paid 
 - Stage 3.1: quantitative candle-data foundation and diagnostics.
 - Stage 3.2: confirmed swing structure, BOS/CHoCH, internal/external liquidity proxies and wick-sweep candidates.
 - Stage 3.3: displacement-confirmed FVGs, body-based candidate order blocks, zone lifecycle and chart overlays.
-- Stage 3.4 onward: multi-timeframe confluence, qualified signal scoring and historical validation are not yet implemented.
+- Stage 3.4: weighted H4/H1/M30/M15/M5 confluence with optional M1 refinement and conflict detection.
+- Stage 3.5 onward: qualified signal scoring and historical validation are not yet implemented.
 - The current repository does not expose a separate 28-feature signal-vector implementation; Stage 3.2 is an OHLC structure layer. Any previously specified 28-feature model must be located and integrated before signal scoring is enabled.
 
 ## Release verification
