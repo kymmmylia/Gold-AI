@@ -29,7 +29,7 @@ internal data class PriceCandle(
 
 internal object MarketDataRepository {
     private const val BASE_URL = "https://xaus.com"
-    private const val USER_AGENT = "GoldAI-Android/0.6.0"
+    private const val USER_AGENT = "GoldAI-Android/0.7.0"
 
     fun fetchSpotQuote(): SpotQuote {
         val json = getJson("/api/v1/spot?compact=1")
