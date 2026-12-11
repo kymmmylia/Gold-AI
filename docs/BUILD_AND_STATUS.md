@@ -3,13 +3,23 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.6.0
-- Version code: 7
+- Version: 0.7.0
+- Version code: 8
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
 
-## UI redesign
+## UI redesign — v0.7.0
+- Premium charcoal, gold and teal palette with gradient card surfaces and refined borders.
+- Branded Gold AI header, larger typography, clearer status pill and more spacious tab navigation.
+- Outlook: XAUUSD hero card, actual quote freshness, OHLC market context and paper-only WAIT state.
+- Signals: WAIT-first setup status with market-structure, data-quality and FVG/OB diagnostics; no fabricated BUY/SELL cards.
+- Live Chart: improved quote header, timeframe pills, candlestick/volume plot, FVG/OB legend and existing zone overlays.
+- Stats: donut and metrics calculated only from local journal records.
+- News: actual Forex Factory event list and impact-mix bar; no inferred directional sentiment.
+- Tools: six interactive tool tiles and existing calculators / journal preserved.
+- Feature strip reinforces analysis-only / paper-research mode.
+
 Six reference-inspired top-level sections:
 - Outlook
 - Signals
