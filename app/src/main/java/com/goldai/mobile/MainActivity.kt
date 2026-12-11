@@ -399,7 +399,7 @@ private fun OutlookScreen(
                         fontSize = 9.sp,
                         fontWeight = FontWeight.SemiBold
                     )
-                    Text("Updated \${formatAge(quote?.ageSeconds)} ago", color = Muted, fontSize = 8.sp)
+                    Text("Updated ${formatAge(quote?.ageSeconds)} ago", color = Muted, fontSize = 8.sp)
                 }
             }
             HorizontalDivider(color = Border)
@@ -1221,7 +1221,7 @@ private fun StatsScreen(entries: List<PaperTrade>) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("PAPER PERFORMANCE", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                        Text("\${closed.size} closed  •  \${open} open", color = Muted, fontSize = 8.sp)
+                        Text("${closed.size} closed  •  ${open} open", color = Muted, fontSize = 8.sp)
                     }
                     StatusTag(if (closed.isNotEmpty()) "RECORDED" else "NO DATA", closed.isNotEmpty())
                 }
@@ -1377,8 +1377,8 @@ private fun CalendarEventCard(event: CalendarEvent) {
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(event.title, color = White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
-                Text("\${event.currency}  •  Forecast: \${event.forecast}  •  Previous: \${event.previous}", color = Muted, fontSize = 8.sp)
-                if (event.actual != "—") Text("Actual: \${event.actual}", color = Teal, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
+                Text("${event.currency}  •  Forecast: ${event.forecast}  •  Previous: ${event.previous}", color = Muted, fontSize = 8.sp)
+                if (event.actual != "—") Text("Actual: ${event.actual}", color = Teal, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
             }
             Text("♧", color = GoldBright, fontSize = 17.sp)
         }
