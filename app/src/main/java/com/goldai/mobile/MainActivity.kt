@@ -131,6 +131,17 @@ private fun GoldAiApp() {
     var confluence by remember {
         mutableStateOf(MultiTimeframeConfluenceEngine.analyze(emptyMap()))
     }
+    var qualifiedSignal by remember {
+        mutableStateOf(
+            SignalQualificationEngine.evaluate(
+                emptyMap(),
+                MultiTimeframeConfluenceEngine.analyze(emptyMap())
+            )
+        )
+    }
+    var historicalValidation by remember {
+        mutableStateOf(SignalQualificationEngine.replayHistorical(emptyMap()))
+    }
 
     suspend fun refreshQuote() {
         quoteLoading = true
@@ -205,9 +216,18 @@ private fun GoldAiApp() {
             }
             val refreshedCandles = results.associate { (code, result) -> code to result.first }
             multiTimeframeCandles = refreshedCandles
-            confluence = withContext(Dispatchers.Default) {
-                MultiTimeframeConfluenceEngine.analyze(refreshedCandles)
+            val analysis = withContext(Dispatchers.Default) {
+                val snapshot = MultiTimeframeConfluenceEngine.analyze(refreshedCandles)
+                val signal = SignalQualificationEngine.evaluate(refreshedCandles, snapshot)
+                val validation = SignalQualificationEngine.replayHistorical(
+                    refreshedCandles,
+                    maxEvaluationPoints = 36
+                )
+                Triple(snapshot, signal, validation)
             }
+            confluence = analysis.first
+            qualifiedSignal = analysis.second
+            historicalValidation = analysis.third
             val missing = results.filter { it.second.first.isEmpty() }.map { it.first }
             multiTimeframeError = if (missing.isEmpty()) null else "Reference candles unavailable for: ${missing.joinToString(", ")}."
         } catch (cancelled: CancellationException) {
@@ -315,6 +335,8 @@ private fun GoldAiApp() {
                         confluence = confluence,
                         confluenceLoading = multiTimeframeLoading,
                         confluenceError = multiTimeframeError,
+                        qualifiedSignal = qualifiedSignal,
+                        historicalValidation = historicalValidation,
                         onRefreshConfluence = { scope.launch { refreshMultiTimeframe() } }
                     )
                     "Live Chart" -> LiveChartScreen(
@@ -542,6 +564,8 @@ private fun SignalsScreen(
     confluence: MultiTimeframeConfluenceSnapshot,
     confluenceLoading: Boolean,
     confluenceError: String?,
+    qualifiedSignal: QualifiedSignalSnapshot,
+    historicalValidation: HistoricalValidationSnapshot,
     onRefreshConfluence: () -> Unit
 ) {
     val context = PriceActionContextEngine.summarize(candles)
@@ -556,30 +580,17 @@ private fun SignalsScreen(
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Timeframes.forEach { TabPill(it, timeframe == it) { onTimeframe(it) } }
         }
+        QualifiedSignalCard(qualifiedSignal, quote, confluenceLoading)
+        HistoricalValidationCard(historicalValidation, confluenceLoading)
         CardSurface {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    StatusTag("WAIT", false)
-                    Spacer(Modifier.width(9.dp))
-                    Text("XAUUSD  $timeframe", color = White, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    Text(quote?.let { price(it.priceUsdPerTroyOunce) } ?: "—", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 10.sp)
-                }
-                Text("NO QUALIFIED SIGNAL", color = GoldBright, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.3.sp)
-                Text(
-                    if (quote?.isFresh == true && candles.size >= 12)
-                        "Market data is available. The signal engine remains in validation mode; no unverified BUY/SELL recommendation is displayed."
-                    else "A fresh feed and sufficient completed candle history are required before a setup can be evaluated.",
-                    color = Muted,
-                    fontSize = 10.sp
-                )
-                HorizontalDivider(color = Border)
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("SELECTED CHART CONTEXT", color = White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                Text("$timeframe chart • Signal qualification always uses completed M5 candles.", color = Muted, fontSize = 8.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     MiniMetric("TREND", context?.trend ?: "—", Modifier.weight(1f))
                     MiniMetric("MOMENTUM", context?.momentum ?: "—", Modifier.weight(1f))
                     MiniMetric("VOLATILITY", context?.volatility ?: "—", Modifier.weight(1f))
                 }
-                Text("ENTRY  /  STOP LOSS  /  TAKE PROFIT", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                Text("Not generated — setup qualification is pending.", color = White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         MultiTimeframeConfluenceCard(confluence, confluenceLoading, confluenceError, onRefreshConfluence)
@@ -687,6 +698,118 @@ private fun LiveChartScreen(
                 }
                 Text("No EMA, RSI or MACD. Chart overlays are contextual OHLC analysis, not trade execution instructions.", color = Muted, fontSize = 8.sp)
             }
+        }
+    }
+}
+
+@Composable
+private fun QualifiedSignalCard(
+    snapshot: QualifiedSignalSnapshot,
+    quote: SpotQuote?,
+    isLoading: Boolean
+) {
+    val signalColor = when (snapshot.side) {
+        QualifiedSignalSide.BUY -> Teal
+        QualifiedSignalSide.SELL -> Red
+        QualifiedSignalSide.WAIT -> GoldBright
+    }
+    val asOf = snapshot.asOfEpochSeconds?.let {
+        DateTimeFormatter.ofPattern("dd MMM, HH:mm:ss", Locale.getDefault())
+            .withZone(ZoneId.systemDefault())
+            .format(Instant.ofEpochSecond(it))
+    } ?: "Not available"
+
+    CardSurface {
+        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("QUALIFIED XAUUSD SIGNAL", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text("M5 completed-candle decision engine", color = Muted, fontSize = 8.sp)
+                }
+                StatusTag(
+                    when {
+                        isLoading -> "ANALYSING"
+                        snapshot.isQualified -> "QUALIFIED"
+                        else -> "WAIT"
+                    },
+                    snapshot.isQualified && !isLoading
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(snapshot.side.label, color = signalColor, fontSize = 31.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("PRICE-ACTION SCORE", color = Muted, fontSize = 7.sp)
+                    Text("${snapshot.scorePercent}/100", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MiniMetric("REFERENCE", quote?.let { price(it.priceUsdPerTroyOunce) } ?: "—", Modifier.weight(1f))
+                MiniMetric("ENTRY", snapshot.entryPrice?.let { price(it) } ?: "—", Modifier.weight(1f))
+                MiniMetric("R:R", snapshot.riskReward?.let { String.format(Locale.US, "%.2f:1", it) } ?: "—", Modifier.weight(1f))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MiniMetric("STOP LOSS", snapshot.stopLoss?.let { price(it) } ?: "—", Modifier.weight(1f))
+                MiniMetric("TAKE PROFIT", snapshot.takeProfit?.let { price(it) } ?: "—", Modifier.weight(1f))
+            }
+            Text(snapshot.reason, color = White, fontSize = 9.sp, fontWeight = FontWeight.Medium)
+            Text("Decision candle closed: ${asOf}", color = Muted, fontSize = 7.sp)
+            HorizontalDivider(color = Border)
+            Text("SCORING EVIDENCE", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 8.sp)
+            snapshot.components.forEach { component ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(component.name, color = White, fontSize = 8.sp, modifier = Modifier.weight(1f))
+                    Text("${component.points}/${component.maximumPoints}", color = signalColor, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                }
+                Text(component.evidence, color = Muted, fontSize = 7.sp)
+            }
+            Text(snapshot.warning, color = Warning, fontSize = 7.sp)
+            Text("The score measures rule-based evidence only. It is not a probability of winning or a guarantee of future performance.", color = Muted, fontSize = 7.sp)
+        }
+    }
+}
+
+@Composable
+private fun HistoricalValidationCard(
+    snapshot: HistoricalValidationSnapshot,
+    isLoading: Boolean
+) {
+    CardSurface {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("HISTORICAL VALIDATION", color = White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                    Text("Rolling out-of-sample M5 replay", color = Muted, fontSize = 8.sp)
+                }
+                StatusTag(
+                    when {
+                        isLoading -> "UPDATING"
+                        snapshot.isReady -> "REPLAYED"
+                        else -> "INSUFFICIENT"
+                    },
+                    snapshot.isReady && snapshot.resolvedTrades >= 30
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MiniMetric("TEST POINTS", snapshot.evaluationPoints.toString(), Modifier.weight(1f))
+                MiniMetric("QUALIFIED", snapshot.qualifiedSignals.toString(), Modifier.weight(1f))
+                MiniMetric("RESOLVED", snapshot.resolvedTrades.toString(), Modifier.weight(1f))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MiniMetric("WINS", snapshot.wins.toString(), Modifier.weight(1f))
+                MiniMetric("LOSSES", snapshot.losses.toString(), Modifier.weight(1f))
+                MiniMetric("EXPIRED / AMBIG.", "${snapshot.expired} / ${snapshot.ambiguous}", Modifier.weight(1f))
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("HISTORICAL HIT RATE", color = Muted, fontSize = 8.sp, modifier = Modifier.weight(1f))
+                Text(
+                    snapshot.winRatePercent?.let { "${it}%" } ?: "WITHHELD",
+                    color = if (snapshot.winRatePercent != null) Teal else GoldBright,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Text(snapshot.message, color = White, fontSize = 8.sp)
+            Text(snapshot.warning, color = Muted, fontSize = 7.sp)
         }
     }
 }
