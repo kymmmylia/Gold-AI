@@ -55,6 +55,11 @@ Open **Actions → Gold AI Android APK**. A push to `main` starts a build automa
 All standard Android compilation is done with GitHub Actions; no laptop or paid build service is required.
 
 
-## Development status\n\n- Stage 3.1: quantitative candle-data foundation and diagnostics.\n- Stage 3.2 onward: market structure, liquidity, price zones, multi-timeframe confluence, signal scoring and validation are not yet implemented.\n\n## Release verification
+## Development status
 
-A fresh GitHub Actions build is triggered by this commit after the repository signing secrets were reported as configured. Use the `Gold-AI-release-apk` artifact only when the workflow confirms the signed release build succeeded; the debug artifact is for testing and is not the update-safe release channel.
+- Stage 3.1: quantitative candle-data foundation and diagnostics.
+- Stage 3.2 onward: market structure, liquidity, price zones, multi-timeframe confluence, signal scoring and validation are not yet implemented.
+
+## Release verification
+
+For each update, verify the latest GitHub Actions run. Install the `Gold-AI-release-apk` artifact only when the workflow confirms that the signed release build succeeded; the debug artifact is for testing and is not the update-safe release channel.
