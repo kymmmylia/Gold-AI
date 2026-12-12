@@ -4,7 +4,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.8.2` (versionCode 11)
+- Version: `0.8.3` (versionCode 12)
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
