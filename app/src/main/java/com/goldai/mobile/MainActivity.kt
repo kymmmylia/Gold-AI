@@ -717,7 +717,7 @@ private fun SignalsScreen(
         CardSurface {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("SELECTED CHART CONTEXT", color = White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
-                Text("$timeframe chart • Signal qualification always uses completed M5 candles. Selected OHLC data: ${dataQuality?.freshness?.name?.replace("_", " ") ?: "UNKNOWN"}.", color = Muted, fontSize = 8.sp)
+                Text("$timeframe chart • Signal qualification always uses completed M5 candles. Selected OHLC data: ${dataQuality?.freshnessAt(Instant.now().epochSecond)?.name?.replace("_", " ") ?: "UNKNOWN"}.", color = Muted, fontSize = 8.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     MiniMetric("TREND", context?.trend ?: "—", Modifier.weight(1f))
                     MiniMetric("MOMENTUM", context?.momentum ?: "—", Modifier.weight(1f))
@@ -789,7 +789,7 @@ private fun LiveChartScreen(
                         Text("◆  XAUUSD PRICE CHART", color = GoldBright, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Text("$timeframe  •  Candles and volume", color = Muted, fontSize = 8.sp)
                     }
-                    val candleFreshness = dataQuality?.freshness ?: CandleFreshness.NO_DATA
+                    val candleFreshness = dataQuality?.freshnessAt(Instant.now().epochSecond) ?: CandleFreshness.NO_DATA
                     StatusTag(
                         candleFreshness.name.replace("_", " "),
                         candleFreshness == CandleFreshness.RECENT
@@ -1014,7 +1014,7 @@ private fun MultiTimeframeConfluenceCard(
 
 @Composable
 private fun MarketStructureCard(snapshot: MarketStructureSnapshot, dataQuality: CandleDataQuality?) {
-    val candleFreshness = dataQuality?.freshness ?: CandleFreshness.NO_DATA
+    val candleFreshness = dataQuality?.freshnessAt(Instant.now().epochSecond) ?: CandleFreshness.NO_DATA
     val contextStatus = when (candleFreshness) {
         CandleFreshness.RECENT -> snapshot.bias.label.uppercase()
         CandleFreshness.DELAYED -> "DELAYED CONTEXT"
@@ -1112,7 +1112,7 @@ private fun MarketStructureCard(snapshot: MarketStructureSnapshot, dataQuality: 
 
 @Composable
 private fun PriceZonesCard(snapshot: PriceZoneSnapshot, dataQuality: CandleDataQuality?) {
-    val candleFreshness = dataQuality?.freshness ?: CandleFreshness.NO_DATA
+    val candleFreshness = dataQuality?.freshnessAt(Instant.now().epochSecond) ?: CandleFreshness.NO_DATA
     val zoneCardStatus = when (candleFreshness) {
         CandleFreshness.RECENT -> if (snapshot.isReady) "ANALYZED" else "BUILDING"
         CandleFreshness.DELAYED -> "DELAYED DATA"
