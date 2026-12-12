@@ -547,6 +547,7 @@ private fun GoldAiApp() {
                         quoteAgeSeconds = quoteAgeSeconds,
                         candles = m5Candles,
                         quality = m5Quality,
+                        marketSession = marketSession,
                         onRefresh = { scope.launch { refreshQuote(); refreshMultiTimeframe() } },
                         onSignals = { selectedTab = "Signals" }
                     )
@@ -680,6 +681,7 @@ private fun OutlookScreen(
     quoteAgeSeconds: Long?,
     candles: List<PriceCandle>,
     quality: CandleDataQuality?,
+    marketSession: MarketSessionSnapshot,
     onRefresh: () -> Unit,
     onSignals: () -> Unit
 ) {
@@ -772,7 +774,7 @@ private fun OutlookScreen(
         }
     }
 
-    DataQualityCard(quality)
+    DataQualityCard(quality, marketSession)
 
     CardSurface {
         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
