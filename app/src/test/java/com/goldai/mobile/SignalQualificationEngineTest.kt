@@ -269,4 +269,167 @@ class SignalQualificationEngineTest {
         assertEquals(0, result.resolvedTrades)
         assertTrue(result.message.contains("120"))
     }
+    private fun confluenceRow(
+        timeframe: String,
+        direction: ConfluenceBias,
+        ready: Boolean = true
+    ) = TimeframeConfluenceRow(
+        timeframe = timeframe,
+        role = timeframe,
+        weight = 1.0,
+        structureBias = when (direction) {
+            ConfluenceBias.BULLISH -> StructureBias.BULLISH
+            ConfluenceBias.BEARISH -> StructureBias.BEARISH
+            ConfluenceBias.NEUTRAL -> StructureBias.NEUTRAL
+        },
+        priceActionTrend = direction.label,
+        latestEventLabel = "Test event",
+        activeBullishZones = 0,
+        activeBearishZones = 0,
+        latestSweepLabel = "No sweep",
+        confirmedCandleCount = 50,
+        dataFreshness = CandleFreshness.RECENT,
+        normalizedScore = when (direction) {
+            ConfluenceBias.BULLISH -> 1.0
+            ConfluenceBias.BEARISH -> -1.0
+            ConfluenceBias.NEUTRAL -> 0.0
+        },
+        direction = direction,
+        isReady = ready
+    )
+
+    @Test
+    fun macroAlignmentRequiresBothH4AndH1ToSupportCandidate() {
+        val aligned = listOf(
+            confluenceRow("H4", ConfluenceBias.BULLISH),
+            confluenceRow("H1", ConfluenceBias.BULLISH)
+        )
+        val conflicting = listOf(
+            confluenceRow("H4", ConfluenceBias.BEARISH),
+            confluenceRow("H1", ConfluenceBias.BULLISH)
+        )
+
+        assertEquals(
+            MacroAlignmentStatus.ALIGNED,
+            SignalQualificationEngine.assessMacroAlignment(aligned, QualifiedSignalSide.BUY)
+        )
+        assertEquals(
+            MacroAlignmentStatus.NOT_ALIGNED,
+            SignalQualificationEngine.assessMacroAlignment(conflicting, QualifiedSignalSide.BUY)
+        )
+    }
+
+    @Test
+    fun macroAlignmentIsUnavailableWhenEitherCoreMacroTimeframeIsMissingOrUnready() {
+        assertEquals(
+            MacroAlignmentStatus.UNAVAILABLE,
+            SignalQualificationEngine.assessMacroAlignment(
+                listOf(confluenceRow("H4", ConfluenceBias.BULLISH)),
+                QualifiedSignalSide.BUY
+            )
+        )
+        assertEquals(
+            MacroAlignmentStatus.UNAVAILABLE,
+            SignalQualificationEngine.assessMacroAlignment(
+                listOf(
+                    confluenceRow("H4", ConfluenceBias.BULLISH),
+                    confluenceRow("H1", ConfluenceBias.BULLISH, ready = false)
+                ),
+                QualifiedSignalSide.BUY
+            )
+        )
+    }
+
+    @Test
+    fun atLeastOneReadyM30OrM15MustConfirmCandidate() {
+        val rows = listOf(
+            confluenceRow("H4", ConfluenceBias.BULLISH),
+            confluenceRow("H1", ConfluenceBias.BULLISH),
+            confluenceRow("M30", ConfluenceBias.BEARISH),
+            confluenceRow("M15", ConfluenceBias.BULLISH),
+            confluenceRow("M1", ConfluenceBias.BULLISH)
+        )
+
+        assertEquals(
+            1,
+            SignalQualificationEngine.countMidTimeframeConfirmations(rows, QualifiedSignalSide.BUY)
+        )
+        assertEquals(
+            0,
+            SignalQualificationEngine.countMidTimeframeConfirmations(
+                rows.filterNot { it.timeframe == "M15" },
+                QualifiedSignalSide.BUY
+            )
+        )
+    }
+
+    @Test
+    fun volatilityExpansionRatioComparesLatestFiveRangesWithPriorTwenty() {
+        val candles = (0 until 25).map { index ->
+            val range = if (index >= 20) 3.0 else 1.0
+            candle(
+                timestamp = 1_700_000_000L + index * 300L,
+                open = 100.0,
+                high = 100.0 + range,
+                low = 100.0,
+                close = 100.5
+            )
+        }
+
+        val ratio = SignalQualificationEngine.calculateVolatilityExpansionRatio(candles)
+
+        assertEquals(3.0, ratio!!, 0.000001)
+        assertTrue(SignalQualificationEngine.isExtremeVolatilityExpansion(ratio))
+        assertFalse(SignalQualificationEngine.isExtremeVolatilityExpansion(2.5))
+        assertFalse(SignalQualificationEngine.isExtremeVolatilityExpansion(null))
+    }
+
+    @Test
+    fun volatilityExpansionIsUnavailableWithoutTwentyFiveCandles() {
+        assertNull(SignalQualificationEngine.calculateVolatilityExpansionRatio(emptyList()))
+        assertNull(
+            SignalQualificationEngine.calculateVolatilityExpansionRatio(
+                (0 until 24).map { candle(timestamp = 1_700_000_000L + it * 300L) }
+            )
+        )
+    }
+
+    @Test
+    fun entryExtensionMeasuresOnlyMovementInCandidateDirection() {
+        assertEquals(
+            10.0,
+            SignalQualificationEngine.calculateEntryExtensionDistance(
+                QualifiedSignalSide.BUY, 110.0, 100.0
+            )!!,
+            0.000001
+        )
+        assertEquals(
+            10.0,
+            SignalQualificationEngine.calculateEntryExtensionDistance(
+                QualifiedSignalSide.SELL, 90.0, 100.0
+            )!!,
+            0.000001
+        )
+        assertEquals(
+            0.0,
+            SignalQualificationEngine.calculateEntryExtensionDistance(
+                QualifiedSignalSide.BUY, 95.0, 100.0
+            )!!,
+            0.000001
+        )
+        assertNull(
+            SignalQualificationEngine.calculateEntryExtensionDistance(
+                QualifiedSignalSide.WAIT, 100.0, 100.0
+            )
+        )
+    }
+
+    @Test
+    fun entryExtensionBlocksOnlyBeyondTheRangeBasedLimit() {
+        assertFalse(SignalQualificationEngine.isEntryOverextended(5.0, 2.0))
+        assertTrue(SignalQualificationEngine.isEntryOverextended(5.01, 2.0))
+        assertTrue(SignalQualificationEngine.isEntryOverextended(0.51, 0.0))
+        assertFalse(SignalQualificationEngine.isEntryOverextended(null, 2.0))
+    }
+
 }

@@ -18,6 +18,22 @@ internal data class SignalScoreComponent(
     val evidence: String
 )
 
+internal enum class MacroAlignmentStatus {
+    ALIGNED,
+    NOT_ALIGNED,
+    UNAVAILABLE
+}
+
+internal data class SignalGuardrailSnapshot(
+    val macroAlignment: MacroAlignmentStatus = MacroAlignmentStatus.UNAVAILABLE,
+    val midTimeframeConfirmations: Int = 0,
+    val volatilityExpansionRatio: Double? = null,
+    val volatilityExpansionBlocked: Boolean = false,
+    val entryExtensionDistance: Double? = null,
+    val entryExtensionLimit: Double? = null,
+    val entryOverextended: Boolean = false
+)
+
 internal data class QualifiedSignalSnapshot(
     val side: QualifiedSignalSide,
     val candidateSide: QualifiedSignalSide?,
@@ -30,7 +46,8 @@ internal data class QualifiedSignalSnapshot(
     val targetMethod: String?,
     val asOfEpochSeconds: Long?,
     val reason: String,
-    val warning: String
+    val warning: String,
+    val guardrails: SignalGuardrailSnapshot = SignalGuardrailSnapshot()
 ) {
     val isQualified: Boolean
         get() = side != QualifiedSignalSide.WAIT
@@ -93,9 +110,101 @@ internal object SignalQualificationEngine {
     private const val MAX_STOP_DISTANCE_RANGE_MULTIPLE = 8.0
     private const val FALLBACK_TARGET_R = 1.8
     private const val MINIMUM_TARGET_R = 1.5
+    private const val VOLATILITY_RECENT_WINDOW = 5
+    private const val VOLATILITY_BASELINE_WINDOW = 20
+    private const val MAX_VOLATILITY_EXPANSION_RATIO = 2.5
+    private const val MAX_ENTRY_EXTENSION_RANGE_MULTIPLE = 2.5
+    private const val MINIMUM_ENTRY_EXTENSION_DISTANCE = 0.50
 
     internal fun applyFreshnessGate(points: Int, freshness: CandleFreshness): Int =
         if (freshness == CandleFreshness.RECENT) points.coerceAtLeast(0) else 0
+
+    internal fun assessMacroAlignment(
+        rows: List<TimeframeConfluenceRow>,
+        candidateSide: QualifiedSignalSide?
+    ): MacroAlignmentStatus {
+        if (candidateSide == null || candidateSide == QualifiedSignalSide.WAIT) {
+            return MacroAlignmentStatus.UNAVAILABLE
+        }
+        val byTimeframe = rows.associateBy { it.timeframe }
+        val h4 = byTimeframe["H4"] ?: return MacroAlignmentStatus.UNAVAILABLE
+        val h1 = byTimeframe["H1"] ?: return MacroAlignmentStatus.UNAVAILABLE
+        if (!h4.isReady || !h1.isReady) return MacroAlignmentStatus.UNAVAILABLE
+
+        val expected = when (candidateSide) {
+            QualifiedSignalSide.BUY -> ConfluenceBias.BULLISH
+            QualifiedSignalSide.SELL -> ConfluenceBias.BEARISH
+            QualifiedSignalSide.WAIT -> return MacroAlignmentStatus.UNAVAILABLE
+        }
+        return if (h4.direction == expected && h1.direction == expected) {
+            MacroAlignmentStatus.ALIGNED
+        } else {
+            MacroAlignmentStatus.NOT_ALIGNED
+        }
+    }
+
+    internal fun countMidTimeframeConfirmations(
+        rows: List<TimeframeConfluenceRow>,
+        candidateSide: QualifiedSignalSide?
+    ): Int {
+        if (candidateSide == null || candidateSide == QualifiedSignalSide.WAIT) return 0
+        val expected = when (candidateSide) {
+            QualifiedSignalSide.BUY -> ConfluenceBias.BULLISH
+            QualifiedSignalSide.SELL -> ConfluenceBias.BEARISH
+            QualifiedSignalSide.WAIT -> return 0
+        }
+        return rows.filter {
+            it.timeframe in setOf("M30", "M15") && it.isReady && it.direction == expected
+        }.map { it.timeframe }.distinct().size
+    }
+
+    internal fun calculateVolatilityExpansionRatio(candles: List<PriceCandle>): Double? {
+        val required = VOLATILITY_RECENT_WINDOW + VOLATILITY_BASELINE_WINDOW
+        if (candles.size < required) return null
+        val recent = candles.takeLast(VOLATILITY_RECENT_WINDOW)
+        val baseline = candles.dropLast(VOLATILITY_RECENT_WINDOW).takeLast(VOLATILITY_BASELINE_WINDOW)
+        val recentAverage = recent.map { it.high - it.low }.average()
+        val baselineAverage = baseline.map { it.high - it.low }.average()
+        if (!recentAverage.isFinite() || !baselineAverage.isFinite() || baselineAverage <= 0.0) {
+            return null
+        }
+        return recentAverage / baselineAverage
+    }
+
+    internal fun isExtremeVolatilityExpansion(ratio: Double?): Boolean =
+        ratio != null && ratio.isFinite() && ratio > MAX_VOLATILITY_EXPANSION_RATIO
+
+    internal fun calculateEntryExtensionDistance(
+        side: QualifiedSignalSide,
+        entry: Double,
+        displacementClose: Double
+    ): Double? {
+        if (
+            side == QualifiedSignalSide.WAIT ||
+            !entry.isFinite() || !displacementClose.isFinite() ||
+            entry <= 0.0 || displacementClose <= 0.0
+        ) return null
+        return when (side) {
+            QualifiedSignalSide.BUY -> (entry - displacementClose).coerceAtLeast(0.0)
+            QualifiedSignalSide.SELL -> (displacementClose - entry).coerceAtLeast(0.0)
+            QualifiedSignalSide.WAIT -> null
+        }
+    }
+
+    internal fun isEntryOverextended(
+        extensionDistance: Double?,
+        averageRange: Double
+    ): Boolean {
+        if (
+            extensionDistance == null || !extensionDistance.isFinite() ||
+            !averageRange.isFinite() || extensionDistance < 0.0 || averageRange < 0.0
+        ) return false
+        val maximumExtension = max(
+            MINIMUM_ENTRY_EXTENSION_DISTANCE,
+            averageRange * MAX_ENTRY_EXTENSION_RANGE_MULTIPLE
+        )
+        return extensionDistance > maximumExtension
+    }
 
     private data class RiskPlan(
         val entry: Double,
@@ -148,6 +257,8 @@ internal object SignalQualificationEngine {
         }
         val allCoreRecent = requiredRows.size == MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES.size &&
             requiredRows.all { it.isReady && it.dataFreshness == CandleFreshness.RECENT }
+        val macroAlignment = assessMacroAlignment(requiredRows, candidateSide)
+        val midTimeframeConfirmations = countMidTimeframeConfirmations(requiredRows, candidateSide)
 
         val latestEvent = structure.latestEvent
         val eventAgeBars = latest?.let { candle ->
@@ -179,6 +290,30 @@ internal object SignalQualificationEngine {
             .average()
             .takeIf { it.isFinite() && it > 0.0 }
             ?: 0.0
+        val volatilityExpansionRatio = calculateVolatilityExpansionRatio(completed)
+        val volatilityExpansionBlocked = isExtremeVolatilityExpansion(volatilityExpansionRatio)
+        val displacementCandle = latestDisplacement?.let { event ->
+            completed.firstOrNull { it.timestampSeconds == event.candleTimestampSeconds }
+        }
+        val entryExtensionDistance = if (
+            entry != null && candidateSide != null && displacementAligned && displacementCandle != null
+        ) {
+            calculateEntryExtensionDistance(candidateSide, entry, displacementCandle.close)
+        } else null
+        val entryExtensionLimit = max(
+            MINIMUM_ENTRY_EXTENSION_DISTANCE,
+            recentAverageRange * MAX_ENTRY_EXTENSION_RANGE_MULTIPLE
+        )
+        val entryOverextended = isEntryOverextended(entryExtensionDistance, recentAverageRange)
+        val guardrails = SignalGuardrailSnapshot(
+            macroAlignment = macroAlignment,
+            midTimeframeConfirmations = midTimeframeConfirmations,
+            volatilityExpansionRatio = volatilityExpansionRatio,
+            volatilityExpansionBlocked = volatilityExpansionBlocked,
+            entryExtensionDistance = entryExtensionDistance,
+            entryExtensionLimit = entryExtensionLimit,
+            entryOverextended = entryOverextended
+        )
         val zoneTolerance = max(0.10, recentAverageRange * 0.5)
         val alignedZoneNearPrice = entry != null && expectedZoneDirection != null &&
             zones.activeZones.any { zone ->
@@ -286,6 +421,12 @@ internal object SignalQualificationEngine {
                 "At least one required timeframe is delayed, stale or not validated. No fresh signal is shown."
             candidateSide == null ->
                 "No dominant multi-timeframe direction. Maintain WAIT."
+            macroAlignment == MacroAlignmentStatus.UNAVAILABLE ->
+                "H4/H1 macro confirmation is unavailable. Wait for both higher-timeframe contexts to validate."
+            macroAlignment == MacroAlignmentStatus.NOT_ALIGNED ->
+                "H4/H1 macro context does not align with the multi-timeframe candidate. Maintain WAIT until both macro timeframes confirm."
+            midTimeframeConfirmations == 0 ->
+                "Neither M30 nor M15 confirms the candidate direction. Wait for at least one middle-timeframe confirmation."
             confluence.agreementPercent < MINIMUM_MTF_AGREEMENT ->
                 "Directional agreement is below the ${MINIMUM_MTF_AGREEMENT}% qualification threshold."
             !structure.isReady ->
@@ -296,6 +437,10 @@ internal object SignalQualificationEngine {
                 "A recent, direction-aligned M5 BOS or CHoCH is required."
             !displacementAligned ->
                 "A recent, direction-aligned completed displacement is required."
+            volatilityExpansionBlocked ->
+                "M5 range expansion is unusually high (${String.format(java.util.Locale.US, "%.2f", volatilityExpansionRatio)}x its prior baseline). Wait for volatility to normalize."
+            entryOverextended ->
+                "Entry is extended ${String.format(java.util.Locale.US, "%.2f", entryExtensionDistance)} beyond the latest aligned displacement. Wait for a pullback or new setup."
             riskPlan == null ->
                 "No valid structural stop-loss level is available."
             score < QUALIFICATION_THRESHOLD ->
@@ -315,8 +460,9 @@ internal object SignalQualificationEngine {
             riskReward = if (qualified) riskPlan?.riskReward else null,
             targetMethod = if (qualified) riskPlan?.targetMethod else null,
             asOfEpochSeconds = latest?.let { it.timestampSeconds + MarketTimeframe.M5.intervalSeconds },
-            reason = blockReason ?: "All qualification gates passed using completed M5 candles and validated multi-timeframe context.",
-            warning = "Research and paper-analysis only. Prices are public-feed references, not Market4You bid/ask quotes or executable orders. A score is not a win probability."
+            reason = blockReason ?: "All qualification gates passed using completed M5 candles, aligned H4/H1 macro context and validated multi-timeframe confirmation.",
+            warning = "Research and paper-analysis only. Prices are public-feed references, not Market4You bid/ask quotes or executable orders. A score is not a win probability.",
+            guardrails = guardrails
         )
     }
 
