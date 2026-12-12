@@ -2158,7 +2158,8 @@ private fun JournalTool(
                     val e = number(entry)
                     val s = number(stop)
                     val t = number(target)
-                    val valid = e > 0 && s > 0 && t > 0 &&
+                    val valid = e.isFinite() && s.isFinite() && t.isFinite() &&
+                        e > 0 && s > 0 && t > 0 &&
                         if (side == "BUY") s < e && t > e else s > e && t < e
                     if (!valid) {
                         message = "Check prices: BUY requires SL below entry and TP above; SELL is the reverse."
