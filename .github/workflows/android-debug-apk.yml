@@ -1,17 +1,17 @@
-name: Gold AI Android APK — Stage 4.15
+name: Gold AI Android APK — Stage 4.16
 
 on:
   push:
-    branches: [ "main", "stage-4.13-performance-optimization", "stage-4.14-journal-integrity", "stage-4.15-journal-backup-restore" ]
+    branches: [ "main", "stage-4.13-performance-optimization", "stage-4.14-journal-integrity", "stage-4.15-journal-backup-restore", "stage-4.16-feed-circuit-breaker" ]
   pull_request:
-    branches: [ "main" ]
+    branches: [ "main", "stage-4.15-journal-backup-restore" ]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: gold-ai-stage-4.15-build-${{ github.ref }}
+  group: gold-ai-stage-4.16-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -68,7 +68,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          printf '%s\n' "$BADGING" | grep -F "package: name='com.goldai.mobile' versionCode='26' versionName='0.9.7'"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.goldai.mobile' versionCode='27' versionName='0.9.8'"
 
       - name: Upload debug APK (testing only)
         uses: actions/upload-artifact@v4

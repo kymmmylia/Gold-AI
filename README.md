@@ -4,11 +4,21 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.9.7` (versionCode 26) — Stage 4.15 candidate
+- Version: `0.9.8` (versionCode 27) — Stage 4.16 candidate
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current candidate — Stage 4.15 (v0.9.7, Build 26)
+## Current candidate — Stage 4.16 (v0.9.8, Build 27)
+
+- Adds a per-feed circuit breaker for public spot, each candle timeframe and the economic calendar.
+- Opens a feed circuit after three consecutive failed refresh cycles, after each cycle has already exhausted the existing bounded transient retry policy. Empty or fully invalid candle snapshots count as failed cycles. Circuit state is in-memory for the current app process and resets after process restart.
+- Applies progressive 90-second, 180-second and maximum 300-second cooldowns; only one half-open recovery probe is permitted at a time.
+- Successful recovery resets the affected feed circuit; spot, candle and calendar failures are isolated from each other.
+- Surfaces a clear recovery/cooldown explanation in the existing Live Feed Integrity card when the selected chart or multi-timeframe feed is paused.
+- Adds deterministic tests for thresholds, cooldown progression, half-open single-probe behavior, key isolation and successful reset.
+- Preserves public XAUS / Forex Factory providers, freshness gates, WAIT-on-unverified safeguards, all six screens, local journal, package identity, persistent release signing and paper-only/no-broker-execution architecture.
+
+## Previous candidate — Stage 4.15 (v0.9.7, Build 26)
 
 - Adds Android system Save As and file-picker workflows for portable JSON paper-journal backups without broad storage permission.
 - Exports a versioned Gold AI journal backup containing app/package identity, schema version, export timestamp, record count, validated paper-trade records and a SHA-256 integrity checksum.

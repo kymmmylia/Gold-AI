@@ -94,3 +94,121 @@ internal object MarketDataRetryPolicy {
             else -> 1_500L
         }
 }
+
+
+internal enum class FeedCircuitState { CLOSED, OPEN, HALF_OPEN }
+
+internal data class FeedCircuitSnapshot(
+    val state: FeedCircuitState,
+    val consecutiveFailures: Int,
+    val retryAfterMillis: Long,
+    val lastFailureAtMillis: Long?
+)
+
+/**
+ * Circuit breaker around one complete feed refresh cycle (including bounded
+ * transport retries). Three consecutive failed cycles open the circuit.
+ * Cooldowns progress 90s -> 180s -> 300s maximum. After cooldown, exactly one
+ * half-open probe is admitted. A successful probe resets the circuit.
+ */
+internal class FeedCircuitBreaker(
+    private val failureThreshold: Int = 3,
+    private val initialCooldownMillis: Long = 90_000L,
+    private val maximumCooldownMillis: Long = 300_000L,
+    private val clockMillis: () -> Long = System::currentTimeMillis
+) {
+    private data class MutableCircuit(
+        var consecutiveFailures: Int = 0,
+        var openUntilMillis: Long = 0L,
+        var probeInFlight: Boolean = false,
+        var lastFailureAtMillis: Long? = null
+    )
+
+    private val lock = Any()
+    private val circuits = mutableMapOf<String, MutableCircuit>()
+
+    init {
+        require(failureThreshold > 0)
+        require(initialCooldownMillis > 0L)
+        require(maximumCooldownMillis >= initialCooldownMillis)
+    }
+
+    fun <T> execute(key: String, operation: () -> T): T {
+        require(key.isNotBlank()) { "A feed circuit key is required." }
+        val now = clockMillis()
+        val retryAfterMillis = synchronized(lock) {
+            val circuit = circuits[key] ?: return@synchronized null
+            if (circuit.consecutiveFailures < failureThreshold) return@synchronized null
+            if (now < circuit.openUntilMillis) {
+                return@synchronized (circuit.openUntilMillis - now).coerceAtLeast(1L)
+            }
+            if (circuit.probeInFlight) return@synchronized 1_000L
+            circuit.probeInFlight = true
+            null
+        }
+
+        if (retryAfterMillis != null) throw FeedCircuitOpenException(key, retryAfterMillis)
+
+        try {
+            val result = operation()
+            synchronized(lock) { circuits.remove(key) }
+            return result
+        } catch (error: Exception) {
+            synchronized(lock) {
+                val circuit = circuits.getOrPut(key) { MutableCircuit() }
+                circuit.consecutiveFailures += 1
+                circuit.probeInFlight = false
+                val failedAt = clockMillis()
+                circuit.lastFailureAtMillis = failedAt
+                if (circuit.consecutiveFailures >= failureThreshold) {
+                    val exponent = (circuit.consecutiveFailures - failureThreshold).coerceAtMost(20)
+                    val multiplier = 1L shl exponent
+                    val cooldown = if (initialCooldownMillis > maximumCooldownMillis / multiplier) {
+                        maximumCooldownMillis
+                    } else {
+                        (initialCooldownMillis * multiplier).coerceAtMost(maximumCooldownMillis)
+                    }
+                    circuit.openUntilMillis = failedAt + cooldown
+                } else {
+                    circuit.openUntilMillis = 0L
+                }
+            }
+            throw error
+        }
+    }
+
+    fun snapshot(key: String): FeedCircuitSnapshot = synchronized(lock) {
+        val now = clockMillis()
+        val circuit = circuits[key] ?: return@synchronized FeedCircuitSnapshot(
+            FeedCircuitState.CLOSED, 0, 0L, null
+        )
+        val state = when {
+            circuit.consecutiveFailures < failureThreshold -> FeedCircuitState.CLOSED
+            now < circuit.openUntilMillis -> FeedCircuitState.OPEN
+            else -> FeedCircuitState.HALF_OPEN
+        }
+        FeedCircuitSnapshot(
+            state = state,
+            consecutiveFailures = circuit.consecutiveFailures,
+            retryAfterMillis = (circuit.openUntilMillis - now).coerceAtLeast(0L),
+            lastFailureAtMillis = circuit.lastFailureAtMillis
+        )
+    }
+}
+
+internal class FeedCircuitOpenException(
+    val feedKey: String,
+    val retryAfterMillis: Long
+) : IOException(
+    "${feedLabel(feedKey)} feed is temporarily paused after repeated failures. " +
+        "Automatic recovery can retry in ${((retryAfterMillis + 999L) / 1_000L).coerceAtLeast(1L)} seconds."
+) {
+    companion object {
+        private fun feedLabel(key: String): String = when {
+            key == "spot" -> "Gold spot"
+            key == "calendar" -> "Economic calendar"
+            key.startsWith("candles:") -> "${key.removePrefix("candles:")} candle"
+            else -> "Market data"
+        }
+    }
+}
