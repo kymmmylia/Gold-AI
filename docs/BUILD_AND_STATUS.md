@@ -5,7 +5,7 @@
 - Application ID: `com.goldai.mobile`
 - Version: 0.9.6 (Stage 4.14 candidate)
 - Version code: 25
-- Previous candidate: 0.9.2 (versionCode 21)
+- Previous candidate: 0.9.5 (versionCode 24)
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
