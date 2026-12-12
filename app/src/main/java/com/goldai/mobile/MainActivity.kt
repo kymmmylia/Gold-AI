@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -118,6 +119,9 @@ private fun GoldAiApp() {
     var clockEpochSeconds by remember { mutableStateOf(Instant.now().epochSecond) }
     val quoteFresh = quote?.isFreshAt(clockEpochSeconds) == true
     val quoteAgeSeconds = quote?.ageAt(clockEpochSeconds)
+    val marketSession = remember(clockEpochSeconds) {
+        MarketSessionPolicy.assess(clockEpochSeconds)
+    }
     var m5Candles by remember { mutableStateOf<List<PriceCandle>>(emptyList()) }
     var chartCandles by remember { mutableStateOf<List<PriceCandle>>(emptyList()) }
     var m5Quality by remember { mutableStateOf<CandleDataQuality?>(null) }
@@ -512,6 +516,7 @@ private fun GoldAiApp() {
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
+                .navigationBarsPadding()
                 .padding(top = 8.dp)
         ) {
             GoldHeader(quote = quote, isLoading = quoteLoading, quoteFresh = quoteFresh)
@@ -550,6 +555,7 @@ private fun GoldAiApp() {
                         candles = chartCandles,
                         timeframe = selectedTimeframe,
                         dataQuality = chartQuality,
+                        marketSession = marketSession,
                         onTimeframe = { selectedTimeframe = it },
                         journalEntries = journalEntries,
                         confluence = confluence,
@@ -565,6 +571,8 @@ private fun GoldAiApp() {
                         candles = chartCandles,
                         timeframe = selectedTimeframe,
                         dataQuality = chartQuality,
+                        marketSession = marketSession,
+                        clockEpochSeconds = clockEpochSeconds,
                         isLoading = chartLoading,
                         error = chartError,
                         onTimeframe = { selectedTimeframe = it },
@@ -788,6 +796,7 @@ private fun SignalsScreen(
     candles: List<PriceCandle>,
     timeframe: String,
     dataQuality: CandleDataQuality?,
+    marketSession: MarketSessionSnapshot,
     onTimeframe: (String) -> Unit,
     journalEntries: List<PaperTrade>,
     confluence: MultiTimeframeConfluenceSnapshot,
@@ -823,7 +832,7 @@ private fun SignalsScreen(
             }
         }
         MultiTimeframeConfluenceCard(confluence, confluenceLoading, confluenceError, onRefreshConfluence)
-        DataQualityCard(dataQuality)
+        DataQualityCard(dataQuality, marketSession)
         MarketStructureCard(structure, dataQuality)
         PriceZonesCard(zones, dataQuality)
         SectionHeading("Signal History", "Only actual paper-journal records are shown")
@@ -842,6 +851,8 @@ private fun LiveChartScreen(
     candles: List<PriceCandle>,
     timeframe: String,
     dataQuality: CandleDataQuality?,
+    marketSession: MarketSessionSnapshot,
+    clockEpochSeconds: Long,
     isLoading: Boolean,
     error: String?,
     onTimeframe: (String) -> Unit,
@@ -859,12 +870,15 @@ private fun LiveChartScreen(
     }
     val context = PriceActionContextEngine.summarize(candles)
     val chartPrice = quote?.priceUsdPerTroyOunce ?: candles.lastOrNull()?.close
+    val candleFreshness = dataQuality?.freshnessAt(clockEpochSeconds) ?: CandleFreshness.NO_DATA
+    val overlaysTrusted = candleFreshness == CandleFreshness.RECENT &&
+        dataQuality?.latestCandleAnomaly == null
 
     Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("XAUUSD", color = White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Gold / US Dollar  •  Reference chart", color = Muted, fontSize = 9.sp)
+                Text("Gold / US Dollar  •  Public spot reference", color = Muted, fontSize = 9.sp)
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(chartPrice?.let { price(it) } ?: "—", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
@@ -873,6 +887,16 @@ private fun LiveChartScreen(
                     color = if ((context?.changePercent ?: 0.0) >= 0) Teal else Red,
                     fontSize = 8.sp,
                     fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "SPOT ${if (quoteFresh) "FRESH" else "STALE / UNVERIFIED"} • age ${formatAge(quote?.ageAt(clockEpochSeconds))}",
+                    color = if (quoteFresh) Teal else Warning,
+                    fontSize = 7.sp
+                )
+                Text(
+                    "Last OHLC close: ${candles.lastOrNull()?.close?.let { price(it) } ?: "—"}",
+                    color = Muted,
+                    fontSize = 7.sp
                 )
             }
         }
@@ -886,7 +910,6 @@ private fun LiveChartScreen(
                         Text("◆  XAUUSD PRICE CHART", color = GoldBright, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Text("$timeframe  •  Candles and volume", color = Muted, fontSize = 8.sp)
                     }
-                    val candleFreshness = dataQuality?.freshnessAt(Instant.now().epochSecond) ?: CandleFreshness.NO_DATA
                     StatusTag(
                         candleFreshness.name.replace("_", " "),
                         candleFreshness == CandleFreshness.RECENT
@@ -894,9 +917,19 @@ private fun LiveChartScreen(
                     TextButton(onClick = onRefresh) { Text("↻", color = Gold, fontSize = 17.sp) }
                 }
                 when {
-                    candles.isNotEmpty() -> CandleChart(candles, zones.activeZones)
+                    candles.isNotEmpty() -> CandleChart(
+                        candles,
+                        if (overlaysTrusted) zones.activeZones else emptyList()
+                    )
                     isLoading -> ChartPlaceholder("LOADING $timeframe DATA…")
                     else -> ChartPlaceholder(error ?: "CHART DATA UNAVAILABLE")
+                }
+                if (candles.isNotEmpty() && !overlaysTrusted) {
+                    Text(
+                        "FVG / OB overlays hidden: the selected OHLC feed is not recent or its latest candle is flagged for review.",
+                        color = Warning,
+                        fontSize = 8.sp
+                    )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -918,8 +951,9 @@ private fun LiveChartScreen(
                 Text("Source: XAUS public chart API. Some intervals are proxy-based and may be delayed; this is not a broker execution chart.", color = Muted, fontSize = 8.sp)
             }
         }
+        MarketFeedIntegrityCard(quote, dataQuality, marketSession, clockEpochSeconds)
         MultiTimeframeConfluenceCard(confluence, confluenceLoading, confluenceError, onRefreshConfluence)
-        DataQualityCard(dataQuality)
+        DataQualityCard(dataQuality, marketSession)
         MarketStructureCard(structure, dataQuality)
         PriceZonesCard(zones, dataQuality)
         CardSurface {
@@ -1407,7 +1441,7 @@ private fun PriceZoneRow(label: String, zone: PriceZone?, candleFreshness: Candl
 }
 
 @Composable
-private fun DataQualityCard(quality: CandleDataQuality?) {
+private fun DataQualityCard(quality: CandleDataQuality?, marketSession: MarketSessionSnapshot) {
     CardSurface {
         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1424,10 +1458,24 @@ private fun DataQualityCard(quality: CandleDataQuality?) {
                     MiniMetric("POTENTIAL GAPS", quality.potentialMissingCandles.toString(), Modifier.weight(1f))
                 }
                 Text(
-                    "Last candle timestamp age: ${formatAge(quality.ageAt(Instant.now().epochSecond))}  •  Duplicates consolidated: ${quality.duplicateSourceCandles}",
+                    "Last candle age: ${formatAge(quality.ageAt(Instant.now().epochSecond))}  •  Duplicates consolidated: ${quality.duplicateSourceCandles}",
                     color = Muted,
                     fontSize = 8.sp
                 )
+                Text(
+                    "Last candle timestamp (device local): ${quality.lastCandleTimestampSeconds?.let { formatDate(it * 1_000L) } ?: "N/A"}",
+                    color = Muted,
+                    fontSize = 8.sp
+                )
+                Text(
+                    "Suspected OHLC anomalies: ${quality.suspectedAnomalyCandles}",
+                    color = if (quality.suspectedAnomalyCandles == 0) Teal else Warning,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                quality.latestCandleAnomaly?.let { anomaly ->
+                    Text("Latest candle flagged: ${anomaly.description}", color = Warning, fontSize = 8.sp)
+                }
                 Text(
                     if (quality.hasMinimumHistory) "Initial analysis history: sufficient" else "Initial analysis history: insufficient (minimum 12 valid candles)",
                     color = if (quality.hasMinimumHistory) Teal else Warning,
@@ -1439,6 +1487,55 @@ private fun DataQualityCard(quality: CandleDataQuality?) {
                 }
             }
             Text("Spot quotes and OHLC candles are separate feeds. A fresh spot quote does not make stale candles current; public feeds may be delayed.", color = Muted, fontSize = 7.sp)
+        }
+    }
+}
+
+@Composable
+private fun MarketFeedIntegrityCard(
+    quote: SpotQuote?,
+    quality: CandleDataQuality?,
+    marketSession: MarketSessionSnapshot,
+    nowEpochSeconds: Long
+) {
+    val health = MarketFeedHealthMonitor.assess(quote, quality, marketSession, nowEpochSeconds)
+    val isHealthy = health.status == MarketFeedHealthStatus.BOTH_FEEDS_RECENT
+    CardSurface {
+        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "LIVE FEED INTEGRITY",
+                    color = White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                StatusTag(health.status.label, isHealthy)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                MiniMetric(
+                    "SPOT",
+                    if (health.spotIsFresh) "FRESH" else "UNVERIFIED",
+                    Modifier.weight(1f)
+                )
+                MiniMetric(
+                    "OHLC",
+                    health.ohlcFreshness.name.replace("_", " "),
+                    Modifier.weight(1f)
+                )
+                MiniMetric(
+                    "SESSION (UTC)",
+                    marketSession.state.label,
+                    Modifier.weight(1f)
+                )
+            }
+            Text(
+                "Last candle: ${quality?.lastCandleTimestampSeconds?.let { formatDate(it * 1_000L) } ?: "N/A"} • age ${formatAge(health.lastCandleAgeSeconds)}",
+                color = Muted,
+                fontSize = 8.sp
+            )
+            Text(health.message, color = if (isHealthy) Teal else Warning, fontSize = 8.sp)
+            Text(marketSession.detail, color = Muted, fontSize = 7.sp)
         }
     }
 }
