@@ -34,13 +34,16 @@ internal data class PriceCandle(
 
 internal object MarketDataRepository {
     private const val BASE_URL = "https://xaus.com"
-    private const val USER_AGENT = "GoldAI-Android/0.9.7"
+    private const val USER_AGENT = "GoldAI-Android/0.9.8"
     private val quoteRequests = SingleFlightRequestCoordinator<String, SpotQuote>()
     private val candleRequests = SingleFlightRequestCoordinator<String, CandleSeriesSnapshot>()
     private val jsonRequests = SingleFlightRequestCoordinator<String, JSONObject>()
+    private val feedCircuitBreaker = FeedCircuitBreaker()
 
     fun fetchSpotQuote(): SpotQuote =
-        quoteRequests.execute("spot") { fetchSpotQuoteFromProvider() }
+        quoteRequests.execute("spot") {
+            feedCircuitBreaker.execute("spot") { fetchSpotQuoteFromProvider() }
+        }
 
     private fun fetchSpotQuoteFromProvider(): SpotQuote {
         val json = getJson("/api/v1/spot?compact=1")
@@ -108,7 +111,9 @@ internal object MarketDataRepository {
         val timeframe = MarketTimeframe.fromCode(timeframeCode)
             ?: throw IOException("Unsupported chart timeframe: $timeframeCode")
         return candleRequests.execute(timeframe.code) {
-            fetchCandleSnapshotFromProvider(timeframe)
+            feedCircuitBreaker.execute("candles:${timeframe.code}") {
+                fetchCandleSnapshotFromProvider(timeframe)
+            }
         }
     }
 
