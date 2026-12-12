@@ -13,7 +13,7 @@
 - Premium charcoal, gold and teal palette with gradient card surfaces and refined borders.
 - Branded Gold AI header, larger typography, clearer status pill and more spacious tab navigation.
 - Outlook: XAUUSD hero card, actual quote freshness, OHLC market context and paper-only WAIT state.
-- Signals: WAIT-first setup status with market-structure, data-quality and FVG/OB diagnostics; no fabricated BUY/SELL cards.
+- Signals: WAIT-first qualified M5 price-action status, transparent evidence scoring, structural entry/SL/TP planning, separate historical replay diagnostics, market-structure and data-quality checks; no fabricated BUY/SELL examples.
 - Live Chart: improved quote header, timeframe pills, candlestick/volume plot, FVG/OB legend and existing zone overlays.
 - Stats: donut and metrics calculated only from local journal records.
 - News: actual Forex Factory event list and impact-mix bar; no inferred directional sentiment.
@@ -121,7 +121,7 @@ Never commit the private keystore or password. Install the signed release artifa
 Implemented in source:
 - Adds a transparent 0–100 M5 price-action score with seven evidence groups: multi-timeframe agreement (30), M5 structure (20), confirmed BOS/CHoCH (15), displacement (15), nearby active FVG/order block (10), recent supportive liquidity sweep (5), and raw OHLC direction (5).
 - BUY/SELL qualification is gated by complete and recent core timeframes, no detected multi-timeframe conflict, at least 65% directional agreement, aligned M5 structure, a recent direction-aligned BOS/CHoCH, recent aligned displacement, a valid structural stop, at least 75/100 evidence points and a minimum 1:1.5 planned reward/risk.
-- Signals use completed M5 candles only. Entry is the latest completed M5 close. Stop is placed beyond the nearest confirmed opposing swing with a range-based buffer. Target uses a qualifying opposing liquidity pool when available; otherwise a 1.8R planning target is used.
+- Signals use completed M5 candles only. Entry is the latest completed M5 close. Stop is placed beyond the nearest confirmed opposing swing with a range-based buffer and is rejected when its distance exceeds max($0.50, 8 × the average range of the preceding 20 completed M5 candles). Target uses a qualifying opposing liquidity pool when available; otherwise a 1.8R planning target is used.
 - The Signals screen displays BUY/SELL/WAIT, score breakdown, reference entry, stop, target, reward/risk, decision-candle time and the reason for any WAIT decision.
 - The score is a deterministic rule-evidence score, not a probability of winning, machine-learning confidence or a performance guarantee.
 - Historical validation uses a rolling out-of-sample window comprising the final 30% of loaded M5 candles, at most 36 sampled decision points and a 12-candle forward outcome horizon. Every timeframe is truncated at each historical decision time to prevent future candles from entering the signal calculation.
@@ -137,7 +137,8 @@ Scope and limitations:
 ## Stage 3.6 — Integrated audit and freshness safeguards
 
 - Added a quote-age clock so the LIVE badge and displayed quote age continue to advance between network refreshes. A previously fresh public quote automatically changes to delayed/reference after its 90-second freshness window, including when a refresh fails.
-- Added an independent signal-expiry guard. A qualified setup returns to WAIT and clears its entry/SL/TP when its completed M5 decision candle is older than the M5 recent-data window, has no timestamp, or is ahead of the device clock.
+- Added an independent signal-expiry guard. A qualified setup returns to WAIT and clears its entry/SL/TP when its completed M5 decision close is older than 10 minutes (matching the 15-minute M5 candle-start freshness limit), has no timestamp, or is ahead of the device clock.
+- Added a structural stop-distance cap: the stop must be within max($0.50, 8 × the average range of the preceding 20 completed M5 candles), otherwise the engine maintains WAIT.
 - Corrected the Signals screen explanation: historical replay is a separate diagnostic and is not presented as a forecast or as a live signal gate.
 - Updated the market-data User-Agent and application metadata for v0.8.2.
 - Automated tests for quote-age progression and stale-signal expiry are included in this audit release.
