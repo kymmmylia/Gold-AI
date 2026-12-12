@@ -3,9 +3,9 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.9.3 (Stage 4.11 candidate)
-- Version code: 22
-- Previous candidate: 0.9.2 (versionCode 21)
+- Version: 0.9.6 (Stage 4.14 candidate)
+- Version code: 25
+- Previous candidate: 0.9.5 (versionCode 24)
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
@@ -331,3 +331,17 @@ Verification status:
 - Passed the complete regression test suite, debug APK build, signed release APK build, persistent signing-key preparation, APK signature verification, ZIP alignment, package/version metadata verification, debug/release artifact uploads and full source ZIP packaging.
 - Physical-device acceptance is still required for chart responsiveness, navigation, News refresh, Stats and journal persistence, and in-place update from v0.9.4 Build 23.
 - This stage does not add broker execution, broker tick/bid-ask data or guaranteed 24/7 background operation.
+
+
+## Stage 4.14 — Paper journal integrity and recovery (v0.9.6, Build 25 candidate)
+
+- Preserves the existing SharedPreferences name, `entries` key and JSON-array serialization for backward compatibility.
+- Serializes local journal reads and read/modify/write mutations behind one repository lock.
+- Validates IDs, timestamps, BUY/SELL side, supported timeframe, finite positive entry/stop/target values, directional stop/target geometry and OPEN/WIN/LOSS outcomes.
+- Skips malformed individual rows, deterministically keeps the newest record for duplicate IDs and stores the original raw journal payload under a separate recovery key before repairing the readable journal.
+- Leaves an entirely malformed JSON document untouched on load and retains a recovery copy; a later valid journal write can create a clean active journal without deleting that copy.
+- Generates a non-colliding ID when a new paper record reuses an existing ID.
+- Displays an in-app warning when a recovery copy is available.
+- Adds deterministic codec and validation tests for legacy JSON compatibility, malformed documents, invalid rows, duplicate IDs and invalid trade geometry.
+- Candidate identity: Gold AI v0.9.6, versionCode 25, Stage 4.14, package `com.goldai.mobile`.
+- The stage remains a candidate until CI and the later comprehensive physical-device audit pass. No broker execution, live orders or changes to Gold Quant AI are included.
