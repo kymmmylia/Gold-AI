@@ -16,6 +16,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 - Memoizes Live Chart price-action context and candle high/low values for each selected candle snapshot.
 - Adds deterministic tests for replay invalidation: candle updates, cost-profile changes and M5 completion boundaries; news-only profile changes do not invalidate replay.
 - Preserves the standalone package, local paper journal, persistent release-signing identity, analysis-only mode and no-broker-execution safeguard.
+- GitHub Actions run #164 passed the regression suite, debug APK, signed release APK, persistent signing-key preparation and complete source ZIP packaging. Physical-device acceptance remains pending.
 
 ## Previous baseline — Stage 4.12 (v0.9.4, Build 23)
 
