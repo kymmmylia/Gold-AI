@@ -52,9 +52,9 @@ internal object MarketFeedHealthMonitor {
 
         val message = when (status) {
             MarketFeedHealthStatus.NO_DATA ->
-                "Waiting for independent spot and OHLC feed snapshots."
+                "Waiting for separate public spot and OHLC snapshots."
             MarketFeedHealthStatus.BOTH_FEEDS_RECENT ->
-                "Spot quote and completed OHLC candles are both within their freshness windows."
+                "The public spot quote and completed OHLC candles are both within their freshness windows."
             MarketFeedHealthStatus.SPOT_FRESH_WEEKEND_OHLC_STALE ->
                 "The spot quote is fresh, but the candle feed is stale during the estimated weekend closure. No directional signal is permitted."
             MarketFeedHealthStatus.SPOT_FRESH_OHLC_STALE ->
@@ -62,7 +62,7 @@ internal object MarketFeedHealthMonitor {
             MarketFeedHealthStatus.SPOT_FRESH_OHLC_DELAYED ->
                 "The spot quote is fresh, but OHLC candles are delayed. Directional signals remain freshness-gated."
             MarketFeedHealthStatus.OHLC_RECENT_SPOT_UNVERIFIED ->
-                "OHLC candles are recent, but the independent spot quote is not currently verified."
+                "OHLC candles are recent, but the public spot quote is not currently verified."
             MarketFeedHealthStatus.SUSPECTED_CANDLE_ANOMALY ->
                 latestAnomaly?.description ?: "The latest candle is flagged for review."
             MarketFeedHealthStatus.PARTIAL_OR_UNAVAILABLE ->

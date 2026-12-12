@@ -93,6 +93,7 @@ class MarketIntegrityPolicyTest {
 
         assertEquals(1, result.quality.suspectedAnomalyCandles)
         assertEquals(CandleAnomalyType.EXTREME_RANGE, result.quality.latestCandleAnomaly?.type)
+        assertEquals(CandleAnomalySeverity.HIGH, result.quality.latestCandleAnomaly?.severity)
         assertEquals(31, result.candles.size)
         assertTrue(result.quality.warnings.any { it.contains("flagged for review") })
     }
@@ -163,6 +164,43 @@ class MarketIntegrityPolicyTest {
         )
 
         assertEquals(MarketFeedHealthStatus.BOTH_FEEDS_RECENT, result.status)
+    }
+
+    @Test
+    fun divergentSpotAndOhlcReferencePricesHoldTheLiveSignalAtWait() {
+        val start = 1_900_000_000L
+        val candles = (0 until 130).map { index ->
+            val close = 2_000.0 + index * 0.01
+            candle(
+                timestamp = start + index * MarketTimeframe.M5.intervalSeconds,
+                open = close - 0.01,
+                high = close + 0.14,
+                low = close - 0.14,
+                close = close
+            )
+        }
+        val now = candles.last().timestampSeconds + MarketTimeframe.M5.intervalSeconds
+        val data = mapOf("M5" to candles)
+        val confluence = MultiTimeframeConfluenceEngine.analyze(data, now)
+        val consistency = SpotOhlcConsistencySnapshot(
+            status = SpotOhlcConsistencyStatus.DIVERGENT,
+            spotPrice = 2_020.0,
+            latestCompletedClose = candles.last().close,
+            differenceUsd = 18.7,
+            differencePercent = 0.93,
+            toleranceUsd = 3.0,
+            message = "Spot and OHLC reference prices diverge. Maintain WAIT."
+        )
+
+        val signal = SignalQualificationEngine.evaluate(
+            candlesByTimeframe = data,
+            confluence = confluence,
+            nowEpochSeconds = now,
+            priceConsistency = consistency
+        )
+
+        assertEquals(QualifiedSignalSide.WAIT, signal.side)
+        assertTrue(signal.reason.contains("reference prices diverge"))
     }
 
     @Test

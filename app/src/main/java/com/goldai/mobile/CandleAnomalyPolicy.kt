@@ -4,16 +4,22 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 
-internal enum class CandleAnomalyType {
-    EXTREME_RANGE,
-    EXTREME_CLOSE_JUMP
+internal enum class CandleAnomalyType(val label: String) {
+    EXTREME_RANGE("EXTREME RANGE"),
+    EXTREME_CLOSE_JUMP("CLOSE JUMP")
+}
+
+internal enum class CandleAnomalySeverity(val label: String) {
+    REVIEW("REVIEW"),
+    HIGH("HIGH PRIORITY")
 }
 
 internal data class CandleAnomaly(
     val timestampSeconds: Long,
     val type: CandleAnomalyType,
     val observedMultiple: Double,
-    val description: String
+    val description: String,
+    val severity: CandleAnomalySeverity
 )
 
 /**
@@ -26,6 +32,7 @@ internal data class CandleAnomaly(
 internal object CandleAnomalyPolicy {
     const val BASELINE_CANDLES = 20
     private const val MULTIPLE_OF_BASELINE = 8.0
+    private const val HIGH_SEVERITY_MULTIPLE = 16.0
 
     fun detect(
         candles: List<PriceCandle>,
@@ -64,7 +71,8 @@ internal object CandleAnomalyPolicy {
                         timestampSeconds = current.timestampSeconds,
                         type = CandleAnomalyType.EXTREME_RANGE,
                         observedMultiple = multiple,
-                        description = "Range is ${formatMultiple(multiple)}x the preceding 20-candle median; verify this public-feed bar."
+                        description = "Range is ${formatMultiple(multiple)}x the preceding 20-candle median; verify this public-feed bar.",
+                        severity = classifySeverity(multiple)
                     )
                 }
                 contiguous && closeJump > jumpThreshold -> {
@@ -73,7 +81,8 @@ internal object CandleAnomalyPolicy {
                         timestampSeconds = current.timestampSeconds,
                         type = CandleAnomalyType.EXTREME_CLOSE_JUMP,
                         observedMultiple = multiple,
-                        description = "Close moved ${formatMultiple(multiple)}x the preceding 20-candle median; verify this public-feed bar."
+                        description = "Close moved ${formatMultiple(multiple)}x the preceding 20-candle median; verify this public-feed bar.",
+                        severity = classifySeverity(multiple)
                     )
                 }
             }
@@ -81,6 +90,9 @@ internal object CandleAnomalyPolicy {
 
         return anomalies
     }
+
+    private fun classifySeverity(observedMultiple: Double): CandleAnomalySeverity =
+        if (observedMultiple >= HIGH_SEVERITY_MULTIPLE) CandleAnomalySeverity.HIGH else CandleAnomalySeverity.REVIEW
 
     private fun median(values: List<Double>): Double? {
         val sorted = values.filter { it.isFinite() && it >= 0.0 }.sorted()

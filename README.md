@@ -4,9 +4,20 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.9.0` (versionCode 19)
+- Version: `0.9.1` (versionCode 20)
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
+
+## Stage 4.9 — Intelligent market validation (v0.9.1)
+
+- Compare the fresh XAUS public spot endpoint with the latest completed M5 OHLC close using an adaptive tolerance based on recent candle ranges.
+- Hold live directional signals at WAIT when the spot/M5 comparison is divergent, stale, anomalous, or not comparable during the estimated weekend/daily maintenance window.
+- Explicitly distinguish a public quote being recent from the market session being estimated open. The schedule is approximate context, not broker/provider confirmation.
+- Classify candle anomaly flags as REVIEW or HIGH PRIORITY while retaining original OHLC bars. Severity is a review priority, not proof of bad data.
+- Use adaptive multi-timeframe refresh: faster retry during a stale possible-open session, slower polling during delayed data, and reduced polling during estimated market closure.
+- Show the installed version, version code, build type, package ID and release stage in the header/footer and Tools > App Version.
+- The spot and OHLC values are separate endpoints from the same XAUS public reference service; this is not independent multi-vendor consensus or a Market4You broker quote.
+- Preserve the existing package ID, release signing configuration, analysis-only architecture, paper journal and no-broker-execution safeguard.
 
 ## Premium UI refresh — v0.7.0
 

@@ -126,6 +126,24 @@ private fun GoldAiApp() {
     var chartCandles by remember { mutableStateOf<List<PriceCandle>>(emptyList()) }
     var m5Quality by remember { mutableStateOf<CandleDataQuality?>(null) }
     var chartQuality by remember { mutableStateOf<CandleDataQuality?>(null) }
+    val m5Freshness = m5Quality?.freshnessAt(clockEpochSeconds) ?: CandleFreshness.NO_DATA
+    val m5RefreshBucket = clockEpochSeconds / MarketTimeframe.M5.intervalSeconds
+    val m5PriceConsistency = remember(
+        quote,
+        m5Candles,
+        quoteFresh,
+        m5Freshness,
+        marketSession.state,
+        m5RefreshBucket
+    ) {
+        SpotOhlcConsistencyPolicy.assess(
+            quote = quote,
+            candles = m5Candles,
+            timeframeCode = "M5",
+            session = marketSession,
+            nowEpochSeconds = clockEpochSeconds
+        )
+    }
     var chartError by remember { mutableStateOf<String?>(null) }
     var newsEvents by remember { mutableStateOf<List<CalendarEvent>>(emptyList()) }
     var newsError by remember { mutableStateOf<String?>(null) }
@@ -223,13 +241,23 @@ private fun GoldAiApp() {
                     m5Quality = snapshot.quality
                 }
                 val analysis = withContext(Dispatchers.Default) {
-                    val nextConfluence = MultiTimeframeConfluenceEngine.analyze(updatedCandles)
+                    val analysisNow = Instant.now().epochSecond
+                    val nextConfluence = MultiTimeframeConfluenceEngine.analyze(updatedCandles, analysisNow)
+                    val nextConsistency = SpotOhlcConsistencyPolicy.assess(
+                        quote = quote,
+                        candles = updatedCandles["M5"].orEmpty(),
+                        timeframeCode = "M5",
+                        session = MarketSessionPolicy.assess(analysisNow),
+                        nowEpochSeconds = analysisNow
+                    )
                     val nextSignal = SignalQualificationEngine.evaluate(
                         candlesByTimeframe = updatedCandles,
                         confluence = nextConfluence,
+                        nowEpochSeconds = analysisNow,
                         executionProfile = executionProfile,
                         calendarEvents = newsEvents,
-                        calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis
+                        calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis,
+                        priceConsistency = nextConsistency
                     )
                     nextConfluence to nextSignal
                 }
@@ -327,13 +355,23 @@ private fun GoldAiApp() {
                 "candles:$code" to generation
             }.toMap()
             val analysis = withContext(Dispatchers.Default) {
-                val snapshot = MultiTimeframeConfluenceEngine.analyze(mergedCandles)
+                val analysisNow = Instant.now().epochSecond
+                val snapshot = MultiTimeframeConfluenceEngine.analyze(mergedCandles, analysisNow)
+                val consistency = SpotOhlcConsistencyPolicy.assess(
+                    quote = quote,
+                    candles = mergedCandles["M5"].orEmpty(),
+                    timeframeCode = "M5",
+                    session = MarketSessionPolicy.assess(analysisNow),
+                    nowEpochSeconds = analysisNow
+                )
                 val signal = SignalQualificationEngine.evaluate(
                     candlesByTimeframe = mergedCandles,
                     confluence = snapshot,
+                    nowEpochSeconds = analysisNow,
                     executionProfile = executionProfile,
                     calendarEvents = newsEvents,
-                    calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis
+                    calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis,
+                    priceConsistency = consistency
                 )
                 val validation = SignalQualificationEngine.replayHistorical(
                     mergedCandles,
@@ -407,7 +445,7 @@ private fun GoldAiApp() {
         }
     }
 
-    LaunchedEffect(executionProfile, newsEvents, newsFetchedAtEpochMillis) {
+    LaunchedEffect(executionProfile, newsEvents, newsFetchedAtEpochMillis, m5PriceConsistency) {
         val currentCandles = multiTimeframeCandles
         if (currentCandles.isNotEmpty()) {
             val analysis = withContext(Dispatchers.Default) {
@@ -418,7 +456,8 @@ private fun GoldAiApp() {
                     nowEpochSeconds = Instant.now().epochSecond,
                     executionProfile = executionProfile,
                     calendarEvents = newsEvents,
-                    calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis
+                    calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis,
+                    priceConsistency = m5PriceConsistency
                 )
                 val validation = SignalQualificationEngine.replayHistorical(
                     candlesByTimeframe = currentCandles,
@@ -451,7 +490,8 @@ private fun GoldAiApp() {
         multiTimeframeCandles,
         confluence,
         newsEvents,
-        newsFetchedAtEpochMillis
+        newsFetchedAtEpochMillis,
+        m5PriceConsistency
     ) {
         if (executionProfile.newsFilterEnabled && multiTimeframeCandles.isNotEmpty()) {
             while (isActive) {
@@ -463,7 +503,8 @@ private fun GoldAiApp() {
                         nowEpochSeconds = Instant.now().epochSecond,
                         executionProfile = executionProfile,
                         calendarEvents = newsEvents,
-                        calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis
+                        calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis,
+                        priceConsistency = m5PriceConsistency
                     )
                 }
                 qualifiedSignal = signal
@@ -504,9 +545,17 @@ private fun GoldAiApp() {
         ) refreshMultiTimeframe()
     }
 
-    LaunchedEffect(Unit) {
+    val multiTimeframeRefreshIntervalMillis = when {
+        marketSession.state == MarketSessionState.WEEKEND_CLOSED -> 5 * 60_000L
+        marketSession.state == MarketSessionState.POSSIBLE_DAILY_MAINTENANCE -> 5 * 60_000L
+        m5Freshness == CandleFreshness.STALE || m5Freshness == CandleFreshness.NO_DATA -> 60_000L
+        m5Freshness == CandleFreshness.DELAYED -> 90_000L
+        else -> 5 * 60_000L
+    }
+
+    LaunchedEffect(multiTimeframeRefreshIntervalMillis) {
         while (isActive) {
-            delay(5 * 60_000L)
+            delay(multiTimeframeRefreshIntervalMillis)
             refreshMultiTimeframe()
         }
     }
@@ -519,7 +568,12 @@ private fun GoldAiApp() {
                 .navigationBarsPadding()
                 .padding(top = 8.dp)
         ) {
-            GoldHeader(quote = quote, isLoading = quoteLoading, quoteFresh = quoteFresh)
+            GoldHeader(
+                quote = quote,
+                isLoading = quoteLoading,
+                quoteFresh = quoteFresh,
+                marketSession = marketSession
+            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -574,6 +628,7 @@ private fun GoldAiApp() {
                         dataQuality = chartQuality,
                         marketSession = marketSession,
                         clockEpochSeconds = clockEpochSeconds,
+                        priceConsistency = m5PriceConsistency,
                         isLoading = chartLoading,
                         error = chartError,
                         onTimeframe = { selectedTimeframe = it },
@@ -605,7 +660,7 @@ private fun GoldAiApp() {
                 }
                 FeatureStrip()
                 Text(
-                    "GOLD AI  •  ANALYSIS & PAPER RESEARCH ONLY  •  NO BROKER ORDER EXECUTION",
+                    "GOLD AI  •  v${BuildConfig.VERSION_NAME}  •  BUILD ${BuildConfig.VERSION_CODE}  •  ANALYSIS & PAPER RESEARCH ONLY  •  NO BROKER ORDER EXECUTION",
                     color = Muted,
                     fontSize = 8.sp,
                     letterSpacing = 0.6.sp,
@@ -617,7 +672,12 @@ private fun GoldAiApp() {
 }
 
 @Composable
-private fun GoldHeader(quote: SpotQuote?, isLoading: Boolean, quoteFresh: Boolean) {
+private fun GoldHeader(
+    quote: SpotQuote?,
+    isLoading: Boolean,
+    quoteFresh: Boolean,
+    marketSession: MarketSessionSnapshot
+) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -636,11 +696,17 @@ private fun GoldHeader(quote: SpotQuote?, isLoading: Boolean, quoteFresh: Boolea
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("GOLD AI", color = GoldBright, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.15.sp)
             Text("GOLD TRADING INTELLIGENCE", color = Muted, fontSize = 8.sp, letterSpacing = 1.75.sp)
+            Text(
+                "v${BuildConfig.VERSION_NAME}  •  BUILD ${BuildConfig.VERSION_CODE}",
+                color = Gold,
+                fontSize = 7.sp,
+                letterSpacing = 0.55.sp
+            )
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             StatusTag(
                 when {
-                    quoteFresh -> "● SPOT FRESH"
+                    quoteFresh -> "● QUOTE RECENT"
                     quote != null -> "● SPOT DELAYED"
                     isLoading -> "● SPOT SYNC"
                     else -> "● SPOT OFFLINE"
@@ -648,6 +714,9 @@ private fun GoldHeader(quote: SpotQuote?, isLoading: Boolean, quoteFresh: Boolea
                 quoteFresh
             )
             Text("XAUUSD  •  USD/OZ", color = Muted, fontSize = 7.sp, letterSpacing = 0.45.sp)
+            if (marketSession.state != MarketSessionState.SESSION_POSSIBLY_OPEN) {
+                Text(marketSession.state.label, color = Warning, fontSize = 6.sp, letterSpacing = 0.3.sp)
+            }
         }
     }
 }
@@ -700,7 +769,7 @@ private fun OutlookScreen(
                     Text("XAUUSD (GOLD)", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
                     Text("Gold / US Dollar  •  Indicative spot", color = Muted, fontSize = 9.sp)
                 }
-                StatusTag(if (quoteFresh) "SPOT FRESH" else "SPOT REFERENCE", quoteFresh)
+                StatusTag(if (quoteFresh) "QUOTE RECENT" else "SPOT UNVERIFIED", quoteFresh)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
@@ -730,6 +799,7 @@ private fun OutlookScreen(
                         fontWeight = FontWeight.SemiBold
                     )
                     Text("Updated ${formatAge(quoteAgeSeconds)} ago", color = Muted, fontSize = 8.sp)
+                    Text("Session estimate: ${marketSession.state.label}", color = Warning, fontSize = 7.sp)
                 }
             }
             HorizontalDivider(color = Border)
@@ -855,6 +925,7 @@ private fun LiveChartScreen(
     dataQuality: CandleDataQuality?,
     marketSession: MarketSessionSnapshot,
     clockEpochSeconds: Long,
+    priceConsistency: SpotOhlcConsistencySnapshot,
     isLoading: Boolean,
     error: String?,
     onTimeframe: (String) -> Unit,
@@ -954,6 +1025,7 @@ private fun LiveChartScreen(
             }
         }
         MarketFeedIntegrityCard(quote, dataQuality, marketSession, clockEpochSeconds)
+        SpotOhlcConsistencyCard(priceConsistency, onRefresh)
         MultiTimeframeConfluenceCard(confluence, confluenceLoading, confluenceError, onRefreshConfluence)
         DataQualityCard(dataQuality, marketSession)
         MarketStructureCard(structure, dataQuality)
@@ -1476,8 +1548,19 @@ private fun DataQualityCard(quality: CandleDataQuality?, marketSession: MarketSe
                     fontWeight = FontWeight.Medium
                 )
                 quality.latestCandleAnomaly?.let { anomaly ->
+                    Text(
+                        "Latest candle classification: ${anomaly.type.label} • ${anomaly.severity.label}",
+                        color = if (anomaly.severity == CandleAnomalySeverity.HIGH) Red else Warning,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                     Text("Latest candle flagged: ${anomaly.description}", color = Warning, fontSize = 8.sp)
                 }
+                Text(
+                    "Anomaly flags are review priorities, not proof of bad data. Original OHLC bars are retained; the live signal gate holds when a latest completed core candle is flagged.",
+                    color = Muted,
+                    fontSize = 7.sp
+                )
                 Text(
                     if (quality.hasMinimumHistory) "Initial analysis history: sufficient" else "Initial analysis history: insufficient (minimum 12 valid candles)",
                     color = if (quality.hasMinimumHistory) Teal else Warning,
@@ -1544,6 +1627,40 @@ private fun MarketFeedIntegrityCard(
             )
             Text(health.message, color = if (isHealthy) Teal else Warning, fontSize = 8.sp)
             Text(marketSession.detail, color = Muted, fontSize = 7.sp)
+        }
+    }
+}
+
+@Composable
+private fun SpotOhlcConsistencyCard(
+    snapshot: SpotOhlcConsistencySnapshot,
+    onRefresh: () -> Unit
+) {
+    val isAligned = snapshot.status == SpotOhlcConsistencyStatus.CONSISTENT
+    val statusColor = when (snapshot.status) {
+        SpotOhlcConsistencyStatus.CONSISTENT -> Teal
+        SpotOhlcConsistencyStatus.DIVERGENT -> Red
+        SpotOhlcConsistencyStatus.NOT_COMPARABLE,
+        SpotOhlcConsistencyStatus.UNVERIFIED -> Warning
+    }
+    CardSurface {
+        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("SPOT / M5 CLOSE CHECK", color = White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                StatusTag(snapshot.status.label, isAligned)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                MiniMetric("SPOT", snapshot.spotPrice?.let { price(it) } ?: "—", Modifier.weight(1f))
+                MiniMetric("M5 CLOSE", snapshot.latestCompletedClose?.let { price(it) } ?: "—", Modifier.weight(1f))
+                MiniMetric("DIFFERENCE", snapshot.differencePercent?.let { String.format(Locale.US, "%.2f%%", it) } ?: "N/A", Modifier.weight(1f))
+            }
+            Text(snapshot.message, color = statusColor, fontSize = 8.sp)
+            Text(
+                "Reference sanity check between separate XAUS public spot and OHLC endpoints. It is not independent vendor confirmation or a Market4You broker quote.",
+                color = Muted,
+                fontSize = 7.sp
+            )
+            TextButton(onClick = onRefresh) { Text("↻ RECHECK MARKET FEEDS", color = Gold, fontSize = 8.sp) }
         }
     }
 }
@@ -1672,6 +1789,7 @@ private fun ToolsScreen(
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionHeading("Trading Tools", "Essential tools for precision Gold planning")
         if (activeTool == null) {
+            AppVersionCard()
             CardSurface {
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Surface(
@@ -1730,6 +1848,29 @@ private fun ToolsScreen(
     }
 }
 
+
+@Composable
+private fun AppVersionCard() {
+    CardSurface {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("GOLD AI APP VERSION", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text("Installed application build details", color = Muted, fontSize = 8.sp)
+                }
+                StatusTag(BuildConfig.RELEASE_STAGE.uppercase(Locale.US), true)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                MiniMetric("VERSION", "v${BuildConfig.VERSION_NAME}", Modifier.weight(1f))
+                MiniMetric("BUILD", BuildConfig.VERSION_CODE.toString(), Modifier.weight(1f))
+                MiniMetric("TYPE", BuildConfig.BUILD_TYPE.uppercase(Locale.US), Modifier.weight(1f))
+            }
+            Text("Package ID: ${BuildConfig.APPLICATION_ID}", color = Muted, fontSize = 8.sp)
+            Text("Release stage: ${BuildConfig.RELEASE_STAGE}", color = GoldBright, fontSize = 8.sp)
+            Text("Gold AI • XAUUSD analysis and paper research only • no broker order execution.", color = Muted, fontSize = 7.sp)
+        }
+    }
+}
 
 @Composable
 private fun ExecutionProfileTool(

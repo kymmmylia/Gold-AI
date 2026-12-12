@@ -238,7 +238,8 @@ internal object SignalQualificationEngine {
         nowEpochSeconds: Long = System.currentTimeMillis() / 1_000L,
         executionProfile: ExecutionCostProfile = ExecutionCostProfile(),
         calendarEvents: List<CalendarEvent> = emptyList(),
-        calendarFetchedAtEpochMillis: Long? = null
+        calendarFetchedAtEpochMillis: Long? = null,
+        priceConsistency: SpotOhlcConsistencySnapshot? = null
     ): QualifiedSignalSnapshot {
         val m5 = candlesByTimeframe.entries
             .firstOrNull { it.key.equals("M5", ignoreCase = true) }
@@ -474,6 +475,8 @@ internal object SignalQualificationEngine {
                 "Waiting for at least ${MINIMUM_M5_HISTORY} completed M5 candles."
             anomalousCoreTimeframes.isNotEmpty() ->
                 "A suspected extreme OHLC candle was detected on ${anomalousCoreTimeframes.joinToString(", ")}. Maintain WAIT until the provider data is reviewed and a clean completed candle arrives."
+            priceConsistency != null && priceConsistency.status != SpotOhlcConsistencyStatus.CONSISTENT ->
+                priceConsistency.message
             !m5IsRecent && confluence.conflictDetected ->
                 "M5 candle data is ${m5Freshness.name.lowercase().replace("_", " ")} and the available timeframes also conflict. Maintain WAIT until fresh core candles align."
             !m5IsRecent ->
