@@ -18,6 +18,22 @@ internal data class SignalScoreComponent(
     val evidence: String
 )
 
+internal enum class MacroAlignmentStatus {
+    ALIGNED,
+    CONFLICT,
+    UNAVAILABLE
+}
+
+internal data class SignalGuardrailSnapshot(
+    val macroAlignment: MacroAlignmentStatus = MacroAlignmentStatus.UNAVAILABLE,
+    val midTimeframeConfirmations: Int = 0,
+    val volatilityExpansionRatio: Double? = null,
+    val volatilityExpansionBlocked: Boolean = false,
+    val entryExtensionDistance: Double? = null,
+    val entryExtensionLimit: Double? = null,
+    val entryOverextended: Boolean = false
+)
+
 internal data class QualifiedSignalSnapshot(
     val side: QualifiedSignalSide,
     val candidateSide: QualifiedSignalSide?,
@@ -30,7 +46,8 @@ internal data class QualifiedSignalSnapshot(
     val targetMethod: String?,
     val asOfEpochSeconds: Long?,
     val reason: String,
-    val warning: String
+    val warning: String,
+    val guardrails: SignalGuardrailSnapshot = SignalGuardrailSnapshot()
 ) {
     val isQualified: Boolean
         get() = side != QualifiedSignalSide.WAIT
@@ -93,9 +110,101 @@ internal object SignalQualificationEngine {
     private const val MAX_STOP_DISTANCE_RANGE_MULTIPLE = 8.0
     private const val FALLBACK_TARGET_R = 1.8
     private const val MINIMUM_TARGET_R = 1.5
+    private const val VOLATILITY_RECENT_WINDOW = 5
+    private const val VOLATILITY_BASELINE_WINDOW = 20
+    private const val MAX_VOLATILITY_EXPANSION_RATIO = 2.5
+    private const val MAX_ENTRY_EXTENSION_RANGE_MULTIPLE = 2.5
+    private const val MINIMUM_ENTRY_EXTENSION_DISTANCE = 0.50
 
     internal fun applyFreshnessGate(points: Int, freshness: CandleFreshness): Int =
         if (freshness == CandleFreshness.RECENT) points.coerceAtLeast(0) else 0
+
+    internal fun assessMacroAlignment(
+        rows: List<TimeframeConfluenceRow>,
+        candidateSide: QualifiedSignalSide?
+    ): MacroAlignmentStatus {
+        if (candidateSide == null || candidateSide == QualifiedSignalSide.WAIT) {
+            return MacroAlignmentStatus.UNAVAILABLE
+        }
+        val byTimeframe = rows.associateBy { it.timeframe }
+        val h4 = byTimeframe["H4"] ?: return MacroAlignmentStatus.UNAVAILABLE
+        val h1 = byTimeframe["H1"] ?: return MacroAlignmentStatus.UNAVAILABLE
+        if (!h4.isReady || !h1.isReady) return MacroAlignmentStatus.UNAVAILABLE
+
+        val expected = when (candidateSide) {
+            QualifiedSignalSide.BUY -> ConfluenceBias.BULLISH
+            QualifiedSignalSide.SELL -> ConfluenceBias.BEARISH
+            QualifiedSignalSide.WAIT -> return MacroAlignmentStatus.UNAVAILABLE
+        }
+        return if (h4.direction == expected && h1.direction == expected) {
+            MacroAlignmentStatus.ALIGNED
+        } else {
+            MacroAlignmentStatus.CONFLICT
+        }
+    }
+
+    internal fun countMidTimeframeConfirmations(
+        rows: List<TimeframeConfluenceRow>,
+        candidateSide: QualifiedSignalSide?
+    ): Int {
+        if (candidateSide == null || candidateSide == QualifiedSignalSide.WAIT) return 0
+        val expected = when (candidateSide) {
+            QualifiedSignalSide.BUY -> ConfluenceBias.BULLISH
+            QualifiedSignalSide.SELL -> ConfluenceBias.BEARISH
+            QualifiedSignalSide.WAIT -> return 0
+        }
+        return rows.filter {
+            it.timeframe in setOf("M30", "M15") && it.isReady && it.direction == expected
+        }.map { it.timeframe }.distinct().size
+    }
+
+    internal fun calculateVolatilityExpansionRatio(candles: List<PriceCandle>): Double? {
+        val required = VOLATILITY_RECENT_WINDOW + VOLATILITY_BASELINE_WINDOW
+        if (candles.size < required) return null
+        val recent = candles.takeLast(VOLATILITY_RECENT_WINDOW)
+        val baseline = candles.dropLast(VOLATILITY_RECENT_WINDOW).takeLast(VOLATILITY_BASELINE_WINDOW)
+        val recentAverage = recent.map { it.high - it.low }.average()
+        val baselineAverage = baseline.map { it.high - it.low }.average()
+        if (!recentAverage.isFinite() || !baselineAverage.isFinite() || baselineAverage <= 0.0) {
+            return null
+        }
+        return recentAverage / baselineAverage
+    }
+
+    internal fun isExtremeVolatilityExpansion(ratio: Double?): Boolean =
+        ratio != null && ratio.isFinite() && ratio > MAX_VOLATILITY_EXPANSION_RATIO
+
+    internal fun calculateEntryExtensionDistance(
+        side: QualifiedSignalSide,
+        entry: Double,
+        displacementClose: Double
+    ): Double? {
+        if (
+            side == QualifiedSignalSide.WAIT ||
+            !entry.isFinite() || !displacementClose.isFinite() ||
+            entry <= 0.0 || displacementClose <= 0.0
+        ) return null
+        return when (side) {
+            QualifiedSignalSide.BUY -> (entry - displacementClose).coerceAtLeast(0.0)
+            QualifiedSignalSide.SELL -> (displacementClose - entry).coerceAtLeast(0.0)
+            QualifiedSignalSide.WAIT -> null
+        }
+    }
+
+    internal fun isEntryOverextended(
+        extensionDistance: Double?,
+        averageRange: Double
+    ): Boolean {
+        if (
+            extensionDistance == null || !extensionDistance.isFinite() ||
+            !averageRange.isFinite() || extensionDistance < 0.0 || averageRange < 0.0
+        ) return false
+        val maximumExtension = max(
+            MINIMUM_ENTRY_EXTENSION_DISTANCE,
+            averageRange * MAX_ENTRY_EXTENSION_RANGE_MULTIPLE
+        )
+        return extensionDistance > maximumExtension
+    }
 
     private data class RiskPlan(
         val entry: Double,
