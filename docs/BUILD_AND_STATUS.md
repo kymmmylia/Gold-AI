@@ -141,12 +141,13 @@ Scope and limitations:
 - Added a structural stop-distance cap: the stop must be within max($0.50, 8 × the average range of the preceding 20 completed M5 candles), otherwise the engine maintains WAIT.
 - Corrected the Signals screen explanation: historical replay is a separate diagnostic and is not presented as a forecast or as a live signal gate.
 - Updated the market-data User-Agent and application metadata for v0.8.2.
-- Automated tests for quote-age progression and stale-signal expiry are included in this audit release.
+- Automated tests cover quote-age progression, stale/future signal expiry, incomplete MTF context and structural stop-distance boundaries.
+- GitHub Actions run #107 passed the full unit-test suite, debug APK build, signed release APK build and complete source archive. The persistent release-signing key preparation step also passed.
+- Release identity is Gold AI v0.8.2, version code 11, application ID com.goldai.mobile. The existing application ID and persistent release signing configuration are retained.
 
 Remaining Stage 3.6 checks:
-- Full integrated regression and signed release CI.
 - Device-side verification of signal refresh, stale-data WAIT behaviour and all six screens.
-- Confirmation that the installed release signing certificate matches the persistent update channel.
+- Confirm the v0.8.2 signed release updates the user's installed v0.8.1 app in place without removing local journal data.
 
 ## Not yet implemented
 - The original 28-feature quant-vector/model layer referenced in earlier project requirements; no corresponding source module or model artifact is present in the connected repository's main branch.
