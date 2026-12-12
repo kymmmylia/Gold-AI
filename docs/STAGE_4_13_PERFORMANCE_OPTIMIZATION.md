@@ -50,4 +50,6 @@
 
 ## Verification
 
-Automated tests, debug APK, signed release APK and complete source ZIP are pending the Stage 4.13 CI run. Physical-device checks remain required before final release acceptance.
+- GitHub Actions run #164 (`48984999340`) passed the complete unit-test, debug APK, signed release APK, persistent signing-key preparation and full source ZIP packaging pipeline.
+- The signed release APK and complete source archive were uploaded as workflow artifacts.
+- Physical-device checks remain required before final release acceptance, including in-place update from v0.9.4 Build 23 and confirmation that the local paper journal and settings remain intact.
