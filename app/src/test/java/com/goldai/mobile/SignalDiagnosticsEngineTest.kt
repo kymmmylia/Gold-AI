@@ -1,0 +1,162 @@
+package com.goldai.mobile
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SignalDiagnosticsEngineTest {
+    private fun row(
+        timeframe: String,
+        direction: ConfluenceBias = ConfluenceBias.BULLISH,
+        freshness: CandleFreshness = CandleFreshness.RECENT,
+        ready: Boolean = true
+    ) = TimeframeConfluenceRow(
+        timeframe = timeframe,
+        role = when (timeframe) {
+            "H4" -> "Macro context"
+            "H1" -> "Primary context"
+            "M30", "M15" -> "Confirmation"
+            "M5" -> "Setup context"
+            else -> "Entry refinement"
+        },
+        weight = 1.0,
+        structureBias = when (direction) {
+            ConfluenceBias.BULLISH -> StructureBias.BULLISH
+            ConfluenceBias.BEARISH -> StructureBias.BEARISH
+            ConfluenceBias.NEUTRAL -> StructureBias.NEUTRAL
+        },
+        priceActionTrend = direction.label,
+        latestEventLabel = "BOS ${direction.label}",
+        activeBullishZones = 1,
+        activeBearishZones = 0,
+        latestSweepLabel = "Sell-side sweep",
+        confirmedCandleCount = 60,
+        dataFreshness = freshness,
+        normalizedScore = if (direction == ConfluenceBias.BULLISH) 0.8 else if (direction == ConfluenceBias.BEARISH) -0.8 else 0.0,
+        direction = direction,
+        isReady = ready
+    )
+
+    private fun confluence(
+        rows: List<TimeframeConfluenceRow> = listOf("H4", "H1", "M30", "M15", "M5", "M1").map { row(it) },
+        conflict: Boolean = false,
+        ready: Boolean = true,
+        agreement: Int = 100
+    ) = MultiTimeframeConfluenceSnapshot(
+        rows = rows, bias = ConfluenceBias.BULLISH, agreementPercent = agreement,
+        bullishTimeframeCount = rows.count { it.direction == ConfluenceBias.BULLISH && it.isReady },
+        bearishTimeframeCount = rows.count { it.direction == ConfluenceBias.BEARISH && it.isReady },
+        readyTimeframeCount = rows.count { it.isReady }, requiredTimeframeCount = 5,
+        conflictDetected = conflict, isReady = ready, message = "Test confluence message", warning = "Test confluence warning"
+    )
+
+    private fun signal(
+        side: QualifiedSignalSide = QualifiedSignalSide.BUY,
+        candidate: QualifiedSignalSide? = QualifiedSignalSide.BUY,
+        score: Int = 88,
+        guardrails: SignalGuardrailSnapshot = SignalGuardrailSnapshot(
+            macroAlignment = MacroAlignmentStatus.ALIGNED, midTimeframeConfirmations = 2,
+            marketRegime = MarketRegimeSnapshot(regime = MarketRegime.TRENDING, bias = ConfluenceBias.BULLISH)
+        ),
+        reason: String = "All qualification gates passed.",
+        timestamp: Long? = 1_900_000_000L,
+        entry: Double? = 2_350.0, stop: Double? = 2_345.0, target: Double? = 2_359.0, rr: Double? = 1.8
+    ) = QualifiedSignalSnapshot(
+        side = side, candidateSide = candidate, scorePercent = score,
+        components = listOf(
+            SignalScoreComponent("M5 market structure", 20, 20, "Bullish M5 structure"),
+            SignalScoreComponent("Confirmed BOS / CHoCH", 15, 15, "Bullish BOS; age 1 bars"),
+            SignalScoreComponent("Displacement", 15, 15, "Bullish; age 1 bars"),
+            SignalScoreComponent("Active FVG / order block", 10, 10, "Aligned active zone is near the latest M5 close"),
+            SignalScoreComponent("Liquidity sweep", 5, 5, "Sell-side sweep; age 1 bars")
+        ),
+        entryPrice = if (side == QualifiedSignalSide.WAIT) null else entry,
+        stopLoss = if (side == QualifiedSignalSide.WAIT) null else stop,
+        takeProfit = if (side == QualifiedSignalSide.WAIT) null else target,
+        riskReward = if (side == QualifiedSignalSide.WAIT) null else rr,
+        targetMethod = if (side == QualifiedSignalSide.WAIT) null else "Structural target",
+        asOfEpochSeconds = timestamp, reason = reason, warning = "Paper research only.", guardrails = guardrails
+    )
+
+    @Test fun qualifiedBuyShowsPassingCoreChecksAndRiskPlan() {
+        val trace = SignalDiagnosticsEngine.build(signal(), confluence())
+        assertEquals(QualifiedSignalSide.BUY, trace.decisionSide)
+        assertEquals(SignalDiagnosticStatus.PASS, trace.checks.first { it.code == "core_data" }.status)
+        assertEquals(SignalDiagnosticStatus.PASS, trace.checks.first { it.code == "macro_alignment" }.status)
+        assertEquals(SignalDiagnosticStatus.PASS, trace.checks.first { it.code == "risk_plan" }.status)
+        assertEquals(6, trace.timeframes.size)
+        assertEquals(88, trace.scorePercent)
+    }
+
+    @Test fun staleCoreTimeframeIsMarkedBlocked() {
+        val rows = listOf(row("H4"), row("H1"), row("M30"), row("M15"), row("M5", freshness = CandleFreshness.STALE), row("M1"))
+        val trace = SignalDiagnosticsEngine.build(signal(), confluence(rows, ready = false))
+        assertEquals(SignalDiagnosticStatus.BLOCKED, trace.checks.first { it.code == "core_data" }.status)
+        assertTrue(trace.checks.first { it.code == "core_data" }.detail.contains("M5"))
+        assertEquals(SignalDiagnosticStatus.BLOCKED, trace.timeframes.first { it.timeframe == "M5" }.traceStatus)
+    }
+
+    @Test fun conflictAndOpposingMacroContextAreVisible() {
+        val rows = listOf(row("H4", ConfluenceBias.BEARISH), row("H1"), row("M30"), row("M15"), row("M5"), row("M1"))
+        val guards = signal().guardrails.copy(macroAlignment = MacroAlignmentStatus.NOT_ALIGNED)
+        val trace = SignalDiagnosticsEngine.build(signal(guardrails = guards), confluence(rows, conflict = true))
+        assertEquals(SignalDiagnosticStatus.BLOCKED, trace.checks.first { it.code == "mtf_conflict" }.status)
+        assertEquals(SignalDiagnosticStatus.BLOCKED, trace.checks.first { it.code == "macro_alignment" }.status)
+        assertEquals(SignalDiagnosticStatus.BLOCKED, trace.timeframes.first { it.timeframe == "H4" }.traceStatus)
+    }
+
+    @Test fun midTimeframeConfirmationAndAgreementThresholdAreExplicit() {
+        val guardrails = signal().guardrails.copy(midTimeframeConfirmations = 0)
+        val noConfirm = SignalDiagnosticsEngine.build(signal(guardrails = guardrails), confluence())
+        assertEquals(SignalDiagnosticStatus.BLOCKED, noConfirm.checks.first { it.code == "mid_confirmation" }.status)
+        val lowAgreement = SignalDiagnosticsEngine.build(signal(), confluence(agreement = 64))
+        assertEquals(SignalDiagnosticStatus.BLOCKED, lowAgreement.checks.first { it.code == "agreement" }.status)
+    }
+
+    @Test fun volatilityAndExtensionGuardrailsAreReported() {
+        val guards = signal().guardrails.copy(
+            volatilityExpansionRatio = 3.0, volatilityExpansionBlocked = true,
+            entryExtensionDistance = 3.0, entryExtensionLimit = 2.0, entryOverextended = true
+        )
+        val trace = SignalDiagnosticsEngine.build(signal(guardrails = guards), confluence())
+        assertEquals(SignalDiagnosticStatus.BLOCKED, trace.checks.first { it.code == "volatility" }.status)
+        assertEquals(SignalDiagnosticStatus.BLOCKED, trace.checks.first { it.code == "extension" }.status)
+    }
+
+    @Test fun rangeRegimeRequiresItsExistingHigherScoreGate() {
+        val guards = signal().guardrails.copy(marketRegime = MarketRegimeSnapshot(regime = MarketRegime.RANGING, reason = "Range-bound market"))
+        val trace = SignalDiagnosticsEngine.build(signal(score = 78, guardrails = guards), confluence())
+        assertEquals(SignalDiagnosticStatus.BLOCKED, trace.checks.first { it.code == "regime" }.status)
+        assertTrue(trace.checks.first { it.code == "regime" }.detail.contains("82"))
+    }
+
+    @Test fun optionalCostAndNewsFiltersDistinguishDisabledFromBlocked() {
+        val disabled = SignalDiagnosticsEngine.build(signal(), confluence())
+        assertEquals(SignalDiagnosticStatus.INFO, disabled.checks.first { it.code == "cost_filter" }.status)
+        assertEquals(SignalDiagnosticStatus.INFO, disabled.checks.first { it.code == "news_filter" }.status)
+        val guards = signal().guardrails.copy(
+            executionCostStatus = ExecutionCostStatus.EXCESSIVE, newsRiskStatus = NewsRiskStatus.BLACKOUT
+        )
+        val blocked = SignalDiagnosticsEngine.build(signal(guardrails = guards), confluence())
+        assertEquals(SignalDiagnosticStatus.BLOCKED, blocked.checks.first { it.code == "cost_filter" }.status)
+        assertEquals(SignalDiagnosticStatus.BLOCKED, blocked.checks.first { it.code == "news_filter" }.status)
+    }
+
+    @Test fun waitDoesNotPublishRiskLevels() {
+        val trace = SignalDiagnosticsEngine.build(signal(side = QualifiedSignalSide.WAIT, reason = "Waiting for data."), confluence())
+        assertEquals(SignalDiagnosticStatus.INFO, trace.checks.first { it.code == "risk_plan" }.status)
+        assertNull(trace.checks.first { it.code == "risk_plan" }.detail.takeIf { it.isBlank() })
+    }
+
+    @Test fun nullCandidateIsNotPresentedAsDirectionalTrade() {
+        val trace = SignalDiagnosticsEngine.build(
+            signal(side = QualifiedSignalSide.WAIT, candidate = null, score = 0, reason = "No dominant direction."),
+            confluence().copy(bias = ConfluenceBias.NEUTRAL)
+        )
+        assertEquals(SignalDiagnosticStatus.BLOCKED, trace.checks.first { it.code == "candidate" }.status)
+        assertEquals("NEUTRAL", trace.candidateLabel)
+        assertFalse(trace.decisionSide == QualifiedSignalSide.BUY || trace.decisionSide == QualifiedSignalSide.SELL)
+    }
+}
