@@ -4,7 +4,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.8.7` (versionCode 16)
+- Version: `0.8.8` (versionCode 17)
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
@@ -148,3 +148,12 @@ For each update, verify the latest GitHub Actions run. Install the `Gold-AI-rele
 - Applies regime-conditioned signal gates: high volatility and compression hold new directional setups; trending setups must align with regime bias; range/transition setups require stronger evidence and a recent aligned liquidity sweep or nearby directional zone.
 - Extends rolling out-of-sample replay with regime-by-regime evaluation and outcome counts. Each historical decision uses only candles completed at that decision time.
 - This is transparent statistical OHLC analysis, not machine learning and not the missing 28-feature model. No EMA, RSI or MACD is introduced.
+
+
+## Stage 4.6 — Final integration and stress audit
+
+- Adds large-series OHLC stress coverage for out-of-order data, duplicate timestamps, invalid future bars, chronological normalization and regime feature stability.
+- Adds rolling replay scale coverage and verifies that regime counters reconcile exactly with all replay decision points.
+- Adds fail-closed integration coverage for missing M5 history, missing manual execution-cost inputs and unavailable USD calendar data.
+- Documents the complete signal/data flow, release compatibility, automated coverage and remaining real-device acceptance checks.
+- No new trading strategy or broker execution is added. Existing six sections, analysis-only mode and local data stores are preserved.
