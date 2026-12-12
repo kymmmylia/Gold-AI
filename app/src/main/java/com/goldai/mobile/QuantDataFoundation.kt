@@ -46,8 +46,13 @@ internal data class CandleDataQuality(
     val lastCandleAgeSeconds: Long?,
     val freshness: CandleFreshness,
     val hasMinimumHistory: Boolean,
-    val warnings: List<String>
-)
+    val warnings: List<String>,
+    val measuredAtEpochSeconds: Long = System.currentTimeMillis() / 1_000L
+) {
+    /** Returns the candle age as of now, not just when the snapshot was fetched. */
+    fun ageAt(nowEpochSeconds: Long): Long? =
+        lastCandleAgeSeconds?.plus((nowEpochSeconds - measuredAtEpochSeconds).coerceAtLeast(0L))
+}
 
 internal data class CandleSeriesSnapshot(
     val candles: List<PriceCandle>,
@@ -125,7 +130,8 @@ internal object QuantDataPipeline {
             lastCandleAgeSeconds = lastAge,
             freshness = freshness,
             hasMinimumHistory = ordered.size >= MINIMUM_HISTORY_CANDLES,
-            warnings = warnings
+            warnings = warnings,
+            measuredAtEpochSeconds = nowEpochSeconds
         )
         return CandleSeriesSnapshot(ordered, quality)
     }
