@@ -239,6 +239,7 @@ internal object SignalDiagnosticsEngine {
             val status = when {
                 !row.isReady -> SignalDiagnosticStatus.UNAVAILABLE
                 required && row.dataFreshness != CandleFreshness.RECENT -> SignalDiagnosticStatus.BLOCKED
+                !required && row.dataFreshness != CandleFreshness.RECENT -> SignalDiagnosticStatus.REVIEW
                 expectedBias == null -> SignalDiagnosticStatus.INFO
                 row.timeframe in setOf("H4", "H1") && row.direction != expectedBias -> SignalDiagnosticStatus.BLOCKED
                 row.direction == expectedBias -> SignalDiagnosticStatus.PASS
