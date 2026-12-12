@@ -390,9 +390,10 @@ private fun GoldAiApp() {
     suspend fun refreshNews() {
         newsLoading = true
         try {
-            newsEvents = withContext(Dispatchers.IO) { EconomicCalendarRepository.fetchUsdEvents() }
-            newsFetchedAtEpochMillis = System.currentTimeMillis()
-            newsError = if (newsEvents.isEmpty()) "No USD high- or medium-impact events were returned for this week." else null
+            val snapshot = withContext(Dispatchers.IO) { EconomicCalendarRepository.fetchSnapshot() }
+            newsEvents = snapshot.events
+            newsFetchedAtEpochMillis = snapshot.fetchedAtEpochMillis
+            newsError = if (snapshot.events.isEmpty()) "No USD high- or medium-impact events were returned for this week." else null
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -428,12 +429,40 @@ private fun GoldAiApp() {
         }
     }
 
-    LaunchedEffect(executionProfile.newsFilterEnabled) {
-        if (executionProfile.newsFilterEnabled) {
-            refreshNews()
-            while (isActive) {
-                delay(15 * 60_000L)
+    LaunchedEffect(executionProfile.newsFilterEnabled, selectedTab) {
+        val calendarNeedsFreshness = executionProfile.newsFilterEnabled || selectedTab == "News"
+        if (calendarNeedsFreshness) {
+            if (CalendarFreshnessPolicy.shouldRefresh(newsFetchedAtEpochMillis, System.currentTimeMillis())) {
                 refreshNews()
+            }
+            while (isActive) {
+                delay(CalendarFreshnessPolicy.REFRESH_INTERVAL_MILLIS)
+                refreshNews()
+            }
+        }
+    }
+
+    LaunchedEffect(
+        executionProfile,
+        multiTimeframeCandles,
+        confluence,
+        newsEvents,
+        newsFetchedAtEpochMillis
+    ) {
+        if (executionProfile.newsFilterEnabled && multiTimeframeCandles.isNotEmpty()) {
+            while (isActive) {
+                delay(CalendarFreshnessPolicy.SIGNAL_REEVALUATION_INTERVAL_MILLIS)
+                val signal = withContext(Dispatchers.Default) {
+                    SignalQualificationEngine.evaluate(
+                        candlesByTimeframe = multiTimeframeCandles,
+                        confluence = confluence,
+                        nowEpochSeconds = Instant.now().epochSecond,
+                        executionProfile = executionProfile,
+                        calendarEvents = newsEvents,
+                        calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis
+                    )
+                }
+                qualifiedSignal = signal
             }
         }
     }
@@ -466,7 +495,6 @@ private fun GoldAiApp() {
     }
 
     LaunchedEffect(selectedTab) {
-        if (selectedTab == "News" && newsEvents.isEmpty()) refreshNews()
         if ((selectedTab == "Signals" || selectedTab == "Live Chart") &&
             multiTimeframeCandles.isEmpty() && !multiTimeframeLoading
         ) refreshMultiTimeframe()
@@ -559,6 +587,8 @@ private fun GoldAiApp() {
                     "Stats" -> StatsScreen(journalEntries)
                     "News" -> NewsScreen(
                         events = newsEvents,
+                        fetchedAtEpochMillis = newsFetchedAtEpochMillis,
+                        nowEpochMillis = clockEpochSeconds * 1_000L,
                         isLoading = newsLoading,
                         error = newsError,
                         onRefresh = { scope.launch { refreshNews() } }
@@ -1991,12 +2021,22 @@ private fun WinRateDonut(winRate: Float, hasClosed: Boolean) {
 @Composable
 private fun NewsScreen(
     events: List<CalendarEvent>,
+    fetchedAtEpochMillis: Long?,
+    nowEpochMillis: Long,
     isLoading: Boolean,
     error: String?,
     onRefresh: () -> Unit
 ) {
     val highCount = events.count { it.impact == "High" }
     val mediumCount = events.count { it.impact == "Medium" }
+    val feedAgeMillis = CalendarFreshnessPolicy.ageMillis(fetchedAtEpochMillis, nowEpochMillis)
+    val feedFresh = CalendarFreshnessPolicy.isFresh(fetchedAtEpochMillis, nowEpochMillis)
+    val feedAgeLabel = when {
+        feedAgeMillis == null -> "Not refreshed yet"
+        feedAgeMillis < 60_000L -> "Updated just now"
+        feedAgeMillis < 60L * 60L * 1_000L -> "Updated ${feedAgeMillis / 60_000L} min ago"
+        else -> "Updated ${feedAgeMillis / (60L * 60L * 1_000L)} h ago"
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2034,6 +2074,32 @@ private fun NewsScreen(
                     }
                 }
                 Text("This bar reflects calendar impact labels only. It is not bullish/bearish market sentiment or a price forecast.", color = Muted, fontSize = 8.sp)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "LAST SUCCESSFUL REFRESH  •  $feedAgeLabel",
+                        color = if (feedFresh) Muted else Warning,
+                        fontSize = 8.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatusTag(
+                        when {
+                            fetchedAtEpochMillis == null -> "NO DATA"
+                            feedFresh -> "FRESH"
+                            else -> "STALE"
+                        },
+                        feedFresh
+                    )
+                }
+                if (isLoading && events.isNotEmpty()) {
+                    Text("Refreshing calendar…", color = Teal, fontSize = 8.sp)
+                }
+                if (error != null && events.isNotEmpty()) {
+                    Text(
+                        "Refresh failed. Showing the last successful snapshot: $error",
+                        color = Warning,
+                        fontSize = 8.sp
+                    )
+                }
             }
         }
         when {

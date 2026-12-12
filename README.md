@@ -4,7 +4,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.8.8` (versionCode 17)
+- Version: `0.8.9` (versionCode 18)
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
@@ -157,3 +157,15 @@ For each update, verify the latest GitHub Actions run. Install the `Gold-AI-rele
 - Adds fail-closed integration coverage for missing M5 history, missing manual execution-cost inputs and unavailable USD calendar data.
 - Documents the complete signal/data flow, release compatibility, automated coverage and remaining real-device acceptance checks.
 - No new trading strategy or broker execution is added. Existing six sections, analysis-only mode and local data stores are preserved.
+
+
+## Stage 4.7 — Economic-calendar feed reliability
+
+- Disables client-side HTTP caching for the Forex Factory weekly calendar request and sends explicit no-cache/no-store headers.
+- Coalesces concurrent identical calendar requests and retries only transient HTTP/transport failures with bounded backoff.
+- Rejects responses whose HTTP Age/Date headers indicate a cached response older than 30 minutes.
+- Extracts calendar parsing into a deterministic function, normalizes USD/impact labels, filters the supported event window and removes duplicate events.
+- Refreshes the calendar every 15 minutes while the News screen is open or the optional news filter is enabled. Re-entering News refreshes an overdue snapshot.
+- Displays the last successful refresh age, FRESH/STALE state and a visible warning when a refresh fails while older events are retained.
+- Re-evaluates the signal every 30 seconds while the news filter is enabled, so a calendar snapshot that ages beyond 30 minutes returns the setup to WAIT even if a refresh fails.
+- Adds parser and freshness-boundary regression tests. Preserves the six screens, paper journal, execution profile, application ID, persistent signing configuration and analysis-only/no-order-execution mode.

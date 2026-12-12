@@ -3,8 +3,8 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.8.8 (Stage 4.6 released)
-- Version code: 17
+- Version: 0.8.9 (Stage 4.7 candidate)
+- Version code: 18
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
@@ -253,6 +253,27 @@ Verification status:
 - Release identity: Gold AI v0.8.8, version code 17, application ID com.goldai.mobile, signed with the existing persistent release key. The main-branch artifacts are available from run #141.
 - CI does not perform interactive testing on a physical Android device. Final on-device acceptance remains required for chart rendering, navigation, update installation and local data retention.
 - Known limitations remain explicit: no 28-feature ML model artifact, no broker tick/bid-ask feed, no broker order execution and no guaranteed 24/7 Android background operation.
+
+
+## Stage 4.7 — Economic-calendar feed reliability
+
+Implemented in the Stage 4.7 candidate branch:
+- Disabled HTTP response caching for the Forex Factory weekly calendar and added Cache-Control: no-cache, no-store, max-age=0 plus Pragma: no-cache request headers.
+- Added in-flight request coalescing for concurrent calendar refreshes. Concurrent calls share one request; successful results are not cached for future refresh cycles.
+- Added bounded retry handling for transient HTTP 408/425/429/5xx and transport failures. Permanent client errors and stale-cache responses are not retried.
+- Rejects a response when its HTTP Age or Date header reports a cached response older than 30 minutes, and carries the upstream age into the saved freshness timestamp.
+- Extracted deterministic USD event parsing for unit testing. Currency and impact labels are normalized, only High/Medium USD events in the supported time window are retained, duplicate event records are removed and events are chronologically sorted.
+- Added a shared freshness policy: calendar snapshots are refreshed after 15 minutes, and snapshots older than 30 minutes (or future-dated/missing snapshots) are not considered fresh by the signal safety gate.
+- Calendar refresh runs while the News screen is open or while the optional news filter is enabled. Re-entering News refreshes an overdue snapshot; the 15-minute refresh remains foreground-only and is not a background-service guarantee.
+- News now shows the last successful refresh age, a FRESH/STALE state, an in-progress indicator and an explicit warning when a refresh fails while the previous successful snapshot is still displayed.
+- While the optional news filter is enabled, the signal qualification engine is re-evaluated every 30 seconds using the current clock and last-successful calendar timestamp. If the snapshot ages past 30 minutes, the setup returns to WAIT even when a refresh attempt fails.
+- Added parser tests for USD filtering, impact filtering, date-window boundaries, malformed dates, duplicate events, ordering and empty feeds. Added freshness tests for missing/future snapshots and 15/30-minute boundaries.
+- Updated app version to Gold AI v0.8.9, version code 18. Application ID remains com.goldai.mobile; existing local journal and execution-profile stores and persistent release-signing configuration are preserved.
+
+Verification status:
+- Stage 4.7 remains a candidate until unit tests, debug APK, signed release APK and complete source ZIP packaging pass. Merge and release are not performed automatically.
+- Physical-device checks remain necessary for News refresh status, stale warning visibility, calendar behaviour with the filter enabled/disabled, all six sections, local data retention and in-place update from v0.8.8.
+- The app remains analysis-only and paper-research only. No broker execution, broker bid/ask feed, missing 28-feature ML model or guaranteed 24/7 background operation is added.
 
 ## Not yet implemented
 - The original 28-feature quant-vector/model layer referenced in earlier project requirements; no corresponding source module or model artifact is present in the connected repository's main branch.
