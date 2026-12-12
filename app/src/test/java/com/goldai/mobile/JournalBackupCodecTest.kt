@@ -25,7 +25,7 @@ class JournalBackupCodecTest {
         assertEquals("com.goldai.mobile", root.getString("package"))
         assertEquals(99_000L, root.getLong("exportedAtEpochMillis"))
         assertEquals(2, root.getInt("entryCount"))
-        assertEquals(trades, decoded.entries)
+        assertEquals(trades.sortedByDescending { it.createdAt }, decoded.entries)
         assertFalse(decoded.legacyArrayFormat)
     }
 
