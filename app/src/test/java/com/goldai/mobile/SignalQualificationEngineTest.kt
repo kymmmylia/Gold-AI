@@ -314,7 +314,7 @@ class SignalQualificationEngineTest {
             SignalQualificationEngine.assessMacroAlignment(aligned, QualifiedSignalSide.BUY)
         )
         assertEquals(
-            MacroAlignmentStatus.CONFLICT,
+            MacroAlignmentStatus.NOT_ALIGNED,
             SignalQualificationEngine.assessMacroAlignment(conflicting, QualifiedSignalSide.BUY)
         )
     }
