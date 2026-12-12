@@ -20,7 +20,7 @@ Protect public-feed refreshes from repeated request cycles when a provider is un
 2. **Failure threshold**
    - Existing bounded transient HTTP/transport retries run inside one fetch cycle.
    - The circuit breaker counts failed fetch cycles, not individual retry attempts.
-   - Three consecutive failed cycles open the affected circuit.
+   - Three consecutive failed cycles open the affected circuit. State is in-memory for the current app process and resets after process restart; cooldown state is not persisted across app restarts.
 
 3. **Progressive recovery**
    - First open: 90-second cooldown.
@@ -30,7 +30,7 @@ Protect public-feed refreshes from repeated request cycles when a provider is un
    - Success closes and resets the circuit.
 
 4. **User diagnostics**
-   - Circuit-open errors include a human-readable retry delay.
+   - Circuit-open errors include a human-readable retry delay. Spot, selected candle/multi-timeframe and quote recovery details are passed to the existing Live Feed Integrity card; calendar failures remain visible in the News screen.
    - Existing Live Feed Integrity card displays the recovery message for selected chart or multi-timeframe feed failures.
    - Existing stale-data labels and WAIT/fail-closed signal qualification remain authoritative.
 
@@ -48,7 +48,7 @@ Protect public-feed refreshes from repeated request cycles when a provider is un
 - All six screens and existing functionality are retained.
 - Analysis and paper research only; broker order execution remains disabled.
 - No Gold Quant AI repository, package ID or source is changed.
-- This is a network recovery safeguard, not a guarantee that public feeds are available 24/7 or that quotes are broker-executable.
+- This is a process-local network recovery safeguard, not a guarantee that public feeds are available 24/7 or that quotes are broker-executable.
 
 ## Verification
 - CI must pass the full unit/regression suite, debug APK build, signed release APK build, APK signature verification, ZIP alignment, package/version metadata check and full source ZIP packaging.
