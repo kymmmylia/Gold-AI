@@ -167,4 +167,5 @@ For each update, verify the latest GitHub Actions run. Install the `Gold-AI-rele
 - Extracts calendar parsing into a deterministic function, normalizes USD/impact labels, filters the supported event window and removes duplicate events.
 - Refreshes the calendar every 15 minutes while the News screen is open or the optional news filter is enabled. Re-entering News refreshes an overdue snapshot.
 - Displays the last successful refresh age, FRESH/STALE state and a visible warning when a refresh fails while older events are retained.
+- Re-evaluates the signal every 30 seconds while the news filter is enabled, so a calendar snapshot that ages beyond 30 minutes returns the setup to WAIT even if a refresh fails.
 - Adds parser and freshness-boundary regression tests. Preserves the six screens, paper journal, execution profile, application ID, persistent signing configuration and analysis-only/no-order-execution mode.
