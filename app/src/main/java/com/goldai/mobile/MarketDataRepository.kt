@@ -1,9 +1,7 @@
 package com.goldai.mobile
 
 import org.json.JSONObject
-import java.io.BufferedReader
 import java.io.IOException
-import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Duration
@@ -36,7 +34,7 @@ internal data class PriceCandle(
 
 internal object MarketDataRepository {
     private const val BASE_URL = "https://xaus.com"
-    private const val USER_AGENT = "GoldAI-Android/0.9.2"
+    private const val USER_AGENT = "GoldAI-Android/0.9.4"
     private val quoteRequests = SingleFlightRequestCoordinator<String, SpotQuote>()
     private val candleRequests = SingleFlightRequestCoordinator<String, CandleSeriesSnapshot>()
     private val jsonRequests = SingleFlightRequestCoordinator<String, JSONObject>()
@@ -213,15 +211,23 @@ internal object MarketDataRepository {
             if (responseCode !in 200..299) {
                 // Consume a small error body before disconnecting where available.
                 connection.errorStream?.use { stream ->
-                    BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
+                    runCatching {
+                        BoundedResponseReader.readUtf8(
+                            stream,
+                            BoundedResponseReader.MAX_ERROR_BODY_BYTES,
+                            "Market-data error response"
+                        )
+                    }
                 }
                 throw MarketDataHttpException(responseCode)
             }
 
             val body = connection.inputStream.use { input ->
-                BufferedReader(InputStreamReader(input, Charsets.UTF_8)).use { reader ->
-                    reader.readText()
-                }
+                BoundedResponseReader.readUtf8(
+                    input,
+                    BoundedResponseReader.MAX_MARKET_DATA_BYTES,
+                    "Market-data response"
+                )
             }
             return JSONObject(body)
         } finally {
