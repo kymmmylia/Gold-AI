@@ -948,6 +948,10 @@ private fun SignalsScreen(
             Timeframes.forEach { TabPill(it, timeframe == it) { onTimeframe(it) } }
         }
         QualifiedSignalCard(qualifiedSignal, quote, confluenceLoading)
+        val signalDiagnostics = remember(qualifiedSignal, confluence) {
+            SignalDiagnosticsEngine.build(qualifiedSignal, confluence)
+        }
+        SignalDecisionTraceCard(signalDiagnostics)
         HistoricalValidationCard(historicalValidation, confluenceLoading)
         CardSurface {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -971,6 +975,77 @@ private fun SignalsScreen(
             journalEntries.take(8).forEach { TradeRow(it, onOutcome = null) }
         }
     }
+}
+
+@Composable
+private fun SignalDecisionTraceCard(snapshot: SignalDiagnosticsSnapshot) {
+    CardSurface {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("SIGNAL DECISION TRACE", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text("Rule-by-rule explanation • no probability claims", color = Muted, fontSize = 8.sp)
+                }
+                StatusTag(snapshot.decisionSide.label, snapshot.decisionSide != QualifiedSignalSide.WAIT)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MiniMetric("FINAL DECISION", snapshot.decisionSide.label, Modifier.weight(1f))
+                MiniMetric("DIRECTION CANDIDATE", snapshot.candidateLabel, Modifier.weight(1f))
+                MiniMetric("SCORE", "${snapshot.scorePercent}/100", Modifier.weight(1f))
+            }
+            Text("PRIMARY DECISION REASON", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 8.sp)
+            Text(snapshot.primaryReason, color = White, fontSize = 9.sp)
+            Text("QUALIFICATION CHECKLIST", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 8.sp)
+            snapshot.checks.forEach { check ->
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(check.title, color = White, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(check.status.name.replace("_", " "), color = diagnosticStatusColor(check.status), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(check.detail, color = Muted, fontSize = 7.sp)
+                }
+            }
+            HorizontalDivider(color = Border)
+            Text("TIMEFRAME EVIDENCE TRACE", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 8.sp)
+            snapshot.timeframes.forEach { row ->
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${row.timeframe}  •  ${row.role}", color = White, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(row.traceStatus.name.replace("_", " "), color = diagnosticStatusColor(row.traceStatus), fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(
+                        "Bias ${row.direction.label} • Structure ${row.structureBias.label} • Data ${row.freshness.name.replace("_", " ")} • ${row.confirmedCandleCount} confirmed candles",
+                        color = Muted,
+                        fontSize = 7.sp
+                    )
+                    Text(
+                        "Trend: ${row.priceActionTrend} • ${row.latestEventLabel} • Zones B${row.activeBullishZones}/S${row.activeBearishZones} • ${row.latestSweepLabel}",
+                        color = Muted,
+                        fontSize = 7.sp
+                    )
+                }
+            }
+            HorizontalDivider(color = Border)
+            Text("SCORING EVIDENCE BREAKDOWN", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 8.sp)
+            snapshot.evidence.forEach { evidence ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(evidence.name, color = White, fontSize = 7.sp, modifier = Modifier.weight(1f))
+                    Text("${evidence.points}/${evidence.maximumPoints}", color = if (evidence.points > 0) Teal else Muted, fontSize = 7.sp, fontWeight = FontWeight.Bold)
+                }
+                Text(evidence.evidence, color = Muted, fontSize = 7.sp)
+            }
+            Text("DECISION CANDLE: ${snapshot.decisionTimeLabel}", color = Muted, fontSize = 7.sp)
+            Text(snapshot.warning, color = Warning, fontSize = 7.sp)
+        }
+    }
+}
+
+private fun diagnosticStatusColor(status: SignalDiagnosticStatus): Color = when (status) {
+    SignalDiagnosticStatus.PASS -> Teal
+    SignalDiagnosticStatus.BLOCKED -> Red
+    SignalDiagnosticStatus.REVIEW -> Warning
+    SignalDiagnosticStatus.INFO -> Muted
+    SignalDiagnosticStatus.UNAVAILABLE -> Warning
 }
 
 @Composable
