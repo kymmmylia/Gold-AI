@@ -94,6 +94,9 @@ internal object SignalQualificationEngine {
     private const val FALLBACK_TARGET_R = 1.8
     private const val MINIMUM_TARGET_R = 1.5
 
+    internal fun applyFreshnessGate(points: Int, freshness: CandleFreshness): Int =
+        if (freshness == CandleFreshness.RECENT) points.coerceAtLeast(0) else 0
+
     private data class RiskPlan(
         val entry: Double,
         val stop: Double,
@@ -208,54 +211,59 @@ internal object SignalQualificationEngine {
             sweepAgeBars != null && sweepAgeBars <= MAX_SWEEP_AGE_BARS
 
         val trendAligned = candidateSide != null && context?.trend == candidateSide.label
+        val m5Freshness = prepared.quality.freshness
+        val m5IsRecent = m5Freshness == CandleFreshness.RECENT
+        val suppressedEvidence = "Suppressed: M5 candle data is ${m5Freshness.name.lowercase().replace("_", " ")}."
+        fun gatedPoints(points: Int) = applyFreshnessGate(points, m5Freshness)
+        fun gatedEvidence(evidence: String) = if (m5IsRecent) evidence else suppressedEvidence
         val mtfPoints = if (confluence.isReady && candidateSide != null) {
             (confluence.agreementPercent * 0.30).roundToInt().coerceIn(0, 30)
         } else 0
         val components = listOf(
             SignalScoreComponent(
                 "Multi-timeframe agreement",
-                mtfPoints,
+                gatedPoints(mtfPoints),
                 30,
-                if (confluence.isReady) "${confluence.agreementPercent}% directional agreement" else "Core timeframes are not ready"
+                gatedEvidence(if (confluence.isReady) "${confluence.agreementPercent}% directional agreement" else "Core timeframes are not ready")
             ),
             SignalScoreComponent(
                 "M5 market structure",
-                if (structure.isReady && candidateSide != null && structure.bias == expectedStructureBias) 20 else 0,
+                gatedPoints(if (structure.isReady && candidateSide != null && structure.bias == expectedStructureBias) 20 else 0),
                 20,
-                "M5 structure: ${structure.bias.label}"
+                gatedEvidence("M5 structure: ${structure.bias.label}")
             ),
             SignalScoreComponent(
                 "Confirmed BOS / CHoCH",
-                if (eventAligned) 15 else 0,
+                gatedPoints(if (eventAligned) 15 else 0),
                 15,
-                latestEvent?.let { "${it.type.label} ${it.direction.label}; age ${eventAgeBars ?: "—"} bars" }
-                    ?: "No confirmed structure break"
+                gatedEvidence(latestEvent?.let { "${it.type.label} ${it.direction.label}; age ${eventAgeBars ?: "—"} bars" }
+                    ?: "No confirmed structure break")
             ),
             SignalScoreComponent(
                 "Displacement",
-                if (displacementAligned) 15 else 0,
+                gatedPoints(if (displacementAligned) 15 else 0),
                 15,
-                latestDisplacement?.let { "${it.direction.label}; age ${displacementAgeBars ?: "—"} bars" }
-                    ?: "No completed displacement event"
+                gatedEvidence(latestDisplacement?.let { "${it.direction.label}; age ${displacementAgeBars ?: "—"} bars" }
+                    ?: "No completed displacement event")
             ),
             SignalScoreComponent(
                 "Active FVG / order block",
-                if (alignedZoneNearPrice) 10 else 0,
+                gatedPoints(if (alignedZoneNearPrice) 10 else 0),
                 10,
-                if (alignedZoneNearPrice) "Aligned active zone is near the latest M5 close" else "No nearby active aligned zone"
+                gatedEvidence(if (alignedZoneNearPrice) "Aligned active zone is near the latest M5 close" else "No nearby active aligned zone")
             ),
             SignalScoreComponent(
                 "Liquidity sweep",
-                if (supportiveSweep) 5 else 0,
+                gatedPoints(if (supportiveSweep) 5 else 0),
                 5,
-                latestSweep?.let { "${it.side.shortLabel} sweep; age ${sweepAgeBars ?: "—"} bars" }
-                    ?: "No recent sweep"
+                gatedEvidence(latestSweep?.let { "${it.side.shortLabel} sweep; age ${sweepAgeBars ?: "—"} bars" }
+                    ?: "No recent sweep")
             ),
             SignalScoreComponent(
                 "Raw OHLC direction",
-                if (trendAligned) 5 else 0,
+                gatedPoints(if (trendAligned) 5 else 0),
                 5,
-                "M5 price-action trend: ${context?.trend ?: "Unavailable"}"
+                gatedEvidence("M5 price-action trend: ${context?.trend ?: "Unavailable"}")
             )
         )
         val score = components.sumOf { it.points }.coerceIn(0, 100)
@@ -266,14 +274,16 @@ internal object SignalQualificationEngine {
         val blockReason = when {
             completed.size < MINIMUM_M5_HISTORY ->
                 "Waiting for at least ${MINIMUM_M5_HISTORY} completed M5 candles."
+            !m5IsRecent && confluence.conflictDetected ->
+                "M5 candle data is ${m5Freshness.name.lowercase().replace("_", " ")} and the available timeframes also conflict. Maintain WAIT until fresh core candles align."
+            !m5IsRecent ->
+                "M5 candle data is ${m5Freshness.name.lowercase().replace("_", " ")}. Wait for fresh completed market data."
             confluence.conflictDetected ->
                 "Multi-timeframe conflict detected. Maintain WAIT until the core timeframes align."
             !confluence.isReady ->
                 confluence.message
             !allCoreRecent ->
                 "At least one required timeframe is delayed, stale or not validated. No fresh signal is shown."
-            prepared.quality.freshness != CandleFreshness.RECENT ->
-                "The M5 candle feed is not recent. Wait for fresh completed market data."
             candidateSide == null ->
                 "No dominant multi-timeframe direction. Maintain WAIT."
             confluence.agreementPercent < MINIMUM_MTF_AGREEMENT ->
