@@ -442,6 +442,31 @@ private fun GoldAiApp() {
         }
     }
 
+    LaunchedEffect(
+        executionProfile.newsFilterEnabled,
+        multiTimeframeCandles,
+        confluence,
+        newsEvents,
+        newsFetchedAtEpochMillis
+    ) {
+        if (executionProfile.newsFilterEnabled && multiTimeframeCandles.isNotEmpty()) {
+            while (isActive) {
+                delay(CalendarFreshnessPolicy.SIGNAL_REEVALUATION_INTERVAL_MILLIS)
+                val signal = withContext(Dispatchers.Default) {
+                    SignalQualificationEngine.evaluate(
+                        candlesByTimeframe = multiTimeframeCandles,
+                        confluence = confluence,
+                        nowEpochSeconds = Instant.now().epochSecond,
+                        executionProfile = executionProfile,
+                        calendarEvents = newsEvents,
+                        calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis
+                    )
+                }
+                qualifiedSignal = signal
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         while (isActive) {
             delay(5_000L)
