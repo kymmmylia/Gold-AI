@@ -1089,7 +1089,9 @@ private fun LiveChartScreen(
             dataQuality,
             marketSession,
             clockEpochSeconds,
-            error ?: confluenceError ?: quoteError
+            listOf(error, confluenceError, quoteError)
+                .firstOrNull { it?.contains("temporarily paused", ignoreCase = true) == true }
+                ?: error ?: confluenceError ?: quoteError
         )
         SpotOhlcConsistencyCard(priceConsistency, onRefresh)
         MultiTimeframeConfluenceCard(confluence, confluenceLoading, confluenceError, onRefreshConfluence)
