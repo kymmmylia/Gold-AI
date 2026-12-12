@@ -447,10 +447,10 @@ private fun GoldHeader(quote: SpotQuote?, isLoading: Boolean, quoteFresh: Boolea
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             StatusTag(
                 when {
-                    quoteFresh -> "● LIVE"
-                    quote != null -> "● DELAYED"
-                    isLoading -> "● SYNCING"
-                    else -> "● OFFLINE"
+                    quoteFresh -> "● SPOT FRESH"
+                    quote != null -> "● SPOT DELAYED"
+                    isLoading -> "● SPOT SYNC"
+                    else -> "● SPOT OFFLINE"
                 },
                 quoteFresh
             )
@@ -506,7 +506,7 @@ private fun OutlookScreen(
                     Text("XAUUSD (GOLD)", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
                     Text("Gold / US Dollar  •  Indicative spot", color = Muted, fontSize = 9.sp)
                 }
-                StatusTag(if (quoteFresh) "LIVE" else "REFERENCE", quoteFresh)
+                StatusTag(if (quoteFresh) "SPOT FRESH" else "SPOT REFERENCE", quoteFresh)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
@@ -630,7 +630,7 @@ private fun SignalsScreen(
         CardSurface {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("SELECTED CHART CONTEXT", color = White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
-                Text("$timeframe chart • Signal qualification always uses completed M5 candles.", color = Muted, fontSize = 8.sp)
+                Text("$timeframe chart • Signal qualification always uses completed M5 candles. Selected OHLC data: ${dataQuality?.freshness?.name?.replace("_", " ") ?: "UNKNOWN"}.", color = Muted, fontSize = 8.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     MiniMetric("TREND", context?.trend ?: "—", Modifier.weight(1f))
                     MiniMetric("MOMENTUM", context?.momentum ?: "—", Modifier.weight(1f))
@@ -640,8 +640,8 @@ private fun SignalsScreen(
         }
         MultiTimeframeConfluenceCard(confluence, confluenceLoading, confluenceError, onRefreshConfluence)
         DataQualityCard(dataQuality)
-        MarketStructureCard(structure)
-        PriceZonesCard(zones)
+        MarketStructureCard(structure, dataQuality)
+        PriceZonesCard(zones, dataQuality)
         SectionHeading("Signal History", "Only actual paper-journal records are shown")
         if (journalEntries.isEmpty()) {
             EmptyState("No paper trades recorded", "Use Tools → Trade Journal to record a paper setup. No sample signals or fake win-rate figures are displayed.")
@@ -685,7 +685,7 @@ private fun LiveChartScreen(
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(chartPrice?.let { price(it) } ?: "—", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    context?.let { percent(it.changePercent) } ?: if (quoteFresh) "LIVE REFERENCE" else "CHECK DATA",
+                    context?.let { percent(it.changePercent) } ?: if (quoteFresh) "SPOT QUOTE" else "CHECK DATA",
                     color = if ((context?.changePercent ?: 0.0) >= 0) Teal else Red,
                     fontSize = 8.sp,
                     fontWeight = FontWeight.Bold
@@ -702,7 +702,11 @@ private fun LiveChartScreen(
                         Text("◆  XAUUSD PRICE CHART", color = GoldBright, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Text("$timeframe  •  Candles and volume", color = Muted, fontSize = 8.sp)
                     }
-                    StatusTag(if (quoteFresh) "FRESH" else "REFERENCE", quoteFresh)
+                    val candleFreshness = dataQuality?.freshness ?: CandleFreshness.NO_DATA
+                    StatusTag(
+                        candleFreshness.name.replace("_", " "),
+                        candleFreshness == CandleFreshness.RECENT
+                    )
                     TextButton(onClick = onRefresh) { Text("↻", color = Gold, fontSize = 17.sp) }
                 }
                 when {
@@ -732,8 +736,8 @@ private fun LiveChartScreen(
         }
         MultiTimeframeConfluenceCard(confluence, confluenceLoading, confluenceError, onRefreshConfluence)
         DataQualityCard(dataQuality)
-        MarketStructureCard(structure)
-        PriceZonesCard(zones)
+        MarketStructureCard(structure, dataQuality)
+        PriceZonesCard(zones, dataQuality)
         CardSurface {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("PRICE ACTION CONTEXT", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
@@ -922,7 +926,14 @@ private fun MultiTimeframeConfluenceCard(
 }
 
 @Composable
-private fun MarketStructureCard(snapshot: MarketStructureSnapshot) {
+private fun MarketStructureCard(snapshot: MarketStructureSnapshot, dataQuality: CandleDataQuality?) {
+    val candleFreshness = dataQuality?.freshness ?: CandleFreshness.NO_DATA
+    val contextStatus = when (candleFreshness) {
+        CandleFreshness.RECENT -> snapshot.bias.label.uppercase()
+        CandleFreshness.DELAYED -> "DELAYED CONTEXT"
+        CandleFreshness.STALE -> "STALE CONTEXT"
+        CandleFreshness.NO_DATA -> "UNVERIFIED"
+    }
     CardSurface {
         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -934,9 +945,19 @@ private fun MarketStructureCard(snapshot: MarketStructureSnapshot) {
                         fontSize = 8.sp
                     )
                 }
-                StatusTag(snapshot.bias.label.uppercase(), snapshot.bias == StructureBias.BULLISH)
+                StatusTag(
+                    contextStatus,
+                    candleFreshness == CandleFreshness.RECENT && snapshot.bias == StructureBias.BULLISH
+                )
             }
             Text(snapshot.message, color = Muted, fontSize = 9.sp)
+            if (candleFreshness != CandleFreshness.RECENT) {
+                Text(
+                    "Historical structure only — latest ${snapshot.timeframe} candle data is ${candleFreshness.name.lowercase().replace("_", " ")}.",
+                    color = Warning,
+                    fontSize = 8.sp
+                )
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MiniMetric(
                     "LAST SWING HIGH",
@@ -1003,7 +1024,14 @@ private fun MarketStructureCard(snapshot: MarketStructureSnapshot) {
 }
 
 @Composable
-private fun PriceZonesCard(snapshot: PriceZoneSnapshot) {
+private fun PriceZonesCard(snapshot: PriceZoneSnapshot, dataQuality: CandleDataQuality?) {
+    val candleFreshness = dataQuality?.freshness ?: CandleFreshness.NO_DATA
+    val zoneCardStatus = when (candleFreshness) {
+        CandleFreshness.RECENT -> if (snapshot.isReady) "ANALYZED" else "BUILDING"
+        CandleFreshness.DELAYED -> "DELAYED DATA"
+        CandleFreshness.STALE -> "STALE DATA"
+        CandleFreshness.NO_DATA -> "UNVERIFIED"
+    }
     CardSurface {
         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1016,30 +1044,37 @@ private fun PriceZonesCard(snapshot: PriceZoneSnapshot) {
                     )
                 }
                 StatusTag(
-                    if (snapshot.isReady) "ANALYZED" else "BUILDING",
-                    snapshot.isReady
+                    zoneCardStatus,
+                    candleFreshness == CandleFreshness.RECENT && snapshot.isReady
                 )
             }
             Text(snapshot.message, color = Muted, fontSize = 9.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MiniMetric("RECENT DISPL.", snapshot.displacements.size.toString(), Modifier.weight(1f))
                 MiniMetric(
-                    "ACTIVE FVG",
+                    if (candleFreshness == CandleFreshness.RECENT) "ACTIVE FVG" else "LAST FVG",
                     snapshot.fairValueGaps.count { it.isActive }.toString(),
                     Modifier.weight(1f)
                 )
                 MiniMetric(
-                    "ACTIVE OB",
+                    if (candleFreshness == CandleFreshness.RECENT) "ACTIVE OB" else "LAST OB",
                     snapshot.orderBlocks.count { it.isActive }.toString(),
                     Modifier.weight(1f)
                 )
             }
             HorizontalDivider(color = Border)
             Text("LATEST FAIR VALUE GAP", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-            PriceZoneRow("FVG", snapshot.latestFairValueGap)
+            PriceZoneRow("FVG", snapshot.latestFairValueGap, candleFreshness)
             HorizontalDivider(color = Border)
             Text("LATEST ORDER BLOCK CANDIDATE", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-            PriceZoneRow("OB", snapshot.latestOrderBlock)
+            PriceZoneRow("OB", snapshot.latestOrderBlock, candleFreshness)
+            if (candleFreshness != CandleFreshness.RECENT) {
+                Text(
+                    "Zone lifecycle is based on the last completed OHLC snapshot; current status is unverified until fresh ${snapshot.timeframe} candles arrive.",
+                    color = Warning,
+                    fontSize = 8.sp
+                )
+            }
             snapshot.displacements.lastOrNull()?.let { event ->
                 Text(
                     "Latest displacement: ${event.direction.label} • range/ATR ${"%.2f".format(Locale.US, event.candleRange / event.referenceAtr)}× • body ${"%.0f".format(Locale.US, event.bodyToRangeRatio * 100)}%",
@@ -1054,7 +1089,7 @@ private fun PriceZonesCard(snapshot: PriceZoneSnapshot) {
 }
 
 @Composable
-private fun PriceZoneRow(label: String, zone: PriceZone?) {
+private fun PriceZoneRow(label: String, zone: PriceZone?, candleFreshness: CandleFreshness) {
     if (zone == null) {
         Text("No confirmed ${label} candidate in the loaded window.", color = Muted, fontSize = 9.sp)
         return
@@ -1077,7 +1112,10 @@ private fun PriceZoneRow(label: String, zone: PriceZone?) {
                 fontSize = 7.sp
             )
         }
-        StatusTag(zone.status.label.uppercase(), zone.isActive)
+        StatusTag(
+            zone.displayStatus(candleFreshness),
+            candleFreshness == CandleFreshness.RECENT && zone.isActive
+        )
     }
 }
 
@@ -1113,7 +1151,7 @@ private fun DataQualityCard(quality: CandleDataQuality?) {
                     Text("• $warning", color = Warning, fontSize = 8.sp)
                 }
             }
-            Text("RECENT is a data-age category, not a trading-signal freshness guarantee. Public feeds may be delayed.", color = Muted, fontSize = 7.sp)
+            Text("Spot quotes and OHLC candles are separate feeds. A fresh spot quote does not make stale candles current; public feeds may be delayed.", color = Muted, fontSize = 7.sp)
         }
     }
 }
