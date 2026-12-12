@@ -4,9 +4,15 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.9.1` (versionCode 20)
+- Version: `0.9.3` (versionCode 22) — Stage 4.11 candidate
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
+
+## Current candidate — Stage 4.11 (v0.9.3, Build 22)
+
+- Fixes News-screen refresh diagnostics: the last successful calendar timestamp remains visible after a failed refresh, while the separate signal-gate timestamp is still invalidated so an enabled news filter continues to fail closed.
+- Retains Gold AI as a standalone app (`com.goldai.mobile`), preserving the existing local journal and analysis-only / no-broker-execution design.
+- Automated CI and physical-device acceptance are required before this candidate is considered a final release.
 
 ## Stage 4.9 — Intelligent market validation (v0.9.1)
 

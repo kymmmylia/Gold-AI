@@ -3,8 +3,9 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.8.9 (Stage 4.7 candidate)
-- Version code: 18
+- Version: 0.9.3 (Stage 4.11 candidate)
+- Version code: 22
+- Previous candidate: 0.9.2 (versionCode 21)
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
@@ -280,3 +281,29 @@ Verification status:
 - Persistent cloud sync.
 - Reliable 24/7 background updates; Android background execution is subject to OS battery/network restrictions.
 - Broker integration or order execution.
+
+
+## Stage 4.11 — Device audit and release verification (v0.9.3 candidate)
+
+Implemented in the Stage 4.11 candidate branch:
+- Separated the last successful Forex Factory calendar timestamp used by the News screen from the operational timestamp passed to signal qualification.
+- On a calendar refresh failure, the operational timestamp is cleared so an enabled news filter continues to hold directional setups at WAIT. The last successful timestamp and previously fetched events remain available for truthful FRESH/STALE age display and a refresh-failure warning.
+- Updated app version to Gold AI v0.9.3, versionCode 22, release stage Stage 4.11. Application ID remains com.goldai.mobile.
+- Updated workflow and repository version metadata to match the candidate.
+
+Static audit findings:
+- The Stage 4.10 source and regression-test workflow completed successfully for v0.9.2 Build 21.
+- Confirmed the package ID, local SharedPreferences journal key, and existing persistent release-signing configuration are unchanged in the inspected candidate source.
+- Confirmed the workflow's regression-test, debug build, signed release build, and source ZIP packaging steps completed successfully for Build 21.
+- Identified and corrected the News-screen mismatch where retained events could be labelled NO DATA / Not refreshed yet after a failed refresh.
+
+Pending verification:
+- Stage 4.11 candidate CI must pass before delivery.
+- Physical Android acceptance is still required: install v0.9.3 over v0.9.2 without uninstalling; verify version/build display; open all six sections; test chart timeframe switching and refresh; verify News success/failure/stale states; save a paper journal record, close/reopen the app, and confirm journal and Stats persistence.
+- If Android reports a signature or package conflict, do not uninstall or clear app data; capture the exact error for diagnosis.
+
+Limitations retained:
+- Public XAUS reference spot/OHLC feed is not Market4You broker bid/ask or tick-by-tick data.
+- News and market refresh are foreground/app-active workflows; guaranteed 24/7 background operation is not claimed.
+- Gold AI remains analysis-only and paper-research only; no broker order execution is enabled.
+- This standalone Gold AI app is separate from Gold Quant AI.

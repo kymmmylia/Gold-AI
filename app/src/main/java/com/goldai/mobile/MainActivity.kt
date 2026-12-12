@@ -147,7 +147,10 @@ private fun GoldAiApp() {
     var chartError by remember { mutableStateOf<String?>(null) }
     var newsEvents by remember { mutableStateOf<List<CalendarEvent>>(emptyList()) }
     var newsError by remember { mutableStateOf<String?>(null) }
+    // The operational timestamp is cleared on refresh failure so the signal gate fails closed.
+    // Keep the last successful timestamp separately for truthful News-screen diagnostics.
     var newsFetchedAtEpochMillis by remember { mutableStateOf<Long?>(null) }
+    var newsLastSuccessfulFetchedAtEpochMillis by remember { mutableStateOf<Long?>(null) }
     var executionProfile by remember {
         mutableStateOf(ExecutionCostProfileRepository.load(context))
     }
@@ -442,6 +445,7 @@ private fun GoldAiApp() {
             val snapshot = withContext(Dispatchers.IO) { EconomicCalendarRepository.fetchSnapshot() }
             newsEvents = snapshot.events
             newsFetchedAtEpochMillis = snapshot.fetchedAtEpochMillis
+            newsLastSuccessfulFetchedAtEpochMillis = snapshot.fetchedAtEpochMillis
             newsError = null
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -659,7 +663,7 @@ private fun GoldAiApp() {
                     "Stats" -> StatsScreen(journalEntries)
                     "News" -> NewsScreen(
                         events = newsEvents,
-                        fetchedAtEpochMillis = newsFetchedAtEpochMillis,
+                        fetchedAtEpochMillis = newsLastSuccessfulFetchedAtEpochMillis,
                         nowEpochMillis = clockEpochSeconds * 1_000L,
                         isLoading = newsLoading,
                         error = newsError,
