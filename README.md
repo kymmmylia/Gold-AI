@@ -11,7 +11,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 ## Current candidate — Stage 4.16 (v0.9.8, Build 27)
 
 - Adds a per-feed circuit breaker for public spot, each candle timeframe and the economic calendar.
-- Opens a feed circuit after three consecutive failed refresh cycles, after each cycle has already exhausted the existing bounded transient retry policy. Circuit state is in-memory for the current app process and resets after process restart.
+- Opens a feed circuit after three consecutive failed refresh cycles, after each cycle has already exhausted the existing bounded transient retry policy. Empty or fully invalid candle snapshots count as failed cycles. Circuit state is in-memory for the current app process and resets after process restart.
 - Applies progressive 90-second, 180-second and maximum 300-second cooldowns; only one half-open recovery probe is permitted at a time.
 - Successful recovery resets the affected feed circuit; spot, candle and calendar failures are isolated from each other.
 - Surfaces a clear recovery/cooldown explanation in the existing Live Feed Integrity card when the selected chart or multi-timeframe feed is paused.
