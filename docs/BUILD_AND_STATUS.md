@@ -3,8 +3,8 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.8.4 (Stage 4.2 candidate)
-- Version code: 13
+- Version: 0.8.5 (Stage 4.3 candidate)
+- Version code: 14
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
@@ -32,7 +32,7 @@ Theme: dark charcoal/emerald background, gold branding and teal highlights. App 
 
 ## Functional modules in this build
 - **Outlook:** public XAUUSD reference spot quote, data timestamp/freshness, 24-hour high/low derived from available M5 candles, raw OHLC trend/momentum/range context, and validated candle-quality diagnostics.
-- **Signals:** Completed-M5 price-action qualification with transparent scoring, structural risk planning and separate rolling historical replay. Historical replay is diagnostic and does not gate or predict an individual live setup.
+- **Signals:** Completed-M5 price-action qualification with transparent evidence scoring, H4/H1 macro alignment, M30/M15 confirmation, volatility-expansion and late-entry guardrails, structural risk planning and separate rolling historical replay. Historical replay is diagnostic and does not gate or predict an individual live setup.
 - **Live Chart:** selectable M1, M5, M15, M30, H1, H4 and D1 candles. H4 candles are aggregated from validated hourly candles. The chart draws OHLC candles and available volume, with source-data quality diagnostics.
 - **Tools:** position-size calculator, risk calculator, XAUUSD pip-value calculator, reward/risk calculator, paper journal and navigation to economic calendar.
 - **Journal:** records are saved locally with SharedPreferences. BUY/SELL entry, stop-loss and take-profit are validated. A user can mark an open paper record WIN or LOSS.
@@ -168,11 +168,31 @@ Implemented in the Stage 4.2 candidate branch:
 - Candle age now advances from the time the snapshot was measured. DATA QUALITY, Live Chart, market-structure and FVG/order-block status labels transition dynamically from RECENT to DELAYED to STALE without requiring another network response.
 - Added regression tests for concurrent request coalescing, retry cleanup after failures, latest-request generation handling, retryable/permanent HTTP classes, bounded backoff, and live candle-age/freshness transitions.
 - Preserved the six existing screens, local paper journal, calculators, statistics, Forex Factory news section, app identity com.goldai.mobile, persistent signing configuration and analysis-only / no-broker-execution architecture.
-- Version candidate: Gold AI v0.8.4, version code 13. The GitHub Actions workflow now runs tests and produces debug/release/source artifacts for pull requests as well as main-branch builds.
+- Release: Gold AI v0.8.4, version code 13. GitHub Actions run #123 and follow-up run #125 passed unit tests, debug APK build, signed release APK build and complete source archive. The follow-up build includes the dynamic freshness badge correction.
 
 Verification status:
-- The Stage 4.2 branch is prepared for the pull-request CI run. Do not treat the candidate as released until the unit tests, debug APK, signed release APK and source ZIP all complete successfully.
+- Stage 4.2 was merged into main after successful unit/reliability tests, debug and signed release APK builds, and source ZIP packaging. The Stage 4.2 signed release and source artifacts are available from GitHub Actions run #125.
 - This stage improves public-feed request reliability; it does not add broker tick data, 24/7 Android background execution, live trading, or the missing 28-feature model. The connected repository still needs that separate model source/artifact before any claim of 28-feature model integration can be made.
+
+
+
+## Stage 4.3 — Signal intelligence and qualification guardrails
+
+Implemented in the Stage 4.3 candidate branch:
+- Added an explicit H4/H1 macro-alignment gate. Both ready higher-timeframe rows must point in the candidate BUY/SELL direction; a missing/unready macro row or an opposing H4/H1 direction keeps the signal at WAIT.
+- Added a middle-timeframe confirmation gate. At least one ready M30 or M15 row must support the candidate direction. M1 remains optional and cannot substitute for M30/M15 confirmation.
+- Added a completed-M5 volatility-expansion diagnostic. It compares the average range of the latest five completed M5 candles with the preceding 20 completed M5 candles. A ratio strictly above 2.5x blocks a new directional signal until the expansion normalizes.
+- Added a late-entry / displacement-extension guard. When the latest aligned displacement candle is available, directional travel from that candle close to the current completed M5 close is measured. A move beyond max($0.50, 2.5x the recent 20-candle average range) holds the setup at WAIT until a pullback or a new setup appears.
+- The Signals screen now displays H4/H1 macro status, M30/M15 confirmation count, volatility expansion ratio and entry-extension status alongside the existing score and evidence breakdown.
+- Added regression tests for aligned/conflicting/unavailable H4/H1 states, middle-timeframe confirmation counting, volatility ratio calculation and threshold handling, directional entry-extension measurement and range-based extension limits.
+- Existing seven evidence groups and their 0–100 rule-evidence score are retained. The score remains explicitly not a probability of winning, machine-learning confidence or performance guarantee.
+- Historical replay uses the same qualification engine at each historical decision time, with all timeframe inputs truncated to candles completed at that time. The new guardrails therefore also apply to the historical replay without exposing future candles to the decision.
+- Preserved the six existing screens, paper journal, calculators, statistics, Forex Factory news, package ID com.goldai.mobile, persistent signing configuration and analysis-only/no-broker-execution architecture.
+- Version candidate: Gold AI v0.8.5, version code 14. The CI workflow builds debug and signed release APKs (when signing secrets are available) and packages the full source archive.
+
+Verification status:
+- Do not treat Stage 4.3 as released until the automated test suite, debug APK, signed release APK and source ZIP complete successfully.
+- This stage adds deterministic OHLC guardrails only. It does not add a 28-feature model, machine-learning training, broker tick feed, 24/7 background execution or live order execution.
 
 
 ## Not yet implemented
