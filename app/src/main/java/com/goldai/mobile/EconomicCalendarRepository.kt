@@ -25,10 +25,13 @@ internal data class CalendarFeedSnapshot(
 internal object EconomicCalendarRepository {
     private const val CALENDAR_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
     private const val MAX_CACHED_RESPONSE_AGE_SECONDS = 30L * 60L
+    private val feedCircuitBreaker = FeedCircuitBreaker()
     private val requests = SingleFlightRequestCoordinator<String, CalendarFeedSnapshot>()
 
     fun fetchSnapshot(): CalendarFeedSnapshot =
-        requests.execute("usd-weekly-calendar") { fetchUsdEventsWithRetry() }
+        requests.execute("usd-weekly-calendar") {
+            feedCircuitBreaker.execute("calendar") { fetchUsdEventsWithRetry() }
+        }
 
     fun fetchUsdEvents(): List<CalendarEvent> = fetchSnapshot().events
 
@@ -56,7 +59,7 @@ internal object EconomicCalendarRepository {
             connectTimeout = 12_000
             readTimeout = 12_000
             setRequestProperty("Accept", "application/json")
-            setRequestProperty("User-Agent", "GoldAI-Android/0.9.7")
+            setRequestProperty("User-Agent", "GoldAI-Android/0.9.8")
             setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
             setRequestProperty("Pragma", "no-cache")
             useCaches = false
