@@ -15,8 +15,15 @@ internal data class SpotQuote(
     val ageSeconds: Long?,
     val isFresh: Boolean,
     val providerStatus: String,
-    val source: String
-)
+    val source: String,
+    val fetchedAtEpochSeconds: Long = Instant.now().epochSecond
+) {
+    fun ageAt(nowEpochSeconds: Long): Long? =
+        ageSeconds?.plus((nowEpochSeconds - fetchedAtEpochSeconds).coerceAtLeast(0L))
+
+    fun isFreshAt(nowEpochSeconds: Long): Boolean =
+        isFresh && ageAt(nowEpochSeconds)?.let { it <= 90L } == true
+}
 
 internal data class PriceCandle(
     val timestampSeconds: Long,
@@ -29,7 +36,7 @@ internal data class PriceCandle(
 
 internal object MarketDataRepository {
     private const val BASE_URL = "https://xaus.com"
-    private const val USER_AGENT = "GoldAI-Android/0.8.0"
+    private const val USER_AGENT = "GoldAI-Android/0.8.2"
 
     fun fetchSpotQuote(): SpotQuote {
         val json = getJson("/api/v1/spot?compact=1")
@@ -84,7 +91,8 @@ internal object MarketDataRepository {
                 json.optString("price_source", ""),
                 dataState.optString("source", ""),
                 "XAUS public spot feed"
-            )
+            ),
+            fetchedAtEpochSeconds = now.epochSecond
         )
     }
 
