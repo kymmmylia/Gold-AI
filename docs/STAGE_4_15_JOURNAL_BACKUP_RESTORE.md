@@ -13,13 +13,13 @@ Add safe portable backup and restore for the local paper journal. Keep the exist
 ## Implemented changes
 1. **Portable versioned export**
    - Adds Android's native Save As document picker.
-   - Exports JSON with a format identifier, schema version, app/package identity, app version, export timestamp, declared record count and validated paper-trade rows.
+   - Exports JSON with a format identifier, schema version, app/package identity, app version, export timestamp, declared record count, SHA-256 checksum and validated paper-trade rows.
    - Uses the current full local journal, not only the rows visible in the screen preview.
 
 2. **Validated restore**
    - Adds Android's native Open Document picker with no broad storage permission.
    - Accepts the new versioned envelope and the legacy raw JSON-array format.
-   - Enforces a 2 MB input limit, a 5,000-record limit, required metadata, record-count consistency and the existing journal validation rules.
+   - Enforces a 2 MB input limit, a 5,000-record limit, required metadata, record-count consistency, a SHA-256 entry checksum and the existing journal validation rules.
    - Rejects malformed JSON, wrong package, unsupported schema, invalid rows and duplicate IDs within a backup.
 
 3. **Non-destructive merge**
@@ -31,7 +31,7 @@ Add safe portable backup and restore for the local paper journal. Keep the exist
 4. **Regression coverage**
    - Versioned JSON export/import round trip.
    - Legacy JSON-array import.
-   - Wrong package, unsupported schema, count mismatch, oversized payload and invalid record rejection.
+   - Wrong package, unsupported schema, count mismatch, oversized payload, invalid record and modified-content checksum rejection.
    - Duplicate IDs inside a backup.
    - Exact duplicate skipping, ID collision remapping and record-count limit enforcement.
 
