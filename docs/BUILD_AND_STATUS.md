@@ -3,8 +3,8 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.8.0
-- Version code: 9
+- Version: 0.8.2
+- Version code: 11
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
@@ -32,7 +32,7 @@ Theme: dark charcoal/emerald background, gold branding and teal highlights. App 
 
 ## Functional modules in this build
 - **Outlook:** public XAUUSD reference spot quote, data timestamp/freshness, 24-hour high/low derived from available M5 candles, raw OHLC trend/momentum/range context, and validated candle-quality diagnostics.
-- **Signals:** WAIT-first monitor with candle-quality diagnostics. It does not invent BUY/SELL calls. Full qualified signal engine and backtest validation remain later stages.
+- **Signals:** Completed-M5 price-action qualification with transparent scoring, structural risk planning and separate rolling historical replay. Historical replay is diagnostic and does not gate or predict an individual live setup.
 - **Live Chart:** selectable M1, M5, M15, M30, H1, H4 and D1 candles. H4 candles are aggregated from validated hourly candles. The chart draws OHLC candles and available volume, with source-data quality diagnostics.
 - **Tools:** position-size calculator, risk calculator, XAUUSD pip-value calculator, reward/risk calculator, paper journal and navigation to economic calendar.
 - **Journal:** records are saved locally with SharedPreferences. BUY/SELL entry, stop-loss and take-profit are validated. A user can mark an open paper record WIN or LOSS.
@@ -134,10 +134,18 @@ Scope and limitations:
 - Historical validation is constrained by the public provider's loaded M5 history and OHLC bars. It is a preliminary descriptive replay, not a tick-accurate broker backtest; it does not model spread, slippage, commissions, execution latency or intrabar price path.
 - The public XAUS reference feed is not a broker bid/ask feed and does not provide tick-by-tick Market4You data. The app remains analysis-only and sends no orders.
 
-## Remaining Stage 3 work
-- Stage 3.1–3.4: implemented in the current source; phone-side retesting and ongoing data-source monitoring remain user verification.
-- Stage 3.5: signal qualification, risk planning, historical replay and UI integration implemented; v0.8.1 signed release build passed in CI run #97. Integrated audit and phone retest remain.
-- Stage 3.6: integrated regression audit, release validation and final phone retest.
+## Stage 3.6 — Integrated audit and freshness safeguards
+
+- Added a quote-age clock so the LIVE badge and displayed quote age continue to advance between network refreshes. A previously fresh public quote automatically changes to delayed/reference after its 90-second freshness window, including when a refresh fails.
+- Added an independent signal-expiry guard. A qualified setup returns to WAIT and clears its entry/SL/TP when its completed M5 decision candle is older than the M5 recent-data window, has no timestamp, or is ahead of the device clock.
+- Corrected the Signals screen explanation: historical replay is a separate diagnostic and is not presented as a forecast or as a live signal gate.
+- Updated the market-data User-Agent and application metadata for v0.8.2.
+- Automated tests for quote-age progression and stale-signal expiry are included in this audit release.
+
+Remaining Stage 3.6 checks:
+- Full integrated regression and signed release CI.
+- Device-side verification of signal refresh, stale-data WAIT behaviour and all six screens.
+- Confirmation that the installed release signing certificate matches the persistent update channel.
 
 ## Not yet implemented
 - The original 28-feature quant-vector/model layer referenced in earlier project requirements; no corresponding source module or model artifact is present in the connected repository's main branch.
