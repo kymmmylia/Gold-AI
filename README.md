@@ -4,7 +4,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.8.9` (versionCode 18)
+- Version: `0.9.0` (versionCode 19)
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
@@ -169,3 +169,15 @@ For each update, verify the latest GitHub Actions run. Install the `Gold-AI-rele
 - Displays the last successful refresh age, FRESH/STALE state and a visible warning when a refresh fails while older events are retained.
 - Re-evaluates the signal every 30 seconds while the news filter is enabled, so a calendar snapshot that ages beyond 30 minutes returns the setup to WAIT even if a refresh fails.
 - Adds parser and freshness-boundary regression tests. Preserves the six screens, paper journal, execution profile, application ID, persistent signing configuration and analysis-only/no-order-execution mode.
+
+
+## Stage 4.8 — Live market integrity
+
+- Adds an approximate UTC spot-gold weekly session context to explain when stale candles may be expected during the weekend or a possible daily rollover. This is not an exchange, XAUS-provider or Market4You broker status feed; provider schedules and daylight-saving changes can differ.
+- Adds conservative candle-anomaly diagnostics using a trailing 20-candle median baseline. A candle is flagged when its range or contiguous close-to-close jump exceeds eight times the recent median and a timeframe-specific absolute percentage floor. Flagged candles are retained for chart inspection rather than silently deleted.
+- Adds a fail-closed signal gate: a suspected anomaly on the latest completed H4/H1/M30/M15/M5 core candle prevents a directional BUY/SELL qualification until clean completed data is available. The analysis-only architecture remains unchanged.
+- Adds independent feed-health reporting for spot quotes and OHLC candles, including the last candle timestamp, advancing age, estimated session context and distinct stale/delayed states.
+- Hides FVG/order-block chart overlays whenever the selected OHLC feed is not recent or its latest candle is flagged for review. The underlying historical zone analysis remains available with its stale/unverified label.
+- Applies Android navigation-bar insets to prevent the bottom content from being covered by system navigation controls.
+- Adds regression coverage for weekend/session estimates, anomaly detection, separate spot/OHLC health states and the signal fail-closed guard.
+- Version 0.9.0 (versionCode 19) retains package `com.goldai.mobile`, existing analysis-only mode, existing paper journal and persistent release-signing configuration.
