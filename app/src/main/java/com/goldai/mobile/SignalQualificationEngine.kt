@@ -38,7 +38,8 @@ internal data class SignalGuardrailSnapshot(
     val newsRiskStatus: NewsRiskStatus = NewsRiskStatus.DISABLED,
     val newsEventTitle: String? = null,
     val newsMinutesFromEvent: Long? = null,
-    val utcSessionLabel: String = "UNKNOWN"
+    val utcSessionLabel: String = "UNKNOWN",
+    val marketRegime: MarketRegimeSnapshot = MarketRegimeSnapshot()
 )
 
 internal data class QualifiedSignalSnapshot(
@@ -84,7 +85,8 @@ internal data class HistoricalValidationSnapshot(
     val outOfSampleStartEpochSeconds: Long?,
     val outOfSampleEndEpochSeconds: Long?,
     val message: String,
-    val warning: String
+    val warning: String,
+    val regimeStatistics: List<RegimeReplayStatistics> = emptyList()
 ) {
     val resolvedTrades: Int
         get() = wins + losses
@@ -103,6 +105,15 @@ internal data class HistoricalValidationSnapshot(
  * as a win. Win rate is withheld until at least 30 resolved outcomes exist.
  */
 internal object SignalQualificationEngine {
+    private data class MutableRegimeReplayCounters(
+        var evaluations: Int = 0,
+        var qualifiedSignals: Int = 0,
+        var wins: Int = 0,
+        var losses: Int = 0,
+        var expired: Int = 0,
+        var ambiguous: Int = 0
+    )
+
     private const val MINIMUM_M5_HISTORY = 48
     private const val MINIMUM_MTF_AGREEMENT = 65
     private const val QUALIFICATION_THRESHOLD = 75
@@ -240,6 +251,7 @@ internal object SignalQualificationEngine {
         val structure = MarketStructureEngine.analyze(completed, "M5", nowEpochSeconds)
         val zones = PriceZoneEngine.analyze(completed, "M5", nowEpochSeconds)
         val context = PriceActionContextEngine.summarize(completed)
+        val marketRegime = MarketRegimeEngine.analyze(completed)
 
         val candidateSide = when (confluence.bias) {
             ConfluenceBias.BULLISH -> QualifiedSignalSide.BUY
@@ -323,7 +335,8 @@ internal object SignalQualificationEngine {
             entryExtensionDistance = entryExtensionDistance,
             entryExtensionLimit = entryExtensionLimit,
             entryOverextended = entryOverextended,
-            utcSessionLabel = ExecutionRiskEngine.utcSessionLabel(nowEpochSeconds)
+            utcSessionLabel = ExecutionRiskEngine.utcSessionLabel(nowEpochSeconds),
+            marketRegime = marketRegime
         )
         val zoneTolerance = max(0.10, recentAverageRange * 0.5)
         val alignedZoneNearPrice = entry != null && expectedZoneDirection != null &&
@@ -355,6 +368,12 @@ internal object SignalQualificationEngine {
         val supportiveSweep = supportiveSweepSide != null &&
             latestSweep?.side == supportiveSweepSide &&
             sweepAgeBars != null && sweepAgeBars <= MAX_SWEEP_AGE_BARS
+        val regimeDirectionAligned = when (candidateSide) {
+            QualifiedSignalSide.BUY -> marketRegime.bias == ConfluenceBias.BULLISH
+            QualifiedSignalSide.SELL -> marketRegime.bias == ConfluenceBias.BEARISH
+            QualifiedSignalSide.WAIT, null -> false
+        }
+        val regimeContextConfirmed = supportiveSweep || alignedZoneNearPrice
 
         val trendAligned = candidateSide != null && context?.trend == candidateSide.label
         val m5Freshness = prepared.quality.freshness
@@ -474,6 +493,22 @@ internal object SignalQualificationEngine {
                 "Entry is extended ${String.format(java.util.Locale.US, "%.2f", entryExtensionDistance)} beyond the latest aligned displacement. Wait for a pullback or new setup."
             riskPlan == null ->
                 "No valid structural stop-loss level is available."
+            marketRegime.regime == MarketRegime.INSUFFICIENT_DATA ->
+                marketRegime.reason
+            marketRegime.regime == MarketRegime.HIGH_VOLATILITY ->
+                marketRegime.reason
+            marketRegime.regime == MarketRegime.COMPRESSION ->
+                marketRegime.reason
+            marketRegime.regime == MarketRegime.TRENDING && !regimeDirectionAligned ->
+                "The M5 regime is trending in the opposite or an unconfirmed direction. Wait for regime bias and the candidate setup to align."
+            marketRegime.regime == MarketRegime.RANGING && score < 82 ->
+                "Range-bound conditions require a stronger price-action score of at least 82/100."
+            marketRegime.regime == MarketRegime.RANGING && !regimeContextConfirmed ->
+                "Range-bound conditions require a recent aligned liquidity sweep or nearby directional zone."
+            marketRegime.regime == MarketRegime.TRANSITION && score < 80 ->
+                "Transition conditions require a stronger price-action score of at least 80/100."
+            marketRegime.regime == MarketRegime.TRANSITION && !regimeContextConfirmed ->
+                "Transition conditions require a recent aligned liquidity sweep or nearby directional zone."
             executionProfile.costFilterEnabled && executionCost.status == ExecutionCostStatus.INVALID ->
                 executionCost.reason
             executionProfile.costFilterEnabled && executionCost.status == ExecutionCostStatus.UNAVAILABLE ->
@@ -501,7 +536,7 @@ internal object SignalQualificationEngine {
             riskReward = if (qualified) riskPlan?.riskReward else null,
             targetMethod = if (qualified) riskPlan?.targetMethod else null,
             asOfEpochSeconds = latest?.let { it.timestampSeconds + MarketTimeframe.M5.intervalSeconds },
-            reason = blockReason ?: "All qualification gates passed using completed M5 candles, aligned H4/H1 macro context and validated multi-timeframe confirmation.",
+            reason = blockReason ?: "All qualification gates passed using completed M5 candles, aligned H4/H1 macro context, validated multi-timeframe confirmation and a " + marketRegime.regime.name.lowercase().replace("_", " ") + " regime.",
             warning = "Research and paper-analysis only. Prices are public-feed references, not Market4You bid/ask quotes or executable orders. A score is not a win probability.",
             guardrails = qualifiedGuardrails
         )
@@ -580,6 +615,7 @@ internal object SignalQualificationEngine {
         var losses = 0
         var expired = 0
         var ambiguous = 0
+        val regimeCounters = linkedMapOf<MarketRegime, MutableRegimeReplayCounters>()
 
         while (index <= lastEntryIndex && evaluationPoints < maxEvaluationPoints) {
             val decisionTime = m5[index].timestampSeconds + MarketTimeframe.M5.intervalSeconds
@@ -592,9 +628,14 @@ internal object SignalQualificationEngine {
                 executionProfile = executionProfile.copy(newsFilterEnabled = false)
             )
             evaluationPoints += 1
+            val regimeCounter = regimeCounters.getOrPut(signal.guardrails.marketRegime.regime) {
+                MutableRegimeReplayCounters()
+            }
+            regimeCounter.evaluations += 1
 
             if (signal.isQualified) {
                 qualifiedSignals += 1
+                regimeCounter.qualifiedSignals += 1
                 val future = m5.subList(
                     index + 1,
                     minOf(index + 1 + FORWARD_HORIZON_BARS, m5.size)
@@ -607,10 +648,22 @@ internal object SignalQualificationEngine {
                     futureCandles = future
                 )
                 when (outcome.outcome) {
-                    HistoricalOutcome.WIN -> wins += 1
-                    HistoricalOutcome.LOSS -> losses += 1
-                    HistoricalOutcome.EXPIRED -> expired += 1
-                    HistoricalOutcome.AMBIGUOUS -> ambiguous += 1
+                    HistoricalOutcome.WIN -> {
+                        wins += 1
+                        regimeCounter.wins += 1
+                    }
+                    HistoricalOutcome.LOSS -> {
+                        losses += 1
+                        regimeCounter.losses += 1
+                    }
+                    HistoricalOutcome.EXPIRED -> {
+                        expired += 1
+                        regimeCounter.expired += 1
+                    }
+                    HistoricalOutcome.AMBIGUOUS -> {
+                        ambiguous += 1
+                        regimeCounter.ambiguous += 1
+                    }
                 }
                 index += maxOf(stride, outcome.barsHeld + 1)
             } else {
@@ -643,7 +696,18 @@ internal object SignalQualificationEngine {
             outOfSampleStartEpochSeconds = m5.getOrNull(startIndex)?.timestampSeconds,
             outOfSampleEndEpochSeconds = m5.getOrNull(lastEntryIndex)?.timestampSeconds,
             message = message,
-            warning = "Rolling out-of-sample OHLC replay; each decision uses only candles completed at that time. Manual spread/slippage cost filtering is applied when enabled. Historical news blackout is not replayed because a timestamped historical calendar archive is not available. Same-candle stop/target touches are ambiguous. Public historical data may be delayed or incomplete."
+            warning = "Rolling out-of-sample OHLC replay; each decision uses only candles completed at that time. Regime classification and manual spread/slippage filtering are applied when enabled. Historical news blackout is not replayed because a timestamped historical calendar archive is not available. Same-candle stop/target touches are ambiguous. Public historical data may be delayed or incomplete.",
+            regimeStatistics = regimeCounters.map { (regime, counters) ->
+                RegimeReplayStatistics(
+                    regime = regime,
+                    evaluations = counters.evaluations,
+                    qualifiedSignals = counters.qualifiedSignals,
+                    wins = counters.wins,
+                    losses = counters.losses,
+                    expired = counters.expired,
+                    ambiguous = counters.ambiguous
+                )
+            }.sortedByDescending { it.evaluations }
         )
     }
 
