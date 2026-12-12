@@ -125,6 +125,10 @@ private fun GoldAiApp() {
     var chartError by remember { mutableStateOf<String?>(null) }
     var newsEvents by remember { mutableStateOf<List<CalendarEvent>>(emptyList()) }
     var newsError by remember { mutableStateOf<String?>(null) }
+    var newsFetchedAtEpochMillis by remember { mutableStateOf<Long?>(null) }
+    var executionProfile by remember {
+        mutableStateOf(ExecutionCostProfileRepository.load(context))
+    }
     var journalEntries by remember { mutableStateOf(JournalRepository.load(context)) }
     var quoteLoading by remember { mutableStateOf(false) }
     var chartLoading by remember { mutableStateOf(false) }
@@ -138,8 +142,11 @@ private fun GoldAiApp() {
     var qualifiedSignal by remember {
         mutableStateOf(
             SignalQualificationEngine.evaluate(
-                emptyMap(),
-                MultiTimeframeConfluenceEngine.analyze(emptyMap())
+                candlesByTimeframe = emptyMap(),
+                confluence = MultiTimeframeConfluenceEngine.analyze(emptyMap()),
+                executionProfile = executionProfile,
+                calendarEvents = newsEvents,
+                calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis
             )
         )
     }
@@ -213,7 +220,13 @@ private fun GoldAiApp() {
                 }
                 val analysis = withContext(Dispatchers.Default) {
                     val nextConfluence = MultiTimeframeConfluenceEngine.analyze(updatedCandles)
-                    val nextSignal = SignalQualificationEngine.evaluate(updatedCandles, nextConfluence)
+                    val nextSignal = SignalQualificationEngine.evaluate(
+                        candlesByTimeframe = updatedCandles,
+                        confluence = nextConfluence,
+                        executionProfile = executionProfile,
+                        calendarEvents = newsEvents,
+                        calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis
+                    )
                     nextConfluence to nextSignal
                 }
                 if (
@@ -311,10 +324,17 @@ private fun GoldAiApp() {
             }.toMap()
             val analysis = withContext(Dispatchers.Default) {
                 val snapshot = MultiTimeframeConfluenceEngine.analyze(mergedCandles)
-                val signal = SignalQualificationEngine.evaluate(mergedCandles, snapshot)
+                val signal = SignalQualificationEngine.evaluate(
+                    candlesByTimeframe = mergedCandles,
+                    confluence = snapshot,
+                    executionProfile = executionProfile,
+                    calendarEvents = newsEvents,
+                    calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis
+                )
                 val validation = SignalQualificationEngine.replayHistorical(
                     mergedCandles,
-                    maxEvaluationPoints = 36
+                    maxEvaluationPoints = 36,
+                    executionProfile = executionProfile
                 )
                 Triple(snapshot, signal, validation)
             }
@@ -371,6 +391,7 @@ private fun GoldAiApp() {
         newsLoading = true
         try {
             newsEvents = withContext(Dispatchers.IO) { EconomicCalendarRepository.fetchUsdEvents() }
+            newsFetchedAtEpochMillis = System.currentTimeMillis()
             newsError = if (newsEvents.isEmpty()) "No USD high- or medium-impact events were returned for this week." else null
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -386,13 +407,19 @@ private fun GoldAiApp() {
             delay(5_000L)
             val now = Instant.now().epochSecond
             clockEpochSeconds = now
-            qualifiedSignal = SignalQualificationEngine.expireIfStale(qualifiedSignal, now)
+            val freshSignal = SignalQualificationEngine.expireIfStale(qualifiedSignal, now)
+            qualifiedSignal = freshSignal.copy(
+                guardrails = freshSignal.guardrails.copy(
+                    utcSessionLabel = ExecutionRiskEngine.utcSessionLabel(now)
+                )
+            )
         }
     }
 
     LaunchedEffect(Unit) {
         refreshQuote()
         refreshMultiTimeframe()
+        if (executionProfile.newsFilterEnabled) refreshNews()
         while (isActive) {
             delay(60_000L)
             refreshQuote()
@@ -487,6 +514,21 @@ private fun GoldAiApp() {
                     "Tools" -> ToolsScreen(
                         journalEntries = journalEntries,
                         onJournalChanged = { journalEntries = it },
+                        executionProfile = executionProfile,
+                        onExecutionProfileChanged = { updated ->
+                            executionProfile = updated
+                            ExecutionCostProfileRepository.save(context, updated)
+                            val calendarAge = newsFetchedAtEpochMillis?.let {
+                                System.currentTimeMillis() - it
+                            }
+                            if (
+                                updated.newsFilterEnabled &&
+                                (calendarAge == null || calendarAge < 0L ||
+                                    calendarAge > ExecutionRiskEngine.MAX_CALENDAR_AGE_MILLIS)
+                            ) {
+                                scope.launch { refreshNews() }
+                            }
+                        },
                         onOpenNews = { selectedTab = "News" }
                     )
                     "Stats" -> StatsScreen(journalEntries)
@@ -912,7 +954,38 @@ private fun QualifiedSignalCard(
                     Modifier.weight(1f)
                 )
             }
-            Text("Directional signals require aligned H4/H1 context and at least one M30/M15 confirmation. Extreme range expansion and late entries are held at WAIT.", color = Muted, fontSize = 7.sp)
+            Text("EXECUTION & NEWS GUARDRAILS", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 8.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                MiniMetric(
+                    "COST FILTER",
+                    snapshot.guardrails.executionCostStatus.name.replace("_", " "),
+                    Modifier.weight(1f)
+                )
+                MiniMetric(
+                    "NET R:R",
+                    snapshot.guardrails.netRiskReward?.let { String.format(Locale.US, "%.2f:1", it) } ?: "—",
+                    Modifier.weight(1f)
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                MiniMetric(
+                    "USD NEWS",
+                    snapshot.guardrails.newsRiskStatus.name.replace("_", " "),
+                    Modifier.weight(1f)
+                )
+                MiniMetric("UTC SESSION", snapshot.guardrails.utcSessionLabel, Modifier.weight(1f))
+            }
+            snapshot.guardrails.estimatedRoundTripCostUsd?.let {
+                Text("Estimated round-trip spread/slippage: ${String.format(Locale.US, "$%.2f", it)} per oz.", color = Muted, fontSize = 7.sp)
+            }
+            snapshot.guardrails.newsEventTitle?.let { eventTitle ->
+                Text(
+                    "High-impact USD event: $eventTitle (${snapshot.guardrails.newsMinutesFromEvent ?: 0L} min from event).",
+                    color = Warning,
+                    fontSize = 7.sp
+                )
+            }
+            Text("Cost inputs are manual estimates, not live broker quotes. UTC session windows are approximate. Calendar blackout is 15 minutes before/after high-impact USD events.", color = Muted, fontSize = 7.sp)
             HorizontalDivider(color = Border)
             Text("SCORING EVIDENCE", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 8.sp)
             snapshot.components.forEach { component ->
@@ -1382,6 +1455,8 @@ private fun CandleChart(candles: List<PriceCandle>, zones: List<PriceZone>) {
 private fun ToolsScreen(
     journalEntries: List<PaperTrade>,
     onJournalChanged: (List<PaperTrade>) -> Unit,
+    executionProfile: ExecutionCostProfile,
+    onExecutionProfileChanged: (ExecutionCostProfile) -> Unit,
     onOpenNews: () -> Unit
 ) {
     var activeTool by remember { mutableStateOf<String?>(null) }
@@ -1414,7 +1489,8 @@ private fun ToolsScreen(
                 Triple("Pip Value", "▥", "Estimate value per 0.01 move"),
                 Triple("R:R Calculator", "◎", "Evaluate reward to risk"),
                 Triple("Trade Journal", "▣", "Track paper setups & outcomes"),
-                Triple("Economic Calendar", "▦", "USD events and impact")
+                Triple("Economic Calendar", "▦", "USD events and impact"),
+                Triple("Execution Profile", "⌁", "Spread, slippage & news filters")
             )
             tools.chunked(2).forEach { rowTools ->
                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -1439,8 +1515,93 @@ private fun ToolsScreen(
                 "Pip Value" -> PipValueTool()
                 "R:R Calculator" -> RewardRiskTool()
                 "Trade Journal" -> JournalTool(journalEntries, onJournalChanged)
+                "Execution Profile" -> ExecutionProfileTool(executionProfile, onExecutionProfileChanged)
             }
         }
+    }
+}
+
+
+@Composable
+private fun ExecutionProfileTool(
+    profile: ExecutionCostProfile,
+    onChanged: (ExecutionCostProfile) -> Unit
+) {
+    var costFilterEnabled by remember(profile) { mutableStateOf(profile.costFilterEnabled) }
+    var newsFilterEnabled by remember(profile) { mutableStateOf(profile.newsFilterEnabled) }
+    var spread by remember(profile) {
+        mutableStateOf(profile.spreadUsdPerOunce?.let { String.format(Locale.US, "%.2f", it) } ?: "")
+    }
+    var slippage by remember(profile) {
+        mutableStateOf(profile.slippagePerSideUsd?.let { String.format(Locale.US, "%.2f", it) } ?: "")
+    }
+    val spreadValue = spread.toDoubleOrNull()
+    val slippageValue = slippage.toDoubleOrNull()
+    val costsValid = ExecutionRiskEngine.isValidCostInput(spreadValue) &&
+        ExecutionRiskEngine.isValidCostInput(slippageValue)
+
+    Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+        SectionHeading("Execution-Aware Profile", "Optional broker-cost estimates and USD event protection")
+        CardSurface {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("MANUAL SPREAD & SLIPPAGE MODEL", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                Text(
+                    "The public XAUS feed is an indicative mid-price and does not supply Market4You bid/ask or live spread. Enter your own broker estimate; these values are not fetched or guessed by Gold AI.",
+                    color = Muted,
+                    fontSize = 8.sp
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Enable cost-aware signal gate", color = White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Require estimated net R:R of at least 1.50:1", color = Muted, fontSize = 7.sp)
+                    }
+                    ChoiceButton(if (costFilterEnabled) "ON" else "OFF", costFilterEnabled, Teal) {
+                        costFilterEnabled = !costFilterEnabled
+                    }
+                }
+                NumberField("Spread (USD per troy ounce)", spread) { spread = it }
+                NumberField("Slippage per side (USD per troy ounce)", slippage) { slippage = it }
+                if (costFilterEnabled && !costsValid) {
+                    Text("Enter both non-negative values (0 to 100 USD/oz). When enabled, missing or invalid inputs hold directional signals at WAIT.", color = Warning, fontSize = 8.sp)
+                } else if (costsValid) {
+                    val roundTrip = spreadValue!! + 2.0 * slippageValue!!
+                    ResultLine("Estimated round-trip friction", String.format(Locale.US, "$%.2f / oz", roundTrip))
+                }
+                Text("Formula: spread + (2 × per-side slippage). Commission and lot-size fees are not included.", color = Muted, fontSize = 8.sp)
+            }
+        }
+        CardSurface {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("HIGH-IMPACT USD NEWS FILTER", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Enable event blackout", color = White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Hold new directional setups 15 minutes before/after High-impact USD events", color = Muted, fontSize = 7.sp)
+                    }
+                    ChoiceButton(if (newsFilterEnabled) "ON" else "OFF", newsFilterEnabled, Teal) {
+                        newsFilterEnabled = !newsFilterEnabled
+                    }
+                }
+                Text("If enabled, a missing or older-than-30-minute calendar snapshot holds BUY/SELL at WAIT. Medium-impact and non-USD events do not trigger this blackout.", color = Muted, fontSize = 8.sp)
+            }
+        }
+        CardSurface {
+            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("UTC SESSION CONTEXT", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 9.sp)
+                Text("The Signals screen shows approximate Asia, London, London/New York overlap, New York or late/rollover UTC windows. This is context only, not a broker-hours or liquidity guarantee.", color = Muted, fontSize = 8.sp)
+            }
+        }
+        GoldButton("SAVE EXECUTION PROFILE") {
+            onChanged(
+                profile.copy(
+                    costFilterEnabled = costFilterEnabled,
+                    spreadUsdPerOunce = spreadValue,
+                    slippagePerSideUsd = slippageValue,
+                    newsFilterEnabled = newsFilterEnabled
+                )
+            )
+        }
+        Text("Historical replay applies the configured spread/slippage gate when enabled. It does not replay news blackouts because a timestamped historical calendar archive is not available.", color = Muted, fontSize = 8.sp)
     }
 }
 
