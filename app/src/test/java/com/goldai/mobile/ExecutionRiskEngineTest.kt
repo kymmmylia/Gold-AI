@@ -175,6 +175,26 @@ class ExecutionRiskEngineTest {
     }
 
     @Test
+    fun newsFilterAcceptsExactlyThirtyMinutesButRejectsAnythingOlder() {
+        val now = 1_800_000_000L
+        val freshBoundary = ExecutionRiskEngine.assessNewsRisk(
+            enabled = true,
+            events = emptyList(),
+            fetchedAtEpochMillis = now * 1_000L - ExecutionRiskEngine.MAX_CALENDAR_AGE_MILLIS,
+            nowEpochSeconds = now
+        )
+        val staleByOneMillisecond = ExecutionRiskEngine.assessNewsRisk(
+            enabled = true,
+            events = emptyList(),
+            fetchedAtEpochMillis = now * 1_000L - ExecutionRiskEngine.MAX_CALENDAR_AGE_MILLIS - 1L,
+            nowEpochSeconds = now
+        )
+
+        assertEquals(NewsRiskStatus.CLEAR, freshBoundary.status)
+        assertEquals(NewsRiskStatus.FEED_UNAVAILABLE, staleByOneMillisecond.status)
+    }
+
+    @Test
     fun newsFilterIsUnavailableWhenCalendarSnapshotIsOlderThanThirtyMinutes() {
         val now = 1_800_000_000L
         val result = ExecutionRiskEngine.assessNewsRisk(
