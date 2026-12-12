@@ -4,11 +4,19 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.9.8` (versionCode 27) — Stage 4.16 candidate
+- Version: `0.9.9` (versionCode 28) — Stage 4.17 candidate
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current candidate — Stage 4.16 (v0.9.8, Build 27)
+## Current candidate — Stage 4.17 (v0.9.9, Build 28)
+
+- Adds a deterministic signal-decision trace for the Signals screen using the existing qualified-signal and multi-timeframe snapshots; it does not change BUY/SELL/WAIT qualification logic or scoring thresholds.
+- Shows the final decision, directional candidate, existing rule-based score, primary decision reason, structured qualification checks, per-timeframe direction/structure/freshness/candle-count/event/zone/sweep evidence, scoring component contributions and decision-candle timestamp.
+- Explicitly identifies blocked, review, informational and unavailable checks; disabled optional cost/news filters are labelled informational rather than passed or failed.
+- Reuses the existing 65% multi-timeframe agreement and 75/100 score thresholds from the signal engine; thresholds are exposed internally for diagnostics without changing their values.
+- Preserves the existing six screens, public XAUS / Forex Factory providers, freshness gates, WAIT-on-unverified safeguards, local journal, package identity, persistent release signing and analysis-only/no-broker-execution architecture.
+
+## Previous candidate — Stage 4.16 (v0.9.8, Build 27)
 
 - Adds a per-feed circuit breaker for public spot, each candle timeframe and the economic calendar.
 - Opens a feed circuit after three consecutive failed refresh cycles, after each cycle has already exhausted the existing bounded transient retry policy. Empty or fully invalid candle snapshots count as failed cycles. Circuit state is in-memory for the current app process and resets after process restart.
