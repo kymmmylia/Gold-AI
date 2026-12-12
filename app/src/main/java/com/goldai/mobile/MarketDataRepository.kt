@@ -36,7 +36,7 @@ internal data class PriceCandle(
 
 internal object MarketDataRepository {
     private const val BASE_URL = "https://xaus.com"
-    private const val USER_AGENT = "GoldAI-Android/0.9.1"
+    private const val USER_AGENT = "GoldAI-Android/0.9.2"
     private val quoteRequests = SingleFlightRequestCoordinator<String, SpotQuote>()
     private val candleRequests = SingleFlightRequestCoordinator<String, CandleSeriesSnapshot>()
     private val jsonRequests = SingleFlightRequestCoordinator<String, JSONObject>()
@@ -68,13 +68,12 @@ internal object MarketDataRepository {
 
         val now = Instant.now()
         val parsedAsOf = runCatching { Instant.parse(asOf) }.getOrNull()
-        if (parsedAsOf != null && parsedAsOf.isAfter(now.plusSeconds(120L))) {
+            ?: throw IOException("The gold-price timestamp could not be verified.")
+        if (parsedAsOf.isAfter(now.plusSeconds(120L))) {
             throw IOException("The gold-price timestamp is unexpectedly in the future.")
         }
         val providerAge = dataState.optLong("age_seconds", -1L).takeIf { it >= 0L }
-        val localAge = parsedAsOf?.let {
-            Duration.between(it, now).seconds.coerceAtLeast(0L)
-        }
+        val localAge = Duration.between(parsedAsOf, now).seconds.coerceAtLeast(0L)
         val age = listOfNotNull(providerAge, localAge).maxOrNull()
         val generatedAt = json.optString("updated_at", "")
         val parsedGeneratedAt = runCatching { Instant.parse(generatedAt) }.getOrNull()
@@ -116,11 +115,6 @@ internal object MarketDataRepository {
     }
 
     private fun fetchCandleSnapshotFromProvider(timeframe: MarketTimeframe): CandleSeriesSnapshot {
-        val sourceTimeframe = if (timeframe == MarketTimeframe.H4) {
-            MarketTimeframe.H1
-        } else {
-            timeframe
-        }
         val request = when (timeframe) {
             MarketTimeframe.M1 -> ChartRequest("1m", "1d")
             MarketTimeframe.M5 -> ChartRequest("5m", "5d")
@@ -152,28 +146,32 @@ internal object MarketDataRepository {
             }
         }
 
-        val sourceSnapshot = QuantDataPipeline.prepare(rawCandles, sourceTimeframe)
-        val analysisCandles = if (timeframe == MarketTimeframe.H4) {
-            QuantDataPipeline.aggregateFourHourCandles(sourceSnapshot.candles)
-        } else {
-            sourceSnapshot.candles
-        }
-        val analysisSnapshot = QuantDataPipeline.prepare(analysisCandles, timeframe)
-        val combinedQuality = if (timeframe == MarketTimeframe.H4) {
-            analysisSnapshot.quality.copy(
+        return prepareProviderSnapshot(rawCandles, timeframe)
+    }
+
+    /** Preserve raw-provider diagnostics; aggregate H4 only from complete H1 buckets. */
+    internal fun prepareProviderSnapshot(
+        rawCandles: List<PriceCandle>,
+        timeframe: MarketTimeframe,
+        nowEpochSeconds: Long = Instant.now().epochSecond
+    ): CandleSeriesSnapshot {
+        val sourceTimeframe = if (timeframe == MarketTimeframe.H4) MarketTimeframe.H1 else timeframe
+        val sourceSnapshot = QuantDataPipeline.prepare(rawCandles, sourceTimeframe, nowEpochSeconds)
+        val snapshot = if (timeframe == MarketTimeframe.H4) {
+            val aggregated = QuantDataPipeline.aggregateFourHourCandles(sourceSnapshot.candles, nowEpochSeconds)
+            val analysis = QuantDataPipeline.prepare(aggregated, timeframe, nowEpochSeconds)
+            analysis.copy(quality = analysis.quality.copy(
                 sourceCandlesReceived = sourceSnapshot.quality.sourceCandlesReceived,
                 validSourceCandles = sourceSnapshot.quality.validSourceCandles,
                 rejectedSourceCandles = sourceSnapshot.quality.rejectedSourceCandles,
                 duplicateSourceCandles = sourceSnapshot.quality.duplicateSourceCandles,
-                warnings = (sourceSnapshot.quality.warnings + analysisSnapshot.quality.warnings).distinct()
-            )
-        } else {
-            analysisSnapshot.quality
-        }
-
-        return analysisSnapshot.copy(
-            candles = analysisSnapshot.candles.takeLast(1_500),
-            quality = combinedQuality
+                warnings = (sourceSnapshot.quality.warnings + analysis.quality.warnings).distinct()
+            ))
+        } else sourceSnapshot
+        val retained = snapshot.candles.takeLast(1_500)
+        return snapshot.copy(
+            candles = retained,
+            quality = snapshot.quality.copy(analysisCandles = retained.size)
         )
     }
 

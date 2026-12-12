@@ -174,4 +174,14 @@ class QuantDataPipelineTest {
         assertEquals(CandleFreshness.STALE, result.quality.freshnessAt(4_000L))
     }
 
+    @Test
+    fun providerSnapshotPreservesRawRejectedAndDuplicateCounts() {
+        val raw = listOf(candle(600L), candle(600L, close = 2_006.0), candle(900L, high = 1_980.0))
+        val result = MarketDataRepository.prepareProviderSnapshot(raw, MarketTimeframe.M5, 1_500L)
+        assertEquals(3, result.quality.sourceCandlesReceived)
+        assertEquals(1, result.quality.rejectedSourceCandles)
+        assertEquals(1, result.quality.duplicateSourceCandles)
+        assertEquals(1, result.quality.analysisCandles)
+        assertEquals(2_006.0, result.candles.single().close, 0.000001)
+    }
 }

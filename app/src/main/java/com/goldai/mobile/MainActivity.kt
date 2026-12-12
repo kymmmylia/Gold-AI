@@ -156,6 +156,7 @@ private fun GoldAiApp() {
     var chartLoading by remember { mutableStateOf(false) }
     var newsLoading by remember { mutableStateOf(false) }
     var multiTimeframeCandles by remember { mutableStateOf<Map<String, List<PriceCandle>>>(emptyMap()) }
+    var qualityByTimeframe by remember { mutableStateOf<Map<String, CandleDataQuality>>(emptyMap()) }
     var multiTimeframeLoading by remember { mutableStateOf(false) }
     var multiTimeframeError by remember { mutableStateOf<String?>(null) }
     var confluence by remember {
@@ -195,7 +196,7 @@ private fun GoldAiApp() {
         }
     }
 
-    suspend fun refreshChart(timeframe: String) {
+    suspend fun refreshChart(timeframe: String, force: Boolean = false) {
         // The coordinated six-timeframe refresh already owns M1–H4 requests.
         // D1 is outside that group and can still be loaded independently.
         if (multiTimeframeLoading && timeframe != "D1") return
@@ -205,9 +206,9 @@ private fun GoldAiApp() {
         val cachedCandles = multiTimeframeCandles[timeframe]?.takeIf { it.isNotEmpty() }
             ?: if (timeframe == "M5") m5Candles.takeIf { it.isNotEmpty() } else null
 
-        if (cachedCandles != null) {
+        if (cachedCandles != null && !force && timeframe != "D1") {
             chartCandles = cachedCandles
-            chartQuality = QuantDataPipeline.prepare(cachedCandles, timeframe).quality
+            chartQuality = qualityByTimeframe[timeframe] ?: QuantDataPipeline.prepare(cachedCandles, timeframe).quality
             chartError = null
             chartLoading = false
             return
@@ -222,7 +223,7 @@ private fun GoldAiApp() {
             }
             if (
                 !refreshCoordinator.isLatest(chartKey, chartGeneration) ||
-                !refreshCoordinator.isLatest(candleKey, candleGeneration)
+                !refreshCoordinator.isLatest(candleKey, candleGeneration) || selectedTimeframe != timeframe
             ) return
 
             chartCandles = snapshot.candles
@@ -236,6 +237,7 @@ private fun GoldAiApp() {
             if (snapshot.candles.isNotEmpty()) {
                 val updatedCandles = multiTimeframeCandles + (timeframe to snapshot.candles)
                 multiTimeframeCandles = updatedCandles
+                qualityByTimeframe = qualityByTimeframe + (timeframe to snapshot.quality)
                 if (timeframe == "M5") {
                     m5Candles = snapshot.candles
                     m5Quality = snapshot.quality
@@ -312,16 +314,21 @@ private fun GoldAiApp() {
             if (!refreshCoordinator.isLatest("multi-timeframe", groupGeneration)) return
 
             val updatedCandles = multiTimeframeCandles.toMutableMap()
+            val updatedQuality = qualityByTimeframe.toMutableMap()
             val acceptedResults = results.filter { (code, generation, _) ->
                 refreshCoordinator.isLatest("candles:$code", generation)
             }
             acceptedResults.forEach { (code, _, result) ->
                 result.first?.let { snapshot ->
-                    if (snapshot.candles.isNotEmpty()) updatedCandles[code] = snapshot.candles
+                    if (snapshot.candles.isNotEmpty()) {
+                        updatedCandles[code] = snapshot.candles
+                        updatedQuality[code] = snapshot.quality
+                    }
                 }
             }
             val mergedCandles = updatedCandles.toMap()
             multiTimeframeCandles = mergedCandles
+            qualityByTimeframe = updatedQuality.toMap()
 
             acceptedResults.firstOrNull { it.first == "M5" }?.third?.first?.let { snapshot ->
                 if (snapshot.candles.isNotEmpty()) {
@@ -343,7 +350,7 @@ private fun GoldAiApp() {
                         ?: if (selectedTimeframe == "M5") m5Candles.takeIf { it.isNotEmpty() } else null
                     if (cached != null) {
                         chartCandles = cached
-                        chartQuality = QuantDataPipeline.prepare(cached, selectedTimeframe).quality
+                        chartQuality = qualityByTimeframe[selectedTimeframe] ?: QuantDataPipeline.prepare(cached, selectedTimeframe).quality
                     }
                     chartError = selectedResult.third.second
                         ?: "No validated $selectedTimeframe candles are currently available."
@@ -435,11 +442,12 @@ private fun GoldAiApp() {
             val snapshot = withContext(Dispatchers.IO) { EconomicCalendarRepository.fetchSnapshot() }
             newsEvents = snapshot.events
             newsFetchedAtEpochMillis = snapshot.fetchedAtEpochMillis
-            newsError = if (snapshot.events.isEmpty()) "No USD high- or medium-impact events were returned for this week." else null
+            newsError = null
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             newsError = error.message ?: "Economic calendar is unavailable."
+            newsFetchedAtEpochMillis = null
         } finally {
             newsLoading = false
         }
@@ -632,7 +640,7 @@ private fun GoldAiApp() {
                         isLoading = chartLoading,
                         error = chartError,
                         onTimeframe = { selectedTimeframe = it },
-                        onRefresh = { scope.launch { refreshQuote(); refreshMultiTimeframe() } },
+                        onRefresh = { scope.launch { refreshQuote(); refreshMultiTimeframe(); if (selectedTimeframe == "D1") refreshChart("D1", force = true) } },
                         confluence = confluence,
                         confluenceLoading = multiTimeframeLoading,
                         confluenceError = multiTimeframeError,
@@ -754,8 +762,12 @@ private fun OutlookScreen(
     onRefresh: () -> Unit,
     onSignals: () -> Unit
 ) {
-    val context = PriceActionContextEngine.summarize(candles)
-    val recentDay = candles.takeLast(288)
+    val now = Instant.now().epochSecond
+    val completed = candles.filter { it.timestampSeconds + MarketTimeframe.M5.intervalSeconds <= now }
+    val context = PriceActionContextEngine.summarize(completed)
+    val lastCloseTime = completed.lastOrNull()?.timestampSeconds?.plus(MarketTimeframe.M5.intervalSeconds)
+    val recentDay = completed.filter { lastCloseTime != null && it.timestampSeconds >= lastCloseTime - 86_400L }
+    val historicalWindow = quality?.freshnessAt(now) != CandleFreshness.RECENT || marketSession.state != MarketSessionState.SESSION_POSSIBLY_OPEN
     val dayHigh = recentDay.maxOfOrNull { it.high }
     val dayLow = recentDay.minOfOrNull { it.low }
     val dayChange = if (recentDay.size >= 2 && recentDay.first().open > 0.0) {
@@ -792,7 +804,7 @@ private fun OutlookScreen(
                         letterSpacing = (-0.5).sp
                     )
                     Text(
-                        dayChange?.let { percent(it) + "  •  recent M5 movement" }
+                        dayChange?.let { percent(it) + if (historicalWindow) "  •  historical M5 window" else "  •  completed M5 window" }
                             ?: (quoteError ?: "Waiting for verified market data"),
                         color = if ((dayChange ?: 0.0) >= 0) Teal else Red,
                         fontSize = 9.sp,
@@ -804,11 +816,11 @@ private fun OutlookScreen(
             }
             HorizontalDivider(color = Border)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MiniMetric("24H HIGH", dayHigh?.let { price(it) } ?: "—", Modifier.weight(1f))
-                MiniMetric("24H LOW", dayLow?.let { price(it) } ?: "—", Modifier.weight(1f))
+                MiniMetric("M5 WINDOW HIGH", dayHigh?.let { price(it) } ?: "—", Modifier.weight(1f))
+                MiniMetric("M5 WINDOW LOW", dayLow?.let { price(it) } ?: "—", Modifier.weight(1f))
                 MiniMetric("SPREAD", "N/A", Modifier.weight(1f))
             }
-            Text("Public reference spot price. Spread is not supplied and this is not a Market4You bid/ask quote.", color = Muted, fontSize = 8.sp)
+            Text("M5 range: up to 24 hours ending at the last completed bar; it may be historical or incomplete. Spot is a separate public reference, not a Market4You bid/ask quote.", color = Muted, fontSize = 8.sp)
             GoldButton("↻  REFRESH GOLD MARKET", onRefresh)
         }
     }
@@ -828,7 +840,7 @@ private fun OutlookScreen(
                     Text("AI MARKET OUTLOOK", color = White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     Text("Raw price-action context", color = Muted, fontSize = 8.sp)
                 }
-                StatusTag(context?.let { it.trend.uppercase() + " BIAS" } ?: "WAITING", context != null)
+                StatusTag(if (historicalWindow && context != null) "HISTORICAL" else context?.let { it.trend.uppercase() + " BIAS" } ?: "WAITING", context != null && !historicalWindow)
             }
             Text(
                 context?.summary ?: "Gold market context will appear after sufficient verified 5-minute candles are loaded.",
@@ -2350,7 +2362,8 @@ private fun NewsScreen(
         }
         when {
             isLoading && events.isEmpty() -> EmptyState("Loading calendar", "Fetching this week's USD economic events.")
-            events.isEmpty() -> EmptyState("Calendar unavailable", error ?: "No events were returned. Refresh to try again.")
+            events.isEmpty() && feedFresh && error == null -> EmptyState("No relevant scheduled events", "The verified weekly response contains no USD high- or medium-impact events in the supported time window.")
+            events.isEmpty() -> EmptyState("Calendar unavailable", error ?: "No verified events are available. Refresh to try again.")
             else -> events.forEach { event -> CalendarEventCard(event) }
         }
         Text("Source: public Forex Factory weekly JSON feed via Fair Economy. Event times are converted to your phone's local timezone. Verify important releases with the official issuing institution; schedules can change.", color = Muted, fontSize = 8.sp)
