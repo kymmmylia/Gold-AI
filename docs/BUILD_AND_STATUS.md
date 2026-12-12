@@ -307,3 +307,27 @@ Limitations retained:
 - News and market refresh are foreground/app-active workflows; guaranteed 24/7 background operation is not claimed.
 - Gold AI remains analysis-only and paper-research only; no broker order execution is enabled.
 - This standalone Gold AI app is separate from Gold Quant AI.
+
+
+## Stage 4.12 — Stability hardening (v0.9.4, Build 23)
+
+- Serializes manual and scheduled News calendar refreshes with a coroutine mutex.
+- Applies strict byte limits to public XAUUSD market-data and economic-calendar responses before UTF-8 decoding and JSON parsing; oversized error bodies are safely ignored while the HTTP status remains the reported failure.
+- Adds deterministic response-size boundary and UTF-8 tests.
+- Preserves `com.goldai.mobile`, the existing release-signing identity, local paper journal, analysis-only mode and no-broker-execution safeguards.
+- Candidate CI on commit `3d4fab57aab90bd102ce618a9f9a87f1dc591b17` passed unit tests, debug APK, signed release APK and full source ZIP packaging. Stage 4.12 remains an open draft PR pending final integration/merge and device acceptance.
+
+## Stage 4.13 — Performance optimization (v0.9.5, Build 24 candidate)
+
+- Moves rolling historical replay into a dedicated Compose effect keyed only by the multi-timeframe candle snapshot, replay-relevant execution-cost settings and completed-M5 time bucket. The replay key deliberately excludes the news-filter toggle because historical replay disables historical news filtering when no timestamped archive exists.
+- Removes replay execution from the multi-timeframe refresh coroutine and the general signal-analysis effect, preventing repeated replay work on spot quote updates and calendar refreshes.
+- Memoizes Outlook's completed-candle window and derived recent-day context/range metrics until candles or the completed-M5 bucket change.
+- Memoizes Live Chart price-action context and candle high/low extrema per candle snapshot.
+- Adds deterministic tests for replay-key equality, candle changes, cost-profile changes, news-only profile changes and M5 completion boundaries.
+- Preserves existing signal qualification rules, historical replay logic, all six screens, paper journal, package ID `com.goldai.mobile`, persistent release signing, in-place update compatibility, analysis-only mode and no broker order execution.
+
+Verification status:
+- GitHub Actions run #171 (`48985787472`) completed successfully on commit `37a7cb1166a0866331a90dd629974146e0165678`.
+- Passed the complete regression test suite, debug APK build, signed release APK build, persistent signing-key preparation, APK signature verification, ZIP alignment, package/version metadata verification, debug/release artifact uploads and full source ZIP packaging.
+- Physical-device acceptance is still required for chart responsiveness, navigation, News refresh, Stats and journal persistence, and in-place update from v0.9.4 Build 23.
+- This stage does not add broker execution, broker tick/bid-ask data or guaranteed 24/7 background operation.

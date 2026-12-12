@@ -1,8 +1,8 @@
-name: Gold AI Android APK — Stage 4.12
+name: Gold AI Android APK — Stage 4.13
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "stage-4.13-performance-optimization" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: gold-ai-stage-4.12-build-${{ github.ref }}
+  group: gold-ai-stage-4.13-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -59,6 +59,16 @@ jobs:
       - name: Build signed release APK
         if: ${{ env.GOLD_AI_KEYSTORE_BASE64 != '' && env.GOLD_AI_KEYSTORE_PASSWORD != '' }}
         run: gradle --no-daemon assembleRelease
+
+      - name: Verify release signature and package identity
+        if: ${{ env.GOLD_AI_KEYSTORE_BASE64 != '' && env.GOLD_AI_KEYSTORE_PASSWORD != '' }}
+        shell: bash
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
+          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.goldai.mobile' versionCode='24' versionName='0.9.5'"
 
       - name: Upload debug APK (testing only)
         uses: actions/upload-artifact@v4
