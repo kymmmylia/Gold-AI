@@ -136,18 +136,22 @@ Scope and limitations:
 
 ## Stage 3.6 — Integrated audit and freshness safeguards
 
-- Added a quote-age clock so the LIVE badge and displayed quote age continue to advance between network refreshes. A previously fresh public quote automatically changes to delayed/reference after its 90-second freshness window, including when a refresh fails.
+- Added a quote-age clock so the spot-feed badge and displayed quote age continue to advance between network refreshes. A previously fresh public quote automatically changes to delayed/reference after its 90-second freshness window, including when a refresh fails.
+- The phone audit found that the generic LIVE badge could be confused with the separate stale OHLC candle feed. v0.8.3 labels spot-feed freshness explicitly and derives the chart freshness badge from the selected candle series.
 - Added an independent signal-expiry guard. A qualified setup returns to WAIT and clears its entry/SL/TP when its completed M5 decision close is older than 10 minutes (matching the 15-minute M5 candle-start freshness limit), has no timestamp, or is ahead of the device clock.
 - Added a structural stop-distance cap: the stop must be within max($0.50, 8 × the average range of the preceding 20 completed M5 candles), otherwise the engine maintains WAIT.
 - Corrected the Signals screen explanation: historical replay is a separate diagnostic and is not presented as a forecast or as a live signal gate.
-- Updated the market-data User-Agent and application metadata for v0.8.2.
+- Stale/delayed OHLC data now suppresses all seven signal evidence scores. A stale M5 setup cannot retain points from old sweeps, structure, displacement or zones.
+- Market-structure and zone cards identify stale/delayed analysis as historical context. An old order-block candidate is no longer labelled FRESH while its source candles are stale.
+- Updated the market-data User-Agent and application metadata for v0.8.3.
 - Automated tests cover quote-age progression, stale/future signal expiry, incomplete MTF context and structural stop-distance boundaries.
-- GitHub Actions run #107 passed the full unit-test suite, debug APK build, signed release APK build and complete source archive. The persistent release-signing key preparation step also passed.
-- Release identity is Gold AI v0.8.2, version code 11, application ID com.goldai.mobile. The existing application ID and persistent release signing configuration are retained.
+- GitHub Actions run #111 passed the v0.8.2 unit-test task, debug APK build, signed release APK build and complete source archive. The persistent release-signing key preparation step also passed.
+- Release identity for the phone-audit patch is Gold AI v0.8.3, version code 12, application ID com.goldai.mobile. The existing application ID and persistent release signing configuration are retained.
+- v0.8.3 regression verification is pending its own CI run; do not treat the earlier v0.8.2 result as validation of these latest fixes.
 
 Remaining Stage 3.6 checks:
-- Device-side verification of signal refresh, stale-data WAIT behaviour and all six screens.
-- Confirm the v0.8.2 signed release updates the user's installed v0.8.1 app in place without removing local journal data.
+- Device-side verification of signal refresh, stale-data WAIT behaviour and all six screens using v0.8.3.
+- Confirm the v0.8.3 signed release updates the user's installed v0.8.2 app in place without removing local journal data.
 
 ## Not yet implemented
 - The original 28-feature quant-vector/model layer referenced in earlier project requirements; no corresponding source module or model artifact is present in the connected repository's main branch.
