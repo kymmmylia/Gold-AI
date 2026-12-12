@@ -891,6 +891,29 @@ private fun QualifiedSignalCard(
             Text(snapshot.reason, color = White, fontSize = 9.sp, fontWeight = FontWeight.Medium)
             Text("Decision candle closed: ${asOf}", color = Muted, fontSize = 7.sp)
             HorizontalDivider(color = Border)
+            Text("SIGNAL GUARDRAILS", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 8.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                MiniMetric("H4 / H1 MACRO", snapshot.guardrails.macroAlignment.name, Modifier.weight(1f))
+                MiniMetric("M30 / M15", "${snapshot.guardrails.midTimeframeConfirmations}/2", Modifier.weight(1f))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                MiniMetric(
+                    "RANGE EXPANSION",
+                    snapshot.guardrails.volatilityExpansionRatio?.let { String.format(Locale.US, "%.2fx", it) } ?: "N/A",
+                    Modifier.weight(1f)
+                )
+                MiniMetric(
+                    "ENTRY EXTENSION",
+                    when {
+                        snapshot.guardrails.entryOverextended -> "BLOCKED"
+                        snapshot.guardrails.entryExtensionDistance == null -> "N/A"
+                        else -> "WITHIN LIMIT"
+                    },
+                    Modifier.weight(1f)
+                )
+            }
+            Text("Directional signals require aligned H4/H1 context and at least one M30/M15 confirmation. Extreme range expansion and late entries are held at WAIT.", color = Muted, fontSize = 7.sp)
+            HorizontalDivider(color = Border)
             Text("SCORING EVIDENCE", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 8.sp)
             snapshot.components.forEach { component ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
