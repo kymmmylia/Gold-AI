@@ -90,6 +90,16 @@ class JournalIntegrityTest {
         ))
     }
 
+    @Test
+    fun nonFinitePricesAreRejected() {
+        assertFalse(JournalIntegrity.isValidTrade(
+            PaperTrade(6L, "BUY", "M5", Double.POSITIVE_INFINITY, 2_290.0, 2_320.0, 1_000L, "OPEN")
+        ))
+        assertFalse(JournalIntegrity.isValidTrade(
+            PaperTrade(7L, "BUY", "M5", 2_300.0, Double.NaN, 2_320.0, 1_000L, "OPEN")
+        ))
+    }
+
     private fun record(
         id: Long,
         createdAt: Long,
