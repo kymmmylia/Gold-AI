@@ -20,7 +20,7 @@ Protect public-feed refreshes from repeated request cycles when a provider is un
 2. **Failure threshold**
    - Existing bounded transient HTTP/transport retries run inside one fetch cycle.
    - The circuit breaker counts failed fetch cycles, not individual retry attempts.
-   - Three consecutive failed cycles open the affected circuit. State is in-memory for the current app process and resets after process restart; cooldown state is not persisted across app restarts.
+   - Three consecutive failed cycles open the affected circuit. Empty or fully invalid candle snapshots count as failed cycles. State is in-memory for the current app process and resets after process restart; cooldown state is not persisted across app restarts.
 
 3. **Progressive recovery**
    - First open: 90-second cooldown.
@@ -31,7 +31,6 @@ Protect public-feed refreshes from repeated request cycles when a provider is un
 
 4. **User diagnostics**
    - Circuit-open errors include a human-readable retry delay. Spot, selected candle/multi-timeframe and quote recovery details are passed to the existing Live Feed Integrity card; calendar failures remain visible in the News screen.
-   - Existing Live Feed Integrity card displays the recovery message for selected chart or multi-timeframe feed failures.
    - Existing stale-data labels and WAIT/fail-closed signal qualification remain authoritative.
 
 5. **Regression coverage**
