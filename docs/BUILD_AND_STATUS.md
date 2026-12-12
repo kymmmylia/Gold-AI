@@ -3,7 +3,7 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.8.6 (Stage 4.4 candidate)
+- Version: 0.8.6 (Stage 4.4 released)
 - Version code: 14
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
@@ -198,7 +198,7 @@ Verification status:
 
 ## Stage 4.4 — Execution-aware market validation
 
-Implemented in the Stage 4.4 candidate branch:
+Implemented on main:
 - Added an optional execution-cost profile stored separately in local SharedPreferences; existing journal records and app identity are untouched.
 - Cost inputs are explicitly denominated in USD per troy ounce: manual spread and per-side slippage. Estimated round-trip friction is spread + (2 × per-side slippage).
 - When the cost filter is enabled, the qualification engine calculates net reward/risk as (gross reward − round-trip friction) / (gross risk + round-trip friction). New BUY/SELL setups require at least 1.50:1 net R:R. Missing, negative, non-finite or out-of-range manual inputs block directional qualification rather than being silently treated as zero.
@@ -212,7 +212,8 @@ Implemented in the Stage 4.4 candidate branch:
 - Updated the app version to Gold AI v0.8.6, version code 15. Preserved application ID com.goldai.mobile, local journal, six primary sections and analysis-only / no broker order execution.
 
 Verification status:
-- Stage 4.4 is not released until the full CI run passes unit tests, debug APK compilation, signed release APK packaging and complete source ZIP packaging.
+- Stage 4.4 was merged to main as commit 0932fd37a49e7f3ca1a722d48f70cfed1c3fc374. Pull-request run #132 and main-branch run #133 passed unit tests, debug APK build, signed release APK build, persistent signing-key preparation and complete source ZIP packaging. Main-branch release artifacts are available from run #133.
+- Release identity: Gold AI v0.8.6, version code 15, application ID com.goldai.mobile. The release uses the existing persistent signing configuration.
 - Manual spread/slippage estimates are only as accurate as the user's broker inputs. The public feed remains a mid-price reference, not an executable Market4You quote.
 
 ## Not yet implemented
