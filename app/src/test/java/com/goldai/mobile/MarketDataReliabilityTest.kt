@@ -63,10 +63,10 @@ class MarketDataReliabilityTest {
 
             assertTrue(secondEntered.await(2, TimeUnit.SECONDS))
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
-            while (coordinator.inFlightCount() == 0 && System.nanoTime() < deadline) {
+            while (coordinator.joinedRequestCount() == 0L && System.nanoTime() < deadline) {
                 Thread.yield()
             }
-            Thread.sleep(80L)
+            assertEquals(1L, coordinator.joinedRequestCount())
             release.countDown()
 
             assertEquals(42, first.get(3, TimeUnit.SECONDS))
