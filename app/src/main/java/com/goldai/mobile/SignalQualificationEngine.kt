@@ -20,7 +20,7 @@ internal data class SignalScoreComponent(
 
 internal enum class MacroAlignmentStatus {
     ALIGNED,
-    CONFLICT,
+    NOT_ALIGNED,
     UNAVAILABLE
 }
 
@@ -139,7 +139,7 @@ internal object SignalQualificationEngine {
         return if (h4.direction == expected && h1.direction == expected) {
             MacroAlignmentStatus.ALIGNED
         } else {
-            MacroAlignmentStatus.CONFLICT
+            MacroAlignmentStatus.NOT_ALIGNED
         }
     }
 
@@ -424,7 +424,7 @@ internal object SignalQualificationEngine {
             macroAlignment == MacroAlignmentStatus.UNAVAILABLE ->
                 "H4/H1 macro confirmation is unavailable. Wait for both higher-timeframe contexts to validate."
             macroAlignment == MacroAlignmentStatus.CONFLICT ->
-                "H4/H1 macro direction conflicts with the multi-timeframe candidate. Maintain WAIT until macro context aligns."
+                "H4/H1 macro context does not align with the multi-timeframe candidate. Maintain WAIT until both macro timeframes confirm."
             midTimeframeConfirmations == 0 ->
                 "Neither M30 nor M15 confirms the candidate direction. Wait for at least one middle-timeframe confirmation."
             confluence.agreementPercent < MINIMUM_MTF_AGREEMENT ->
