@@ -115,8 +115,8 @@ internal object SignalQualificationEngine {
     )
 
     private const val MINIMUM_M5_HISTORY = 48
-    private const val MINIMUM_MTF_AGREEMENT = 65
-    private const val QUALIFICATION_THRESHOLD = 75
+    internal const val MINIMUM_MTF_AGREEMENT = 65
+    internal const val QUALIFICATION_THRESHOLD = 75
     private const val MAX_EVENT_AGE_BARS = 12
     private const val MAX_DISPLACEMENT_AGE_BARS = 8
     private const val MAX_SWEEP_AGE_BARS = 12
