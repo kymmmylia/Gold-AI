@@ -4,7 +4,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.8.0` (versionCode 9)
+- Version: `0.8.2` (versionCode 11)
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
@@ -13,7 +13,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 - Reworked the six primary screens with a consistent premium charcoal, gold and teal visual system.
 - Refined the Gold AI brand header, active navigation pills, gradient glass-style cards, spacing and typography.
 - Outlook now has a larger XAUUSD price hero and clearer public-feed disclosure.
-- Signals uses a prominent WAIT-first status card; it does not fabricate BUY/SELL examples.
+- Signals uses a WAIT-first qualified M5 price-action status card, transparent evidence scoring, structural risk planning and a separate historical replay diagnostic. It does not fabricate signals.
 - Live Chart has a clearer chart header and FVG / order-block legend while retaining the live reference OHLC chart.
 - Stats remains based only on actual local paper-journal outcomes.
 - News adds an event-impact mix summary based on the actual calendar; it is explicitly not market sentiment.
@@ -33,7 +33,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 ## Six main sections
 
 1. **Outlook** — reference spot quote, 24-hour range derived from M5 candles, raw price-action context and market status.
-2. **Signals** — WAIT-first signal monitor, validated candle-quality diagnostics and actual journal records. Qualified BUY/SELL engine remains reserved for later validation stages.
+2. **Signals** — completed-M5 price-action qualification with BUY/SELL/WAIT, transparent scoring, structural entry/SL/TP planning, historical replay diagnostics, candle-quality checks and actual journal records.
 3. **Live Chart** — M1, M5, M15, M30, H1, H4 and D1 reference chart selectors; H4 is aggregated from hourly candles.
 4. **Tools** — position sizing, risk, pip value, reward/risk and local paper-trade journal.
 5. **Stats** — win rate, wins/losses, net pips and profit factor calculated only from user-recorded and manually closed journal entries.
@@ -71,6 +71,22 @@ Android-first XAUUSD market-analysis and paper-research app.
 - Regression tests cover bullish/bearish FVGs, bullish/bearish order blocks, non-displacement rejection, third-candle completion, mitigation/fill/invalidation and deterministic identifiers.
 - These are OHLC-derived price-action proxies. They do not reveal broker order-book liquidity, prove institutional orders, or create BUY/SELL signals.
 
+## Stage 3.5 — Qualified price-action signals and historical validation
+
+- Uses seven transparent evidence groups: multi-timeframe agreement (30 points), M5 structure (20), confirmed BOS/CHoCH (15), displacement (15), nearby active FVG/order block (10), recent supportive liquidity sweep (5), and raw OHLC direction (5).
+- BUY/SELL requires recent validated core timeframes, no detected MTF conflict, at least 65% directional agreement, aligned M5 structure, a recent aligned BOS/CHoCH, recent aligned displacement, a valid structural stop, a score of at least 75/100 and planned reward/risk of at least 1:1.5.
+- Entry is the latest completed M5 close. The stop is beyond the nearest confirmed opposing swing with a range-based buffer, and is rejected if its distance exceeds max($0.50, 8 × the average range of the preceding 20 completed M5 candles). The target uses a qualifying opposing liquidity pool or a 1.8R planning target.
+- Historical replay uses a rolling out-of-sample segment, truncates every timeframe at each decision time, evaluates up to 36 sampled points and labels outcomes over the next 12 M5 candles. Same-candle stop/target touches are ambiguous; gap-through-stop is a loss. A win rate is withheld until at least 30 resolved outcomes exist.
+- The score is rule-based evidence, not a probability of winning or machine-learning confidence. Historical replay is a separate descriptive diagnostic, not a forecast or a gate that guarantees the next setup.
+
+## Stage 3.6 — Integrated audit and freshness safeguards
+
+- Public quote age advances locally between network requests. The LIVE status changes to delayed/reference when the quote exceeds 90 seconds, including after a failed refresh.
+- A qualified signal expires to WAIT and clears its entry/SL/TP when its M5 decision close is older than 10 minutes, missing, or ahead of the device clock. This matches the M5 candle-start freshness limit.
+- Structural stop distance is capped relative to recent M5 range; excessively wide plans are rejected rather than displayed.
+- Regression tests cover quote-age progression, stale/future signal expiry, incomplete MTF context and stop-distance boundaries.
+- The app remains foreground-refresh only, public-feed analysis and paper research. It does not execute broker orders or claim tick-by-tick Market4You data.
+
 ## Data sources and limitations
 
 - XAUS public API: `https://xaus.com/api/` — no API key required. Spot is indicative XAU/USD mid-market data, not broker bid/ask or a Market4You execution quote. Chart intervals can be proxy-based/delayed. Respect source caching and rate limits.
@@ -105,8 +121,11 @@ All standard Android compilation is done with GitHub Actions; no laptop or paid 
 - Stage 3.2: confirmed swing structure, BOS/CHoCH, internal/external liquidity proxies and wick-sweep candidates.
 - Stage 3.3: displacement-confirmed FVGs, body-based candidate order blocks, zone lifecycle and chart overlays.
 - Stage 3.4: weighted H4/H1/M30/M15/M5 confluence with optional M1 refinement and conflict detection.
-- Stage 3.5 onward: qualified signal scoring and historical validation are not yet implemented.
-- The current repository does not expose a separate 28-feature signal-vector implementation; Stage 3.2 is an OHLC structure layer. Any previously specified 28-feature model must be located and integrated before signal scoring is enabled.
+- Stage 3.5: completed-M5 qualified signals, transparent scoring, structural SL/TP planning and out-of-sample OHLC replay.
+- Stage 3.6: continuously advancing quote age, automatic stale-signal WAIT, structural stop-distance cap and regression tests.
+- Stage 3.5: qualified price-action signals, structural risk planning and rolling historical replay are implemented.
+- Stage 3.6: quote/signal freshness safeguards, stop-distance rejection and regression tests are implemented; integrated CI release verification and final on-device retest remain.
+- The current repository does not expose the originally specified separate 28-feature quant-vector/model artifact. The current seven-group signal layer is not a replacement for that missing model; it must be supplied or located before claiming 28-feature functionality.
 
 ## Release verification
 
