@@ -390,9 +390,10 @@ private fun GoldAiApp() {
     suspend fun refreshNews() {
         newsLoading = true
         try {
-            newsEvents = withContext(Dispatchers.IO) { EconomicCalendarRepository.fetchUsdEvents() }
-            newsFetchedAtEpochMillis = System.currentTimeMillis()
-            newsError = if (newsEvents.isEmpty()) "No USD high- or medium-impact events were returned for this week." else null
+            val snapshot = withContext(Dispatchers.IO) { EconomicCalendarRepository.fetchSnapshot() }
+            newsEvents = snapshot.events
+            newsFetchedAtEpochMillis = snapshot.fetchedAtEpochMillis
+            newsError = if (snapshot.events.isEmpty()) "No USD high- or medium-impact events were returned for this week." else null
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
