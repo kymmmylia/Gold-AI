@@ -206,6 +206,18 @@ class PriceZoneEngineTest {
     }
 
     @Test
+    fun staleCandleSnapshotNeverLabelsHistoricalZoneAsFresh() {
+        val candles = bullishSetup()
+        val staleNow = nowFor(candles) + MarketTimeframe.M5.recentAfterSeconds * 4L
+        val zone = PriceZoneEngine.analyze(candles, "M5", staleNow).fairValueGaps.single()
+
+        assertEquals(PriceZoneStatus.FRESH, zone.status)
+        assertEquals("STALE DATA", zone.displayStatus(CandleFreshness.STALE))
+        assertEquals("DELAYED DATA", zone.displayStatus(CandleFreshness.DELAYED))
+        assertEquals("FRESH", zone.displayStatus(CandleFreshness.RECENT))
+    }
+
+    @Test
     fun doesNotClaimReadinessWithInsufficientHistory() {
         val candles = bullishSetup().take(15)
         val result = PriceZoneEngine.analyze(candles, "M5", nowFor(candles))
