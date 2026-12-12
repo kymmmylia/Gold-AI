@@ -55,7 +55,7 @@ internal object JournalBackupCodec {
     fun decode(raw: String): JournalBackupDecodeResult {
         require(raw.isNotBlank()) { "The selected backup file is empty." }
         require(raw.length <= MAX_BACKUP_CHARACTERS) { "The backup exceeds the supported 2 MB size limit." }
-        val trimmed = raw.trim()
+        val trimmed = raw.removePrefix("\uFEFF").trim()
 
         if (trimmed.startsWith("[")) {
             val decoded = JournalIntegrity.decode(trimmed)
