@@ -281,19 +281,25 @@ private fun GoldAiApp() {
                 }
             }
 
-            acceptedResults.firstOrNull { it.first == selectedTimeframe }?.third?.first?.let { snapshot ->
-                refreshCoordinator.begin("chart:$selectedTimeframe")
-                chartCandles = snapshot.candles
-                chartQuality = snapshot.quality
-                chartError = if (snapshot.candles.isEmpty()) {
-                    "No $selectedTimeframe candles were returned."
+            val selectedResult = acceptedResults.firstOrNull { it.first == selectedTimeframe }
+            if (selectedResult != null) {
+                val snapshot = selectedResult.third.first
+                if (snapshot != null && snapshot.candles.isNotEmpty()) {
+                    refreshCoordinator.begin("chart:$selectedTimeframe")
+                    chartCandles = snapshot.candles
+                    chartQuality = snapshot.quality
+                    chartError = null
                 } else {
-                    null
+                    val cached = mergedCandles[selectedTimeframe]?.takeIf { it.isNotEmpty() }
+                        ?: if (selectedTimeframe == "M5") m5Candles.takeIf { it.isNotEmpty() } else null
+                    if (cached != null) {
+                        chartCandles = cached
+                        chartQuality = QuantDataPipeline.prepare(cached, selectedTimeframe).quality
+                    }
+                    chartError = selectedResult.third.second
+                        ?: "No validated $selectedTimeframe candles are currently available."
                 }
-            } ?: mergedCandles[selectedTimeframe]?.takeIf { it.isNotEmpty() }?.let { cached ->
-                chartCandles = cached
-                chartQuality = QuantDataPipeline.prepare(cached, selectedTimeframe).quality
-                chartError = null
+                chartLoading = false
             }
 
             val acceptedGenerations = acceptedResults.associate { (code, generation, _) ->
@@ -1194,7 +1200,7 @@ private fun DataQualityCard(quality: CandleDataQuality?) {
         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("DATA QUALITY", color = White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                val freshness = quality?.freshness ?: CandleFreshness.NO_DATA
+                val freshness = quality?.freshnessAt(Instant.now().epochSecond) ?: CandleFreshness.NO_DATA
                 StatusTag(freshness.name.replace("_", " "), freshness == CandleFreshness.RECENT)
             }
             if (quality == null) {
