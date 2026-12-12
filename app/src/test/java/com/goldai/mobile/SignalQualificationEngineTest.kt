@@ -208,6 +208,44 @@ class SignalQualificationEngineTest {
     }
 
     @Test
+    fun staleOrDelayedM5DataSuppressesEveryEvidenceScore() {
+        assertEquals(0, SignalQualificationEngine.applyFreshnessGate(5, CandleFreshness.STALE))
+        assertEquals(0, SignalQualificationEngine.applyFreshnessGate(30, CandleFreshness.DELAYED))
+        assertEquals(0, SignalQualificationEngine.applyFreshnessGate(15, CandleFreshness.NO_DATA))
+        assertEquals(15, SignalQualificationEngine.applyFreshnessGate(15, CandleFreshness.RECENT))
+    }
+
+    @Test
+    fun staleM5CandlesReturnWaitAndSuppressScoreEvidence() {
+        val now = 1_700_000_000L + 4L * 60L * 60L
+        val m5 = (0 until 100).map { index ->
+            val close = 2_300.0 + index * 0.05
+            candle(
+                timestamp = now - 4L * 60L * 60L - (100L - index) * MarketTimeframe.M5.intervalSeconds,
+                open = close - 0.02,
+                high = close + 0.08,
+                low = close - 0.08,
+                close = close
+            )
+        }
+        val confluence = MultiTimeframeConfluenceEngine.analyze(emptyMap(), now)
+        val result = SignalQualificationEngine.evaluate(
+            candlesByTimeframe = mapOf("M5" to m5),
+            confluence = confluence,
+            nowEpochSeconds = now
+        )
+
+        assertEquals(QualifiedSignalSide.WAIT, result.side)
+        assertEquals(0, result.scorePercent)
+        assertTrue(result.reason.contains("M5 candle data is stale"))
+        assertTrue(result.components.all { it.points == 0 })
+        assertTrue(result.components.all { it.evidence.contains("Suppressed: M5 candle data is stale") })
+        assertNull(result.entryPrice)
+        assertNull(result.stopLoss)
+        assertNull(result.takeProfit)
+    }
+
+    @Test
     fun insufficientHistoryNeverDisplaysAWinRate() {
         val now = 1_700_000_000L
         val m5 = (0 until 119).map { index ->
