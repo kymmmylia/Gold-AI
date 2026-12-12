@@ -8,7 +8,18 @@ Android-first XAUUSD market-analysis and paper-research app.
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current candidate — Stage 4.13 (v0.9.5, Build 24)
+## Current candidate — Stage 4.14 (v0.9.6, Build 25)
+
+- Hardens the existing local paper journal without changing its SharedPreferences file/key or JSON-array storage format.
+- Serializes journal read/modify/write operations to prevent overlapping add/outcome actions from overwriting each other.
+- Validates BUY/SELL direction, supported timeframe, positive finite prices, stop/target geometry, timestamps and outcome values before accepting records.
+- Repairs individually invalid or duplicate records while retaining the original serialized payload in a recovery key; a malformed whole document is preserved rather than silently replaced on load.
+- Assigns a new unique ID if a newly added paper record collides with an existing journal ID.
+- Shows a warning in the Trade Journal when an original recovery copy is retained.
+- Preserves the six primary screens, package ID, persistent signing identity, in-place update compatibility, analysis-only mode and disabled broker execution.
+- Automated regression tests cover legacy-format round trips, malformed payloads, invalid rows, duplicate IDs and trade validation. Physical-device acceptance remains scheduled for the later comprehensive audit.
+
+## Previous baseline — Stage 4.13 (v0.9.5, Build 24)
 
 - Runs rolling historical replay only when the validated multi-timeframe candle snapshot, relevant manual cost inputs or completed-M5 time bucket changes. Spot-quote refreshes, calendar refreshes and news-filter-only changes no longer trigger replay.
 - Removes duplicate replay work from the multi-timeframe refresh and general signal-analysis effect.
