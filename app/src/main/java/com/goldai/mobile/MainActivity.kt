@@ -2056,7 +2056,14 @@ private fun NewsScreen(
                         fontSize = 8.sp,
                         modifier = Modifier.weight(1f)
                     )
-                    StatusTag(if (feedFresh) "FRESH" else "STALE", feedFresh)
+                    StatusTag(
+                        when {
+                            fetchedAtEpochMillis == null -> "NO DATA"
+                            feedFresh -> "FRESH"
+                            else -> "STALE"
+                        },
+                        feedFresh
+                    )
                 }
                 if (isLoading && events.isNotEmpty()) {
                     Text("Refreshing calendar…", color = Teal, fontSize = 8.sp)
