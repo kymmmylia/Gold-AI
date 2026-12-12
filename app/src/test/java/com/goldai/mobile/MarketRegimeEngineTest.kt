@@ -3,11 +3,12 @@ package com.goldai.mobile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 class MarketRegimeEngineTest {
     @Test
     fun insufficientHistoryDoesNotInventARegime() {
-        val result = MarketRegimeEngine.analyze(sequence(59, 0.5, 0.2, alternate = false))
+        val result = MarketRegimeEngine.analyze(sequence(59, 1.0, 1.0, alternate = false))
 
         assertEquals(MarketRegime.INSUFFICIENT_DATA, result.regime)
         assertEquals(59, result.sampleSize)
@@ -16,7 +17,7 @@ class MarketRegimeEngineTest {
 
     @Test
     fun persistentBullishMovementIsClassifiedAsTrending() {
-        val result = MarketRegimeEngine.analyze(sequence(80, 0.5, 0.2, alternate = false))
+        val result = MarketRegimeEngine.analyze(sequence(80, 1.0, 1.0, alternate = false))
 
         assertEquals(MarketRegime.TRENDING, result.regime)
         assertEquals(ConfluenceBias.BULLISH, result.bias)
@@ -27,7 +28,7 @@ class MarketRegimeEngineTest {
     @Test
     fun persistentBearishMovementIsClassifiedAsTrending() {
         val result = MarketRegimeEngine.analyze(
-            sequence(80, 0.5, 0.2, alternate = false, direction = -1.0)
+            sequence(80, 1.0, 1.0, alternate = false, direction = -1.0)
         )
 
         assertEquals(MarketRegime.TRENDING, result.regime)
@@ -36,7 +37,7 @@ class MarketRegimeEngineTest {
 
     @Test
     fun alternatingLowEfficiencyMovementIsClassifiedAsRanging() {
-        val result = MarketRegimeEngine.analyze(sequence(80, 1.0, 0.5, alternate = true))
+        val result = MarketRegimeEngine.analyze(sequence(80, 1.0, 1.0, alternate = true))
 
         assertEquals(MarketRegime.RANGING, result.regime)
         assertEquals(ConfluenceBias.NEUTRAL, result.bias)
@@ -65,7 +66,7 @@ class MarketRegimeEngineTest {
 
     @Test
     fun invalidCandlesAreExcludedFromTheRegimeSample() {
-        val valid = sequence(60, 0.5, 0.2, alternate = false)
+        val valid = sequence(60, 1.0, 1.0, alternate = false)
         val invalid = PriceCandle(
             timestampSeconds = 1_800_000_000L,
             open = 100.0,
