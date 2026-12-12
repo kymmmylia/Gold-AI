@@ -11,9 +11,9 @@ Android-first XAUUSD market-analysis and paper-research app.
 ## Current candidate — Stage 4.15 (v0.9.7, Build 26)
 
 - Adds Android system Save As and file-picker workflows for portable JSON paper-journal backups without broad storage permission.
-- Exports a versioned Gold AI journal backup containing app/package identity, schema version, export timestamp, record count and validated paper-trade records.
+- Exports a versioned Gold AI journal backup containing app/package identity, schema version, export timestamp, record count, validated paper-trade records and a SHA-256 integrity checksum.
 - Imports both the versioned backup format and the earlier raw journal JSON-array format.
-- Rejects unsupported app/package or schema versions, oversized files, invalid rows, duplicate IDs inside a backup and mismatched record counts.
+- Rejects unsupported app/package or schema versions, oversized files, invalid rows, duplicate IDs, mismatched counts and changed/corrupted backup contents using a SHA-256 checksum.
 - Merges imported records into the existing journal; existing records are never deleted. Exact duplicate records are skipped and conflicting IDs are reassigned safely.
 - Adds regression tests for versioned export/import, legacy-array import, invalid metadata, malformed records, duplicate detection and ID-collision handling.
 - Preserves Gold AI package identity, persistent release signing, local journal storage, all six screens and analysis-only / no-broker-execution safeguards. Physical-device acceptance remains deferred to the later comprehensive audit.
