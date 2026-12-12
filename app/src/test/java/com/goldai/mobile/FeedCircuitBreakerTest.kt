@@ -27,6 +27,8 @@ class FeedCircuitBreakerTest {
         val blocked = runCatching { breaker.execute("spot") { "unexpected" } }.exceptionOrNull()
         assertTrue(blocked is FeedCircuitOpenException)
         assertEquals(90_000L, (blocked as FeedCircuitOpenException).retryAfterMillis)
+        assertTrue(blocked.message.orEmpty().contains("Gold spot"))
+        assertTrue(blocked.message.orEmpty().contains("90 seconds"))
     }
 
     @Test
