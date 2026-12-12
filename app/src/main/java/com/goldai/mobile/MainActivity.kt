@@ -331,13 +331,21 @@ private fun GoldAiApp() {
             multiTimeframeError = if (failed.isEmpty()) {
                 null
             } else {
-                "Latest refresh unavailable for: \${failed.joinToString(", ")}. Previous candles are retained only as historical context and are still freshness-gated."
+                "Latest refresh unavailable for: ${failed.joinToString(", ")}. Previous candles are retained only as historical context and are still freshness-gated."
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             if (refreshCoordinator.isLatest("multi-timeframe", groupGeneration)) {
                 multiTimeframeError = error.message ?: "Unable to refresh multi-timeframe reference data."
+                val selectedGeneration = candleGenerations[selectedTimeframe]
+                if (
+                    selectedGeneration != null &&
+                    refreshCoordinator.isLatest("candles:$selectedTimeframe", selectedGeneration)
+                ) {
+                    chartLoading = false
+                    chartError = multiTimeframeError
+                }
                 qualifiedSignal = qualifiedSignal.copy(
                     side = QualifiedSignalSide.WAIT,
                     entryPrice = null,
