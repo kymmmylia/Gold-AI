@@ -114,6 +114,9 @@ private fun GoldAiApp() {
     var selectedTimeframe by remember { mutableStateOf("M5") }
     var quote by remember { mutableStateOf<SpotQuote?>(null) }
     var quoteError by remember { mutableStateOf<String?>(null) }
+    var clockEpochSeconds by remember { mutableStateOf(Instant.now().epochSecond) }
+    val quoteFresh = quote?.isFreshAt(clockEpochSeconds) == true
+    val quoteAgeSeconds = quote?.ageAt(clockEpochSeconds)
     var m5Candles by remember { mutableStateOf<List<PriceCandle>>(emptyList()) }
     var chartCandles by remember { mutableStateOf<List<PriceCandle>>(emptyList()) }
     var m5Quality by remember { mutableStateOf<CandleDataQuality?>(null) }
@@ -283,6 +286,15 @@ private fun GoldAiApp() {
     }
 
     LaunchedEffect(Unit) {
+        while (isActive) {
+            delay(5_000L)
+            val now = Instant.now().epochSecond
+            clockEpochSeconds = now
+            qualifiedSignal = SignalQualificationEngine.expireIfStale(qualifiedSignal, now)
+        }
+    }
+
+    LaunchedEffect(Unit) {
         refreshQuote()
         refreshM5()
         refreshMultiTimeframe()
@@ -325,7 +337,7 @@ private fun GoldAiApp() {
                 .statusBarsPadding()
                 .padding(top = 8.dp)
         ) {
-            GoldHeader(quote = quote, isLoading = quoteLoading)
+            GoldHeader(quote = quote, isLoading = quoteLoading, quoteFresh = quoteFresh)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -349,6 +361,8 @@ private fun GoldAiApp() {
                     "Outlook" -> OutlookScreen(
                         quote = quote,
                         quoteError = quoteError,
+                        quoteFresh = quoteFresh,
+                        quoteAgeSeconds = quoteAgeSeconds,
                         candles = m5Candles,
                         quality = m5Quality,
                         onRefresh = { scope.launch { refreshQuote(); refreshM5() } },
@@ -370,6 +384,7 @@ private fun GoldAiApp() {
                     )
                     "Live Chart" -> LiveChartScreen(
                         quote = quote,
+                        quoteFresh = quoteFresh,
                         candles = chartCandles,
                         timeframe = selectedTimeframe,
                         dataQuality = chartQuality,
@@ -409,7 +424,7 @@ private fun GoldAiApp() {
 }
 
 @Composable
-private fun GoldHeader(quote: SpotQuote?, isLoading: Boolean) {
+private fun GoldHeader(quote: SpotQuote?, isLoading: Boolean, quoteFresh: Boolean) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -430,15 +445,14 @@ private fun GoldHeader(quote: SpotQuote?, isLoading: Boolean) {
             Text("GOLD TRADING INTELLIGENCE", color = Muted, fontSize = 8.sp, letterSpacing = 1.75.sp)
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            val fresh = quote?.isFresh == true
             StatusTag(
                 when {
-                    fresh -> "● LIVE"
+                    quoteFresh -> "● LIVE"
                     quote != null -> "● DELAYED"
                     isLoading -> "● SYNCING"
                     else -> "● OFFLINE"
                 },
-                fresh
+                quoteFresh
             )
             Text("XAUUSD  •  USD/OZ", color = Muted, fontSize = 7.sp, letterSpacing = 0.45.sp)
         }
@@ -470,6 +484,8 @@ private fun TabPill(label: String, selected: Boolean, onClick: () -> Unit) {
 private fun OutlookScreen(
     quote: SpotQuote?,
     quoteError: String?,
+    quoteFresh: Boolean,
+    quoteAgeSeconds: Long?,
     candles: List<PriceCandle>,
     quality: CandleDataQuality?,
     onRefresh: () -> Unit,
@@ -490,7 +506,7 @@ private fun OutlookScreen(
                     Text("XAUUSD (GOLD)", color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
                     Text("Gold / US Dollar  •  Indicative spot", color = Muted, fontSize = 9.sp)
                 }
-                StatusTag(if (quote?.isFresh == true) "LIVE" else "REFERENCE", quote?.isFresh == true)
+                StatusTag(if (quoteFresh) "LIVE" else "REFERENCE", quoteFresh)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
@@ -519,7 +535,7 @@ private fun OutlookScreen(
                         fontSize = 9.sp,
                         fontWeight = FontWeight.SemiBold
                     )
-                    Text("Updated ${formatAge(quote?.ageSeconds)} ago", color = Muted, fontSize = 8.sp)
+                    Text("Updated ${formatAge(quoteAgeSeconds)} ago", color = Muted, fontSize = 8.sp)
                 }
             }
             HorizontalDivider(color = Border)
@@ -576,7 +592,7 @@ private fun OutlookScreen(
                 Text("WAIT", color = GoldBright, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                 Text("NO UNVALIDATED SETUP", color = Warning, fontSize = 8.sp, fontWeight = FontWeight.Bold)
             }
-            Text("Gold AI will only display BUY or SELL after the setup passes the required price-action and historical validation checks.", color = Muted, fontSize = 10.sp)
+            Text("BUY or SELL appears only after the price-action and data-quality gates pass. Historical replay is a separate diagnostic, not a forecast.", color = Muted, fontSize = 10.sp)
             GoldButton("VIEW LATEST SIGNALS  →", onSignals)
         }
     }
@@ -638,6 +654,7 @@ private fun SignalsScreen(
 @Composable
 private fun LiveChartScreen(
     quote: SpotQuote?,
+    quoteFresh: Boolean,
     candles: List<PriceCandle>,
     timeframe: String,
     dataQuality: CandleDataQuality?,
@@ -668,7 +685,7 @@ private fun LiveChartScreen(
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(chartPrice?.let { price(it) } ?: "—", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    context?.let { percent(it.changePercent) } ?: if (quote?.isFresh == true) "LIVE REFERENCE" else "CHECK DATA",
+                    context?.let { percent(it.changePercent) } ?: if (quoteFresh) "LIVE REFERENCE" else "CHECK DATA",
                     color = if ((context?.changePercent ?: 0.0) >= 0) Teal else Red,
                     fontSize = 8.sp,
                     fontWeight = FontWeight.Bold
@@ -685,7 +702,7 @@ private fun LiveChartScreen(
                         Text("◆  XAUUSD PRICE CHART", color = GoldBright, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         Text("$timeframe  •  Candles and volume", color = Muted, fontSize = 8.sp)
                     }
-                    StatusTag(if (quote?.isFresh == true) "FRESH" else "REFERENCE", quote?.isFresh == true)
+                    StatusTag(if (quoteFresh) "FRESH" else "REFERENCE", quoteFresh)
                     TextButton(onClick = onRefresh) { Text("↻", color = Gold, fontSize = 17.sp) }
                 }
                 when {
