@@ -47,7 +47,10 @@ internal data class CandleDataQuality(
     val freshness: CandleFreshness,
     val hasMinimumHistory: Boolean,
     val warnings: List<String>,
-    val measuredAtEpochSeconds: Long = System.currentTimeMillis() / 1_000L
+    val measuredAtEpochSeconds: Long = System.currentTimeMillis() / 1_000L,
+    val lastCandleTimestampSeconds: Long? = null,
+    val suspectedAnomalyCandles: Int = 0,
+    val latestCandleAnomaly: CandleAnomaly? = null
 ) {
     /** Returns the candle age as of now, not just when the snapshot was fetched. */
     fun ageAt(nowEpochSeconds: Long): Long? =
@@ -111,6 +114,9 @@ internal object QuantDataPipeline {
 
         val ordered = byTimestamp.values.sortedBy { it.timestampSeconds }
         val potentialGaps = countPotentialMissingCandles(ordered, timeframe)
+        val anomalies = CandleAnomalyPolicy.detect(ordered, timeframe)
+        val lastTimestamp = ordered.lastOrNull()?.timestampSeconds
+        val latestAnomaly = anomalies.lastOrNull()?.takeIf { it.timestampSeconds == lastTimestamp }
         val lastAge = ordered.lastOrNull()?.let {
             (nowEpochSeconds - it.timestampSeconds).coerceAtLeast(0L)
         }
@@ -121,6 +127,12 @@ internal object QuantDataPipeline {
             if (potentialGaps > 0) add("$potentialGaps potential missing candle interval(s) detected.")
             if (ordered.size < MINIMUM_HISTORY_CANDLES) {
                 add("At least $MINIMUM_HISTORY_CANDLES valid candles are required for the initial analysis window.")
+            }
+            if (anomalies.isNotEmpty()) {
+                add("${anomalies.size} suspected candle anomaly/anomalies detected in the analysis window.")
+            }
+            latestAnomaly?.let {
+                add("Latest candle is flagged for review: ${it.description}")
             }
             if (freshness == CandleFreshness.DELAYED) {
                 add("The latest candle is older than the recent-data window.")
@@ -141,7 +153,10 @@ internal object QuantDataPipeline {
             freshness = freshness,
             hasMinimumHistory = ordered.size >= MINIMUM_HISTORY_CANDLES,
             warnings = warnings,
-            measuredAtEpochSeconds = nowEpochSeconds
+            measuredAtEpochSeconds = nowEpochSeconds,
+            lastCandleTimestampSeconds = lastTimestamp,
+            suspectedAnomalyCandles = anomalies.size,
+            latestCandleAnomaly = latestAnomaly
         )
         return CandleSeriesSnapshot(ordered, quality)
     }
