@@ -97,6 +97,18 @@ class FeedCircuitBreakerTest {
     }
 
     @Test
+    fun successfulRequestBeforeThresholdResetsConsecutiveFailureCount() {
+        var now = 7_000_000L
+        val breaker = FeedCircuitBreaker(clockMillis = { now })
+        repeat(2) { runCatching { breaker.execute("spot") { throw IOException("temporary failure") } } }
+        assertEquals(2, breaker.snapshot("spot").consecutiveFailures)
+
+        assertEquals("ok", breaker.execute("spot") { "ok" })
+        assertEquals(FeedCircuitState.CLOSED, breaker.snapshot("spot").state)
+        assertEquals(0, breaker.snapshot("spot").consecutiveFailures)
+    }
+
+    @Test
     fun cooldownCanBeConfiguredAndIsNeverNegative() {
         var now = 6_000_000L
         val breaker = FeedCircuitBreaker(
