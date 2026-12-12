@@ -56,7 +56,7 @@ class GoldAiSystemStressTest {
         assertNotEquals(MarketRegime.INSUFFICIENT_DATA, regime.regime)
         assertEquals(6_000, regime.sampleSize)
         assertTrue(regime.efficiencyRatio!!.isFinite())
-        assertTrue(regime.efficiencyRatio in 0.0..1.0)
+        assertTrue(regime.efficiencyRatio!! in 0.0..1.0)
         assertTrue(regime.volatilityRatio!!.isFinite())
         assertTrue(regime.bodyDominance!!.isFinite())
     }
