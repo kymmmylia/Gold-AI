@@ -3,7 +3,7 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.8.5 (Stage 4.3 candidate)
+- Version: 0.8.6 (Stage 4.4 candidate)
 - Version code: 14
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
@@ -32,7 +32,7 @@ Theme: dark charcoal/emerald background, gold branding and teal highlights. App 
 
 ## Functional modules in this build
 - **Outlook:** public XAUUSD reference spot quote, data timestamp/freshness, 24-hour high/low derived from available M5 candles, raw OHLC trend/momentum/range context, and validated candle-quality diagnostics.
-- **Signals:** Completed-M5 price-action qualification with transparent evidence scoring, H4/H1 macro alignment, M30/M15 confirmation, volatility-expansion and late-entry guardrails, structural risk planning and separate rolling historical replay. Historical replay is diagnostic and does not gate or predict an individual live setup.
+- **Signals:** Completed-M5 price-action qualification with transparent evidence scoring, H4/H1 macro alignment, M30/M15 confirmation, volatility-expansion and late-entry guardrails, optional manual spread/slippage net-R:R filtering, optional high-impact USD news blackout, approximate UTC session context, structural risk planning and separate rolling historical replay. Historical replay is diagnostic and does not gate or predict an individual live setup.
 - **Live Chart:** selectable M1, M5, M15, M30, H1, H4 and D1 candles. H4 candles are aggregated from validated hourly candles. The chart draws OHLC candles and available volume, with source-data quality diagnostics.
 - **Tools:** position-size calculator, risk calculator, XAUUSD pip-value calculator, reward/risk calculator, paper journal and navigation to economic calendar.
 - **Journal:** records are saved locally with SharedPreferences. BUY/SELL entry, stop-loss and take-profit are validated. A user can mark an open paper record WIN or LOSS.
@@ -194,6 +194,26 @@ Verification status:
 - Stage 4.3 was merged to main as commit `4678bbb437a2c9b86d342b23f46f3abfad6e760e`. Pull-request run #129 and main-branch run #130 both passed the complete test/build/package pipeline; signed release APK and full source ZIP artifacts are available from run #130.
 - This stage adds deterministic OHLC guardrails only. It does not add a 28-feature model, machine-learning training, broker tick feed, 24/7 background execution or live order execution.
 
+
+
+## Stage 4.4 — Execution-aware market validation
+
+Implemented in the Stage 4.4 candidate branch:
+- Added an optional execution-cost profile stored separately in local SharedPreferences; existing journal records and app identity are untouched.
+- Cost inputs are explicitly denominated in USD per troy ounce: manual spread and per-side slippage. Estimated round-trip friction is spread + (2 × per-side slippage).
+- When the cost filter is enabled, the qualification engine calculates net reward/risk as (gross reward − round-trip friction) / (gross risk + round-trip friction). New BUY/SELL setups require at least 1.50:1 net R:R. Missing, negative, non-finite or out-of-range manual inputs block directional qualification rather than being silently treated as zero.
+- The XAUS public spot endpoint provides an indicative mid-price and does not provide Market4You bid/ask or a verified broker spread. No broker costs are hardcoded or inferred. Commission, swap, contract size and lot-based fees are not included in this price-distance model.
+- Added an optional high-impact USD news blackout. When enabled, a scheduled High-impact USD event blocks a new directional setup from 15 minutes before through 15 minutes after its scheduled time. Medium-impact and non-USD events do not trigger the gate.
+- The news filter requires a successfully fetched calendar snapshot no older than 30 minutes. If the feed is unavailable, future-dated or stale, the engine maintains WAIT. When enabled, the calendar is refreshed every 15 minutes while the app is active; this is not a background-service guarantee.
+- Added approximate UTC session context: Asia (00:00–06:59 UTC), London (07:00–11:59 UTC), London/New York overlap (12:00–15:59 UTC), New York (16:00–20:59 UTC), and late/rollover (21:00–23:59 UTC). These windows are informational, do not adjust for local DST and do not claim broker-specific open/close times.
+- The Signals card displays execution-cost status, estimated round-trip friction, net R:R, news-risk status, event context and current UTC session.
+- Historical OHLC replay applies the manual cost gate when enabled. It deliberately does not apply a current calendar snapshot to past decisions; no timestamped historical calendar archive is available for reliable event replay.
+- Added unit tests for cost arithmetic, net R:R boundaries, invalid/missing cost inputs, missing structural plans, calendar freshness, USD/high-impact event selection, blackout boundaries and UTC session labels.
+- Updated the app version to Gold AI v0.8.6, version code 15. Preserved application ID com.goldai.mobile, local journal, six primary sections and analysis-only / no broker order execution.
+
+Verification status:
+- Stage 4.4 is not released until the full CI run passes unit tests, debug APK compilation, signed release APK packaging and complete source ZIP packaging.
+- Manual spread/slippage estimates are only as accurate as the user's broker inputs. The public feed remains a mid-price reference, not an executable Market4You quote.
 
 ## Not yet implemented
 - The original 28-feature quant-vector/model layer referenced in earlier project requirements; no corresponding source module or model artifact is present in the connected repository's main branch.

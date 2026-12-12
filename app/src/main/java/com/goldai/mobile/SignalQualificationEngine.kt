@@ -31,7 +31,14 @@ internal data class SignalGuardrailSnapshot(
     val volatilityExpansionBlocked: Boolean = false,
     val entryExtensionDistance: Double? = null,
     val entryExtensionLimit: Double? = null,
-    val entryOverextended: Boolean = false
+    val entryOverextended: Boolean = false,
+    val executionCostStatus: ExecutionCostStatus = ExecutionCostStatus.DISABLED,
+    val estimatedRoundTripCostUsd: Double? = null,
+    val netRiskReward: Double? = null,
+    val newsRiskStatus: NewsRiskStatus = NewsRiskStatus.DISABLED,
+    val newsEventTitle: String? = null,
+    val newsMinutesFromEvent: Long? = null,
+    val utcSessionLabel: String = "UNKNOWN"
 )
 
 internal data class QualifiedSignalSnapshot(
@@ -217,7 +224,10 @@ internal object SignalQualificationEngine {
     fun evaluate(
         candlesByTimeframe: Map<String, List<PriceCandle>>,
         confluence: MultiTimeframeConfluenceSnapshot,
-        nowEpochSeconds: Long = System.currentTimeMillis() / 1_000L
+        nowEpochSeconds: Long = System.currentTimeMillis() / 1_000L,
+        executionProfile: ExecutionCostProfile = ExecutionCostProfile(),
+        calendarEvents: List<CalendarEvent> = emptyList(),
+        calendarFetchedAtEpochMillis: Long? = null
     ): QualifiedSignalSnapshot {
         val m5 = candlesByTimeframe.entries
             .firstOrNull { it.key.equals("M5", ignoreCase = true) }
@@ -312,7 +322,8 @@ internal object SignalQualificationEngine {
             volatilityExpansionBlocked = volatilityExpansionBlocked,
             entryExtensionDistance = entryExtensionDistance,
             entryExtensionLimit = entryExtensionLimit,
-            entryOverextended = entryOverextended
+            entryOverextended = entryOverextended,
+            utcSessionLabel = ExecutionRiskEngine.utcSessionLabel(nowEpochSeconds)
         )
         val zoneTolerance = max(0.10, recentAverageRange * 0.5)
         val alignedZoneNearPrice = entry != null && expectedZoneDirection != null &&
@@ -405,6 +416,26 @@ internal object SignalQualificationEngine {
         val riskPlan = if (entry != null && candidateSide != null && structure.isReady) {
             buildRiskPlan(candidateSide, entry, structure, recentAverageRange)
         } else null
+        val executionCost = ExecutionRiskEngine.assessCosts(
+            profile = executionProfile,
+            entry = riskPlan?.entry,
+            stopLoss = riskPlan?.stop,
+            takeProfit = riskPlan?.target
+        )
+        val newsRisk = ExecutionRiskEngine.assessNewsRisk(
+            enabled = executionProfile.newsFilterEnabled,
+            events = calendarEvents,
+            fetchedAtEpochMillis = calendarFetchedAtEpochMillis,
+            nowEpochSeconds = nowEpochSeconds
+        )
+        val qualifiedGuardrails = guardrails.copy(
+            executionCostStatus = executionCost.status,
+            estimatedRoundTripCostUsd = executionCost.roundTripCostUsd,
+            netRiskReward = executionCost.netRiskReward,
+            newsRiskStatus = newsRisk.status,
+            newsEventTitle = newsRisk.eventTitle,
+            newsMinutesFromEvent = newsRisk.minutesFromEvent
+        )
 
         val blockReason = when {
             completed.size < MINIMUM_M5_HISTORY ->
@@ -443,6 +474,16 @@ internal object SignalQualificationEngine {
                 "Entry is extended ${String.format(java.util.Locale.US, "%.2f", entryExtensionDistance)} beyond the latest aligned displacement. Wait for a pullback or new setup."
             riskPlan == null ->
                 "No valid structural stop-loss level is available."
+            executionProfile.costFilterEnabled && executionCost.status == ExecutionCostStatus.INVALID ->
+                executionCost.reason
+            executionProfile.costFilterEnabled && executionCost.status == ExecutionCostStatus.UNAVAILABLE ->
+                executionCost.reason
+            executionProfile.costFilterEnabled && executionCost.status == ExecutionCostStatus.EXCESSIVE ->
+                executionCost.reason
+            executionProfile.newsFilterEnabled && newsRisk.status == NewsRiskStatus.FEED_UNAVAILABLE ->
+                "High-impact USD news filter is enabled, but the calendar snapshot is unavailable or stale. Maintain WAIT until it refreshes."
+            executionProfile.newsFilterEnabled && newsRisk.status == NewsRiskStatus.BLACKOUT ->
+                newsRisk.reason
             score < QUALIFICATION_THRESHOLD ->
                 "Price-action score is ${score}/100; at least ${QUALIFICATION_THRESHOLD} is required."
             else -> null
@@ -462,7 +503,7 @@ internal object SignalQualificationEngine {
             asOfEpochSeconds = latest?.let { it.timestampSeconds + MarketTimeframe.M5.intervalSeconds },
             reason = blockReason ?: "All qualification gates passed using completed M5 candles, aligned H4/H1 macro context and validated multi-timeframe confirmation.",
             warning = "Research and paper-analysis only. Prices are public-feed references, not Market4You bid/ask quotes or executable orders. A score is not a win probability.",
-            guardrails = guardrails
+            guardrails = qualifiedGuardrails
         )
     }
 
@@ -500,7 +541,8 @@ internal object SignalQualificationEngine {
     fun replayHistorical(
         candlesByTimeframe: Map<String, List<PriceCandle>>,
         nowEpochSeconds: Long = System.currentTimeMillis() / 1_000L,
-        maxEvaluationPoints: Int = DEFAULT_MAX_REPLAY_POINTS
+        maxEvaluationPoints: Int = DEFAULT_MAX_REPLAY_POINTS,
+        executionProfile: ExecutionCostProfile = ExecutionCostProfile()
     ): HistoricalValidationSnapshot {
         val rawM5 = candlesByTimeframe.entries
             .firstOrNull { it.key.equals("M5", ignoreCase = true) }
@@ -543,7 +585,12 @@ internal object SignalQualificationEngine {
             val decisionTime = m5[index].timestampSeconds + MarketTimeframe.M5.intervalSeconds
             val historicalData = completedCandlesAt(candlesByTimeframe, decisionTime)
             val historicalConfluence = MultiTimeframeConfluenceEngine.analyze(historicalData, decisionTime)
-            val signal = evaluate(historicalData, historicalConfluence, decisionTime)
+            val signal = evaluate(
+                candlesByTimeframe = historicalData,
+                confluence = historicalConfluence,
+                nowEpochSeconds = decisionTime,
+                executionProfile = executionProfile.copy(newsFilterEnabled = false)
+            )
             evaluationPoints += 1
 
             if (signal.isQualified) {
@@ -596,7 +643,7 @@ internal object SignalQualificationEngine {
             outOfSampleStartEpochSeconds = m5.getOrNull(startIndex)?.timestampSeconds,
             outOfSampleEndEpochSeconds = m5.getOrNull(lastEntryIndex)?.timestampSeconds,
             message = message,
-            warning = "Rolling out-of-sample OHLC replay; each decision uses only candles completed at that time. Future bars label outcomes only. Same-candle stop/target touches are ambiguous. Public historical data may be delayed or incomplete."
+            warning = "Rolling out-of-sample OHLC replay; each decision uses only candles completed at that time. Manual spread/slippage cost filtering is applied when enabled. Historical news blackout is not replayed because a timestamped historical calendar archive is not available. Same-candle stop/target touches are ambiguous. Public historical data may be delayed or incomplete."
         )
     }
 

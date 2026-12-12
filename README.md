@@ -4,7 +4,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.8.3` (versionCode 12)
+- Version: `0.8.6` (versionCode 15)
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
@@ -128,3 +128,14 @@ All standard Android compilation is done with GitHub Actions; no laptop or paid 
 ## Release verification
 
 For each update, verify the latest GitHub Actions run. Install the `Gold-AI-release-apk` artifact only when the workflow confirms that the signed release build succeeded; the debug artifact is for testing and is not the update-safe release channel.
+
+
+## Stage 4.4 — Execution-aware market validation
+
+- Adds an optional, locally saved manual execution-cost profile. Spread and per-side slippage are entered in USD per troy ounce; estimated round-trip friction is spread + 2 × slippage.
+- When enabled, a new directional signal must retain at least 1.50:1 estimated net reward/risk after the entered costs. Missing or invalid cost inputs hold the signal at WAIT.
+- The public XAUS source supplies an indicative mid-price, not Market4You bid/ask or live spread. Gold AI does not invent or automatically claim broker costs; commission and lot-based charges are not included.
+- Adds an optional high-impact USD calendar blackout 15 minutes before/after scheduled events. If enabled, a missing or older-than-30-minute calendar snapshot holds new directional signals at WAIT. The feed is refreshed every 15 minutes while the app is active.
+- Signals shows an approximate UTC session label (Asia, London, London/New York overlap, New York or late/rollover). It is informational only and does not assert broker trading hours.
+- Historical OHLC replay applies the configured manual spread/slippage gate when enabled. It does not replay news blackouts because a timestamped historical calendar archive is not available.
+- Existing six screens, local journal, app ID, persistent signing configuration and analysis-only/no-order-execution mode are preserved.

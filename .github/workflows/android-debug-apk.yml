@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: gold-ai-stage-4.3-build-${{ github.ref }}
+  group: gold-ai-stage-4.4-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
