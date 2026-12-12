@@ -52,6 +52,16 @@ internal data class CandleDataQuality(
     /** Returns the candle age as of now, not just when the snapshot was fetched. */
     fun ageAt(nowEpochSeconds: Long): Long? =
         lastCandleAgeSeconds?.plus((nowEpochSeconds - measuredAtEpochSeconds).coerceAtLeast(0L))
+
+    fun freshnessAt(nowEpochSeconds: Long): CandleFreshness {
+        val age = ageAt(nowEpochSeconds) ?: return CandleFreshness.NO_DATA
+        val interval = MarketTimeframe.fromCode(timeframe) ?: return CandleFreshness.NO_DATA
+        return when {
+            age <= interval.recentAfterSeconds -> CandleFreshness.RECENT
+            age <= interval.recentAfterSeconds * 3L -> CandleFreshness.DELAYED
+            else -> CandleFreshness.STALE
+        }
+    }
 }
 
 internal data class CandleSeriesSnapshot(
