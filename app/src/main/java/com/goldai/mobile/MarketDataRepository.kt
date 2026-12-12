@@ -149,7 +149,18 @@ internal object MarketDataRepository {
             }
         }
 
-        return prepareProviderSnapshot(rawCandles, timeframe)
+        val snapshot = prepareProviderSnapshot(rawCandles, timeframe)
+        return requireUsableProviderSnapshot(snapshot, timeframe.code)
+    }
+
+    internal fun requireUsableProviderSnapshot(
+        snapshot: CandleSeriesSnapshot,
+        timeframeCode: String
+    ): CandleSeriesSnapshot {
+        if (snapshot.candles.isEmpty()) {
+            throw IOException("The chart provider returned no valid $timeframeCode candles after validation.")
+        }
+        return snapshot
     }
 
     /** Preserve raw-provider diagnostics; aggregate H4 only from complete H1 buckets. */
