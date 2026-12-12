@@ -19,11 +19,11 @@ internal object JournalBackupFileAccess {
         val output = ByteArrayOutputStream()
         input.use { stream ->
             val buffer = ByteArray(8_192)
-            var total = 0
+            var total = 0L
             while (true) {
                 val count = stream.read(buffer)
                 if (count < 0) break
-                total += count
+                total += count.toLong()
                 require(total <= MAX_BACKUP_BYTES) { "The selected backup exceeds the supported 2 MB size limit." }
                 output.write(buffer, 0, count)
             }
