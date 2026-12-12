@@ -246,6 +246,34 @@ class SignalQualificationEngineTest {
     }
 
     @Test
+    fun historicalReplayAccountsForEveryDecisionInRegimeBreakdown() {
+        val now = 1_700_000_000L
+        val m5 = (0 until 150).map { index ->
+            val close = 2_300.0 + index * 0.05
+            candle(
+                timestamp = now - (150L - index) * MarketTimeframe.M5.intervalSeconds,
+                open = close - 0.02,
+                high = close + 0.08,
+                low = close - 0.08,
+                close = close
+            )
+        }
+
+        val result = SignalQualificationEngine.replayHistorical(
+            candlesByTimeframe = mapOf("M5" to m5),
+            nowEpochSeconds = now
+        )
+
+        assertTrue(result.isReady)
+        assertTrue(result.regimeStatistics.isNotEmpty())
+        assertEquals(
+            result.evaluationPoints,
+            result.regimeStatistics.sumOf { it.evaluations }
+        )
+        assertTrue(result.regimeStatistics.all { it.qualifiedSignals <= it.evaluations })
+    }
+
+    @Test
     fun insufficientHistoryNeverDisplaysAWinRate() {
         val now = 1_700_000_000L
         val m5 = (0 until 119).map { index ->
