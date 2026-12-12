@@ -406,7 +406,16 @@ private fun GoldAiApp() {
             multiTimeframeError = if (failed.isEmpty()) {
                 null
             } else {
-                "Latest refresh unavailable for: ${failed.joinToString(", ")}. Previous candles are retained only as historical context and are still freshness-gated."
+                val recoveryDetail = acceptedResults.firstNotNullOfOrNull { result ->
+                    if (result.third.first == null || result.third.first?.candles?.isEmpty() == true) {
+                        result.third.second
+                    } else null
+                }
+                buildString {
+                    append("Latest refresh unavailable for: ${failed.joinToString(", ")}.")
+                    recoveryDetail?.let { append(" $it") }
+                    append(" Previous candles are retained only as historical context and are still freshness-gated.")
+                }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -657,6 +666,7 @@ private fun GoldAiApp() {
                     "Live Chart" -> LiveChartScreen(
                         quote = quote,
                         quoteFresh = quoteFresh,
+                        quoteError = quoteError,
                         candles = chartCandles,
                         timeframe = selectedTimeframe,
                         dataQuality = chartQuality,
@@ -967,6 +977,7 @@ private fun SignalsScreen(
 private fun LiveChartScreen(
     quote: SpotQuote?,
     quoteFresh: Boolean,
+    quoteError: String?,
     candles: List<PriceCandle>,
     timeframe: String,
     dataQuality: CandleDataQuality?,
@@ -1073,7 +1084,15 @@ private fun LiveChartScreen(
                 Text("Source: XAUS public chart API. Some intervals are proxy-based and may be delayed; this is not a broker execution chart.", color = Muted, fontSize = 8.sp)
             }
         }
-        MarketFeedIntegrityCard(quote, dataQuality, marketSession, clockEpochSeconds)
+        MarketFeedIntegrityCard(
+            quote,
+            dataQuality,
+            marketSession,
+            clockEpochSeconds,
+            listOf(error, confluenceError, quoteError)
+                .firstOrNull { it?.contains("temporarily paused", ignoreCase = true) == true }
+                ?: error ?: confluenceError ?: quoteError
+        )
         SpotOhlcConsistencyCard(priceConsistency, onRefresh)
         MultiTimeframeConfluenceCard(confluence, confluenceLoading, confluenceError, onRefreshConfluence)
         DataQualityCard(dataQuality, marketSession)
@@ -1636,7 +1655,8 @@ private fun MarketFeedIntegrityCard(
     quote: SpotQuote?,
     quality: CandleDataQuality?,
     marketSession: MarketSessionSnapshot,
-    nowEpochSeconds: Long
+    nowEpochSeconds: Long,
+    recoveryMessage: String? = null
 ) {
     val health = MarketFeedHealthMonitor.assess(quote, quality, marketSession, nowEpochSeconds)
     val isHealthy = health.status == MarketFeedHealthStatus.BOTH_FEEDS_RECENT
@@ -1675,6 +1695,9 @@ private fun MarketFeedIntegrityCard(
                 fontSize = 8.sp
             )
             Text(health.message, color = if (isHealthy) Teal else Warning, fontSize = 8.sp)
+            recoveryMessage?.takeIf { it.isNotBlank() }?.let {
+                Text("RECOVERY: $it", color = Warning, fontSize = 8.sp, fontWeight = FontWeight.Medium)
+            }
             Text(marketSession.detail, color = Muted, fontSize = 7.sp)
         }
     }
