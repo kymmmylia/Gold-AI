@@ -47,6 +47,14 @@ internal data class PriceZone(
         get() = status == PriceZoneStatus.FRESH || status == PriceZoneStatus.MITIGATED
 }
 
+internal fun PriceZone.displayStatus(candleFreshness: CandleFreshness): String =
+    when (candleFreshness) {
+        CandleFreshness.RECENT -> status.label.uppercase()
+        CandleFreshness.DELAYED -> "DELAYED DATA"
+        CandleFreshness.STALE -> "STALE DATA"
+        CandleFreshness.NO_DATA -> "UNVERIFIED"
+    }
+
 internal data class PriceZoneSnapshot(
     val timeframe: String,
     val confirmedCandleCount: Int,
