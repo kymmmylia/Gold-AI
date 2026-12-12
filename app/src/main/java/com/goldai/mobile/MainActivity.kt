@@ -212,6 +212,10 @@ private fun GoldAiApp() {
                     val nextSignal = SignalQualificationEngine.evaluate(updatedCandles, nextConfluence)
                     nextConfluence to nextSignal
                 }
+                if (
+                    !refreshCoordinator.isLatest(chartKey, chartGeneration) ||
+                    !refreshCoordinator.isLatest(candleKey, candleGeneration)
+                ) return
                 confluence = analysis.first
                 qualifiedSignal = analysis.second
             }
@@ -292,6 +296,9 @@ private fun GoldAiApp() {
                 chartError = null
             }
 
+            val acceptedGenerations = acceptedResults.associate { (code, generation, _) ->
+                "candles:$code" to generation
+            }
             val analysis = withContext(Dispatchers.Default) {
                 val snapshot = MultiTimeframeConfluenceEngine.analyze(mergedCandles)
                 val signal = SignalQualificationEngine.evaluate(mergedCandles, snapshot)
@@ -301,13 +308,19 @@ private fun GoldAiApp() {
                 )
                 Triple(snapshot, signal, validation)
             }
-            if (!refreshCoordinator.isLatest("multi-timeframe", groupGeneration)) return
+            if (
+                !refreshCoordinator.isLatest("multi-timeframe", groupGeneration) ||
+                acceptedGenerations.any { (key, generation) ->
+                    !refreshCoordinator.isLatest(key, generation)
+                }
+            ) return
 
             confluence = analysis.first
             qualifiedSignal = analysis.second
             historicalValidation = analysis.third
 
-            val failed = results.filter { it.third.first == null || it.third.first?.candles?.isEmpty() == true }
+            val failed = acceptedResults
+                .filter { it.third.first == null || it.third.first?.candles?.isEmpty() == true }
                 .map { it.first }
             multiTimeframeError = if (failed.isEmpty()) {
                 null
