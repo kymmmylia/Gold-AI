@@ -489,8 +489,8 @@ private fun GoldAiApp() {
         )
     }
 
-    LaunchedEffect(historicalReplayKey, multiTimeframeLoading) {
-        if (!multiTimeframeLoading && historicalReplayKey.candlesByTimeframe.isNotEmpty()) {
+    LaunchedEffect(historicalReplayKey) {
+        if (historicalReplayKey.candlesByTimeframe.isNotEmpty()) {
             val validation = withContext(Dispatchers.Default) {
                 SignalQualificationEngine.replayHistorical(
                     candlesByTimeframe = historicalReplayKey.candlesByTimeframe,
