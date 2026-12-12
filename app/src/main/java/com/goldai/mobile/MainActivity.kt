@@ -406,7 +406,16 @@ private fun GoldAiApp() {
             multiTimeframeError = if (failed.isEmpty()) {
                 null
             } else {
-                "Latest refresh unavailable for: ${failed.joinToString(", ")}. Previous candles are retained only as historical context and are still freshness-gated."
+                val recoveryDetail = acceptedResults.firstNotNullOfOrNull { result ->
+                    if (result.third.first == null || result.third.first?.candles?.isEmpty() == true) {
+                        result.third.second
+                    } else null
+                }
+                buildString {
+                    append("Latest refresh unavailable for: ${failed.joinToString(", ")}.")
+                    recoveryDetail?.let { append(" $it") }
+                    append(" Previous candles are retained only as historical context and are still freshness-gated.")
+                }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -657,6 +666,7 @@ private fun GoldAiApp() {
                     "Live Chart" -> LiveChartScreen(
                         quote = quote,
                         quoteFresh = quoteFresh,
+                        quoteError = quoteError,
                         candles = chartCandles,
                         timeframe = selectedTimeframe,
                         dataQuality = chartQuality,
@@ -967,6 +977,7 @@ private fun SignalsScreen(
 private fun LiveChartScreen(
     quote: SpotQuote?,
     quoteFresh: Boolean,
+    quoteError: String?,
     candles: List<PriceCandle>,
     timeframe: String,
     dataQuality: CandleDataQuality?,
@@ -1078,7 +1089,7 @@ private fun LiveChartScreen(
             dataQuality,
             marketSession,
             clockEpochSeconds,
-            error ?: confluenceError
+            error ?: confluenceError ?: quoteError
         )
         SpotOhlcConsistencyCard(priceConsistency, onRefresh)
         MultiTimeframeConfluenceCard(confluence, confluenceLoading, confluenceError, onRefreshConfluence)
