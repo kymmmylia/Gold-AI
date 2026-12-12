@@ -3,8 +3,8 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.8.2
-- Version code: 11
+- Version: 0.8.4 (Stage 4.2 candidate)
+- Version code: 13
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
@@ -147,11 +147,33 @@ Scope and limitations:
 - Automated tests cover quote-age progression, stale/future signal expiry, incomplete MTF context and structural stop-distance boundaries.
 - GitHub Actions run #111 passed the v0.8.2 unit-test task, debug APK build, signed release APK build and complete source archive. The persistent release-signing key preparation step also passed.
 - Release identity for the phone-audit patch is Gold AI v0.8.3, version code 12, application ID com.goldai.mobile. The existing application ID and persistent release signing configuration are retained.
-- GitHub Actions run #119 passed the v0.8.3 unit-test task, debug APK build, signed release APK build and complete source archive. The persistent release-signing key preparation step also passed.
+- GitHub Actions run #119 and run #120 passed the v0.8.3 baseline unit-test task, debug APK build, signed release APK build and complete source archive. The persistent release-signing key preparation step also passed.
 
 Remaining Stage 3.6 checks:
 - Device-side verification of signal refresh, stale-data WAIT behaviour and all six screens using v0.8.3.
 - Confirm the v0.8.3 signed release updates the user's installed v0.8.2 app in place without removing local journal data.
+
+
+## Stage 4.2 — Coordinated market-data refresh and recovery
+
+Implemented in the Stage 4.2 candidate branch:
+- Added a single-flight request coordinator. Concurrent requests for the same spot endpoint, candle timeframe or identical chart endpoint share one in-flight network operation; completed results are not cached, so later scheduled refreshes still fetch new data.
+- H1 and H4 use the same public hourly chart endpoint. The endpoint-level coordinator coalesces their overlapping request, while H4 continues to be aggregated locally from validated hourly candles.
+- Removed the separate M5 refresh path. Startup, manual refresh and the five-minute scheduler now use one coordinated six-timeframe refresh, which also updates the M5 outlook/chart state. The duplicate ten-minute multi-timeframe loop was removed.
+- Spot quotes remain refreshed every 60 seconds. Core timeframe data is refreshed together every five minutes and on demand.
+- Added bounded retries: up to three total attempts for transient connection/timeout/DNS failures and HTTP 408, 425, 429 or 5xx responses. Backoff is bounded at 350 ms and 900 ms before the second and third attempts. Permanent 4xx responses and invalid provider payloads are not retried.
+- Disabled HTTP response caching and send Cache-Control: no-cache so a successful HTTP response is not automatically treated as a fresh market snapshot.
+- Added monotonically increasing request generations for spot, chart and each candle timeframe. A response is applied only while its generation is current; a slower earlier response cannot overwrite a result from a newer refresh. The generation is checked again after background quantitative analysis before signal/confluence state is updated.
+- On a failed timeframe request, the app retains any prior candles only as historical context. Existing freshness and signal qualification gates remain responsible for suppressing stale data; a failed refresh never turns old candles into fresh data.
+- Candle age now advances from the time the snapshot was measured. The DATA QUALITY badge transitions dynamically from RECENT to DELAYED to STALE without requiring another network response.
+- Added regression tests for concurrent request coalescing, retry cleanup after failures, latest-request generation handling, retryable/permanent HTTP classes, bounded backoff, and live candle-age/freshness transitions.
+- Preserved the six existing screens, local paper journal, calculators, statistics, Forex Factory news section, app identity com.goldai.mobile, persistent signing configuration and analysis-only / no-broker-execution architecture.
+- Version candidate: Gold AI v0.8.4, version code 13. The GitHub Actions workflow now runs tests and produces debug/release/source artifacts for pull requests as well as main-branch builds.
+
+Verification status:
+- The Stage 4.2 branch is prepared for the pull-request CI run. Do not treat the candidate as released until the unit tests, debug APK, signed release APK and source ZIP all complete successfully.
+- This stage improves public-feed request reliability; it does not add broker tick data, 24/7 Android background execution, live trading, or the missing 28-feature model. The connected repository still needs that separate model source/artifact before any claim of 28-feature model integration can be made.
+
 
 ## Not yet implemented
 - The original 28-feature quant-vector/model layer referenced in earlier project requirements; no corresponding source module or model artifact is present in the connected repository's main branch.
