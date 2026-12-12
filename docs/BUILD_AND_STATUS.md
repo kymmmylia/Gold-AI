@@ -3,9 +3,9 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.9.6 (Stage 4.14 candidate)
-- Version code: 25
-- Previous candidate: 0.9.5 (versionCode 24)
+- Version: 0.9.7 (Stage 4.15 candidate)
+- Version code: 26
+- Previous candidate: 0.9.6 (versionCode 25)
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
@@ -345,3 +345,16 @@ Verification status:
 - Adds deterministic codec and validation tests for legacy JSON compatibility, malformed documents, invalid rows, duplicate IDs and invalid trade geometry.
 - Candidate identity: Gold AI v0.9.6, versionCode 25, Stage 4.14, package `com.goldai.mobile`.
 - The stage remains a candidate until CI and the later comprehensive physical-device audit pass. No broker execution, live orders or changes to Gold Quant AI are included.
+
+
+## Stage 4.15 — Paper journal backup and restore (v0.9.7, Build 26 candidate)
+
+- Adds Android Storage Access Framework Save As and Open Document flows; no broad storage permission is requested.
+- Exports a versioned JSON envelope with Gold AI format ID, schema version, app/package identity, export timestamp, record count and paper-journal entries.
+- Imports the versioned envelope and the earlier raw JSON-array journal format.
+- Enforces a 2 MB file limit, a 5,000-record limit, required backup metadata, record-count consistency and the existing JournalIntegrity validation rules.
+- Rejects unsupported package/schema versions, malformed documents, invalid rows and duplicate IDs within an imported backup.
+- Merges rather than replaces: exact duplicate records are skipped, conflicting IDs are reassigned, existing journal rows remain untouched, and the merged result is persisted synchronously before success is reported.
+- Adds tests for versioned backup round-trip, legacy JSON-array compatibility, unsupported metadata, malformed rows, duplicate records, conflicting IDs and maximum record count.
+- Candidate identity: Gold AI v0.9.7, versionCode 26, Stage 4.15, package `com.goldai.mobile`.
+- Analysis/paper-only safeguards and the later comprehensive physical-device audit requirement remain unchanged.
