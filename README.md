@@ -11,7 +11,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 ## Current candidate — Stage 4.16 (v0.9.8, Build 27)
 
 - Adds a per-feed circuit breaker for public spot, each candle timeframe and the economic calendar.
-- Opens a feed circuit after three consecutive failed refresh cycles, after each cycle has already exhausted the existing bounded transient retry policy.
+- Opens a feed circuit after three consecutive failed refresh cycles, after each cycle has already exhausted the existing bounded transient retry policy. Circuit state is in-memory for the current app process and resets after process restart.
 - Applies progressive 90-second, 180-second and maximum 300-second cooldowns; only one half-open recovery probe is permitted at a time.
 - Successful recovery resets the affected feed circuit; spot, candle and calendar failures are isolated from each other.
 - Surfaces a clear recovery/cooldown explanation in the existing Live Feed Integrity card when the selected chart or multi-timeframe feed is paused.
@@ -19,16 +19,6 @@ Android-first XAUUSD market-analysis and paper-research app.
 - Preserves public XAUS / Forex Factory providers, freshness gates, WAIT-on-unverified safeguards, all six screens, local journal, package identity, persistent release signing and paper-only/no-broker-execution architecture.
 
 ## Previous candidate — Stage 4.15 (v0.9.7, Build 26)
-
-- Adds Android system Save As and file-picker workflows for portable JSON paper-journal backups without broad storage permission.
-- Exports a versioned Gold AI journal backup containing app/package identity, schema version, export timestamp, record count, validated paper-trade records and a SHA-256 integrity checksum.
-- Imports both the versioned backup format and the earlier raw journal JSON-array format.
-- Rejects unsupported app/package or schema versions, oversized files, invalid rows, duplicate IDs, mismatched counts and changed/corrupted backup contents using a SHA-256 checksum.
-- Merges imported records into the existing journal; existing records are never deleted. Exact duplicate records are skipped and conflicting IDs are reassigned safely.
-- Adds regression tests for versioned export/import, legacy-array import, invalid metadata, malformed records, duplicate detection and ID-collision handling.
-- Preserves Gold AI package identity, persistent release signing, local journal storage, all six screens and analysis-only / no-broker-execution safeguards. Physical-device acceptance remains deferred to the later comprehensive audit.
-
-## Previous candidate — Stage 4.14 (v0.9.6, Build 25)
 
 - Adds Android system Save As and file-picker workflows for portable JSON paper-journal backups without broad storage permission.
 - Exports a versioned Gold AI journal backup containing app/package identity, schema version, export timestamp, record count, validated paper-trade records and a SHA-256 integrity checksum.
