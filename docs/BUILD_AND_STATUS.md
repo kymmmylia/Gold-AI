@@ -327,6 +327,7 @@ Limitations retained:
 - Preserves existing signal qualification rules, historical replay logic, all six screens, paper journal, package ID `com.goldai.mobile`, persistent release signing, in-place update compatibility, analysis-only mode and no broker order execution.
 
 Verification status:
-- Automated unit tests, debug APK, signed release APK and complete source ZIP packaging are pending for this candidate.
+- GitHub Actions run #164 (`48984999340`) completed successfully on commit `bd468eb796920b9de8ff4e00e6fb558ca5cf39ac`.
+- Passed the complete regression test suite, debug APK build, signed release APK build, persistent signing-key preparation, debug/release artifact uploads and full source ZIP packaging.
 - Physical-device acceptance is still required for chart responsiveness, navigation, News refresh, Stats and journal persistence, and in-place update from v0.9.4 Build 23.
 - This stage does not add broker execution, broker tick/bid-ask data or guaranteed 24/7 background operation.
