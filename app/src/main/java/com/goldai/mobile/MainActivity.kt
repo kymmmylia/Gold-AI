@@ -443,7 +443,7 @@ private fun GoldAiApp() {
     }
 
     LaunchedEffect(
-        executionProfile.newsFilterEnabled,
+        executionProfile,
         multiTimeframeCandles,
         confluence,
         newsEvents,
