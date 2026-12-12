@@ -1004,6 +1004,15 @@ private fun QualifiedSignalCard(
                     Modifier.weight(1f)
                 )
             }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                MiniMetric("REGIME BIAS", snapshot.guardrails.marketRegime.bias.label.uppercase(), Modifier.weight(1f))
+                MiniMetric(
+                    "BODY DOMINANCE",
+                    snapshot.guardrails.marketRegime.bodyDominance?.let { String.format(Locale.US, "%.0f%%", it * 100.0) } ?: "—",
+                    Modifier.weight(1f)
+                )
+                MiniMetric("SAMPLE", snapshot.guardrails.marketRegime.sampleSize.toString(), Modifier.weight(1f))
+            }
             Text(snapshot.guardrails.marketRegime.reason, color = Muted, fontSize = 7.sp)
             Text("EXECUTION & NEWS GUARDRAILS", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 8.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
