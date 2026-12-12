@@ -157,6 +157,7 @@ private fun GoldAiApp() {
         mutableStateOf(ExecutionCostProfileRepository.load(context))
     }
     var journalEntries by remember { mutableStateOf(JournalRepository.load(context)) }
+    var journalRecoveryAvailable by remember { mutableStateOf(JournalRepository.hasRecoveryBackup(context)) }
     var quoteLoading by remember { mutableStateOf(false) }
     var chartLoading by remember { mutableStateOf(false) }
     var newsLoading by remember { mutableStateOf(false) }
@@ -674,6 +675,7 @@ private fun GoldAiApp() {
                     )
                     "Tools" -> ToolsScreen(
                         journalEntries = journalEntries,
+                        journalRecoveryAvailable = journalRecoveryAvailable,
                         onJournalChanged = { journalEntries = it },
                         executionProfile = executionProfile,
                         onExecutionProfileChanged = { updated ->
@@ -1828,6 +1830,7 @@ private fun CandleChart(candles: List<PriceCandle>, zones: List<PriceZone>) {
 @Composable
 private fun ToolsScreen(
     journalEntries: List<PaperTrade>,
+    journalRecoveryAvailable: Boolean,
     onJournalChanged: (List<PaperTrade>) -> Unit,
     executionProfile: ExecutionCostProfile,
     onExecutionProfileChanged: (ExecutionCostProfile) -> Unit,
@@ -1889,7 +1892,7 @@ private fun ToolsScreen(
                 "Risk Calculator" -> RiskCalculatorTool()
                 "Pip Value" -> PipValueTool()
                 "R:R Calculator" -> RewardRiskTool()
-                "Trade Journal" -> JournalTool(journalEntries, onJournalChanged)
+                "Trade Journal" -> JournalTool(journalEntries, onJournalChanged, journalRecoveryAvailable)
                 "Execution Profile" -> ExecutionProfileTool(executionProfile, onExecutionProfileChanged)
             }
         }
@@ -2116,7 +2119,11 @@ private fun RewardRiskTool() {
 }
 
 @Composable
-private fun JournalTool(entries: List<PaperTrade>, onChanged: (List<PaperTrade>) -> Unit) {
+private fun JournalTool(
+    entries: List<PaperTrade>,
+    onChanged: (List<PaperTrade>) -> Unit,
+    recoveryAvailable: Boolean
+) {
     val context = LocalContext.current
     var side by remember { mutableStateOf("BUY") }
     var timeframe by remember { mutableStateOf("M5") }
@@ -2124,6 +2131,18 @@ private fun JournalTool(entries: List<PaperTrade>, onChanged: (List<PaperTrade>)
     var stop by remember { mutableStateOf("") }
     var target by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
+    if (recoveryAvailable) {
+        CardSurface {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("JOURNAL RECOVERY COPY RETAINED", color = Warning, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                Text(
+                    "Some older journal records could not be fully read. The original journal data has been retained locally for recovery. Do not clear app storage.",
+                    color = Muted,
+                    fontSize = 9.sp
+                )
+            }
+        }
+    }
     CardSurface {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("NEW PAPER TRADE", color = Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -2142,7 +2161,8 @@ private fun JournalTool(entries: List<PaperTrade>, onChanged: (List<PaperTrade>)
                     val e = number(entry)
                     val s = number(stop)
                     val t = number(target)
-                    val valid = e > 0 && s > 0 && t > 0 &&
+                    val valid = e.isFinite() && s.isFinite() && t.isFinite() &&
+                        e > 0 && s > 0 && t > 0 &&
                         if (side == "BUY") s < e && t > e else s > e && t < e
                     if (!valid) {
                         message = "Check prices: BUY requires SL below entry and TP above; SELL is the reverse."

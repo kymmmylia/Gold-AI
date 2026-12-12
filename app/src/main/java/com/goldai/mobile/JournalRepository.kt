@@ -1,8 +1,6 @@
 package com.goldai.mobile
 
 import android.content.Context
-import org.json.JSONArray
-import org.json.JSONObject
 
 internal data class PaperTrade(
     val id: Long,
@@ -26,68 +24,83 @@ internal data class PaperTrade(
 internal object JournalRepository {
     private const val PREFS = "gold_ai_paper_journal"
     private const val KEY_ENTRIES = "entries"
+    private const val KEY_RECOVERY_BACKUP = "entries_recovery_backup"
 
-    fun load(context: Context): List<PaperTrade> {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_ENTRIES, "[]") ?: "[]"
-        return runCatching {
-            val array = JSONArray(raw)
-            buildList {
-                for (i in 0 until array.length()) {
-                    val item = array.optJSONObject(i) ?: continue
-                    val trade = PaperTrade(
-                        id = item.optLong("id"),
-                        side = item.optString("side", "BUY"),
-                        timeframe = item.optString("timeframe", "M5"),
-                        entry = item.optDouble("entry", Double.NaN),
-                        stopLoss = item.optDouble("stopLoss", Double.NaN),
-                        takeProfit = item.optDouble("takeProfit", Double.NaN),
-                        createdAt = item.optLong("createdAt"),
-                        outcome = item.optString("outcome", "OPEN")
-                    )
-                    if (
-                        trade.id > 0L && trade.entry.isFinite() && trade.stopLoss.isFinite() &&
-                        trade.takeProfit.isFinite() && trade.entry > 0.0 &&
-                        trade.stopLoss > 0.0 && trade.takeProfit > 0.0
-                    ) add(trade)
+    // Serialize read/modify/write operations so two quick journal actions cannot
+    // overwrite one another with snapshots loaded at different times.
+    private val lock = Any()
+
+    fun load(context: Context): List<PaperTrade> = synchronized(lock) {
+        loadLocked(context)
+    }
+
+    fun hasRecoveryBackup(context: Context): Boolean = synchronized(lock) {
+        preferences(context).contains(KEY_RECOVERY_BACKUP)
+    }
+
+    fun add(context: Context, trade: PaperTrade): List<PaperTrade> = synchronized(lock) {
+        require(trade.outcome == "OPEN" && JournalIntegrity.isValidTrade(trade)) {
+            "The paper-trade record is invalid."
+        }
+        val current = loadLocked(context)
+        val safeTrade = trade.copy(id = JournalIntegrity.uniqueId(trade.id, current))
+        val updated = (current + safeTrade).sortedByDescending { it.createdAt }
+        saveLocked(context, updated)
+        updated
+    }
+
+    fun setOutcome(context: Context, id: Long, outcome: String): List<PaperTrade> =
+        synchronized(lock) {
+            val normalizedOutcome = outcome.trim().uppercase()
+            require(normalizedOutcome == "WIN" || normalizedOutcome == "LOSS")
+            val current = loadLocked(context)
+            var changed = false
+            val updated = current.map { trade ->
+                if (trade.id == id && trade.outcome == "OPEN") {
+                    changed = true
+                    trade.copy(outcome = normalizedOutcome)
+                } else {
+                    trade
                 }
             }.sortedByDescending { it.createdAt }
-        }.getOrDefault(emptyList())
-    }
-
-    fun add(context: Context, trade: PaperTrade): List<PaperTrade> {
-        val updated = (load(context) + trade).sortedByDescending { it.createdAt }
-        save(context, updated)
-        return updated
-    }
-
-    fun setOutcome(context: Context, id: Long, outcome: String): List<PaperTrade> {
-        require(outcome == "WIN" || outcome == "LOSS")
-        val updated = load(context).map {
-            if (it.id == id && it.outcome == "OPEN") it.copy(outcome = outcome) else it
-        }.sortedByDescending { it.createdAt }
-        save(context, updated)
-        return updated
-    }
-
-    private fun save(context: Context, trades: List<PaperTrade>) {
-        val array = JSONArray()
-        trades.forEach { trade ->
-            array.put(
-                JSONObject()
-                    .put("id", trade.id)
-                    .put("side", trade.side)
-                    .put("timeframe", trade.timeframe)
-                    .put("entry", trade.entry)
-                    .put("stopLoss", trade.stopLoss)
-                    .put("takeProfit", trade.takeProfit)
-                    .put("createdAt", trade.createdAt)
-                    .put("outcome", trade.outcome)
-            )
+            if (changed) saveLocked(context, updated)
+            updated
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_ENTRIES, array.toString())
+
+    private fun loadLocked(context: Context): List<PaperTrade> {
+        val prefs = preferences(context)
+        val raw = prefs.getString(KEY_ENTRIES, "[]") ?: "[]"
+        val decoded = JournalIntegrity.decode(raw)
+
+        if (decoded.recoveryRequired) preserveRecoveryCopy(prefs, raw)
+
+        // Repair individually invalid/duplicate rows while retaining the original
+        // serialized payload in a separate key for later recovery.
+        if (!decoded.malformedDocument && decoded.recoveryRequired) {
+            prefs.edit()
+                .putString(KEY_ENTRIES, JournalIntegrity.encode(decoded.entries))
+                .apply()
+        }
+        // If the entire document is malformed, leave it untouched until a new
+        // valid write occurs; the original bytes have already been backed up.
+        return decoded.entries
+    }
+
+    private fun preserveRecoveryCopy(
+        prefs: android.content.SharedPreferences,
+        raw: String
+    ) {
+        if (!prefs.contains(KEY_RECOVERY_BACKUP)) {
+            prefs.edit().putString(KEY_RECOVERY_BACKUP, raw).apply()
+        }
+    }
+
+    private fun saveLocked(context: Context, trades: List<PaperTrade>) {
+        preferences(context).edit()
+            .putString(KEY_ENTRIES, JournalIntegrity.encode(trades))
             .apply()
     }
+
+    private fun preferences(context: Context) =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }
