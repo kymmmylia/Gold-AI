@@ -63,6 +63,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
@@ -112,6 +113,7 @@ private fun GoldAiApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val refreshCoordinator = remember { LatestRequestGate() }
+    val newsRefreshMutex = remember { Mutex() }
     var selectedTab by remember { mutableStateOf("Outlook") }
     var selectedTimeframe by remember { mutableStateOf("M5") }
     var quote by remember { mutableStateOf<SpotQuote?>(null) }
@@ -440,20 +442,27 @@ private fun GoldAiApp() {
     }
 
     suspend fun refreshNews() {
-        newsLoading = true
+        // Manual and scheduled refreshes share one serialized lane. This prevents
+        // an older request from racing a newer result or clearing its loading state.
+        newsRefreshMutex.lock()
         try {
-            val snapshot = withContext(Dispatchers.IO) { EconomicCalendarRepository.fetchSnapshot() }
-            newsEvents = snapshot.events
-            newsFetchedAtEpochMillis = snapshot.fetchedAtEpochMillis
-            newsLastSuccessfulFetchedAtEpochMillis = snapshot.fetchedAtEpochMillis
-            newsError = null
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            newsError = error.message ?: "Economic calendar is unavailable."
-            newsFetchedAtEpochMillis = null
+            newsLoading = true
+            try {
+                val snapshot = withContext(Dispatchers.IO) { EconomicCalendarRepository.fetchSnapshot() }
+                newsEvents = snapshot.events
+                newsFetchedAtEpochMillis = snapshot.fetchedAtEpochMillis
+                newsLastSuccessfulFetchedAtEpochMillis = snapshot.fetchedAtEpochMillis
+                newsError = null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                newsError = error.message ?: "Economic calendar is unavailable."
+                newsFetchedAtEpochMillis = null
+            } finally {
+                newsLoading = false
+            }
         } finally {
-            newsLoading = false
+            newsRefreshMutex.unlock()
         }
     }
 
