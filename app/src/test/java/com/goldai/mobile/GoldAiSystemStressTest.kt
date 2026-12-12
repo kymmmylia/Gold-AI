@@ -106,7 +106,7 @@ class GoldAiSystemStressTest {
 
         assertEquals(QualifiedSignalSide.WAIT, result.side)
         assertEquals(MarketRegime.INSUFFICIENT_DATA, result.guardrails.marketRegime.regime)
-        assertEquals(ExecutionCostStatus.UNAVAILABLE, result.guardrails.executionCostStatus)
+        assertEquals(ExecutionCostStatus.INVALID, result.guardrails.executionCostStatus)
         assertEquals(NewsRiskStatus.FEED_UNAVAILABLE, result.guardrails.newsRiskStatus)
     }
 }
