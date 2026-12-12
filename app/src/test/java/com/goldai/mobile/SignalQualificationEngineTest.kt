@@ -127,10 +127,46 @@ class SignalQualificationEngineTest {
     )
 
     @Test
+    fun structuralStopDistanceMustStayWithinRecentRangeEnvelope() {
+        assertTrue(SignalQualificationEngine.isAcceptableStopDistance(8.0, 1.0))
+        assertFalse(SignalQualificationEngine.isAcceptableStopDistance(8.01, 1.0))
+        assertTrue(SignalQualificationEngine.isAcceptableStopDistance(0.50, 0.0))
+        assertFalse(SignalQualificationEngine.isAcceptableStopDistance(0.51, 0.0))
+    }
+
+    @Test
+    fun incompleteMultiTimeframeContextCannotGenerateDirectionalSignal() {
+        val now = 1_700_000_000L
+        val m5 = (0 until 100).map { index ->
+            val close = 2_300.0 + index * 0.10
+            candle(
+                timestamp = now - (100L - index) * MarketTimeframe.M5.intervalSeconds,
+                open = close - 0.02,
+                high = close + 0.10,
+                low = close - 0.10,
+                close = close
+            )
+        }
+        val confluence = MultiTimeframeConfluenceEngine.analyze(emptyMap(), now)
+
+        val result = SignalQualificationEngine.evaluate(
+            candlesByTimeframe = mapOf("M5" to m5),
+            confluence = confluence,
+            nowEpochSeconds = now
+        )
+
+        assertEquals(QualifiedSignalSide.WAIT, result.side)
+        assertNull(result.entryPrice)
+        assertNull(result.stopLoss)
+        assertNull(result.takeProfit)
+    }
+
+    @Test
     fun qualifiedSignalRemainsValidAtTheFreshnessBoundary() {
         val now = 10_000L
+        val maximumAge = MarketTimeframe.M5.recentAfterSeconds - MarketTimeframe.M5.intervalSeconds
         val result = SignalQualificationEngine.expireIfStale(
-            qualifiedSnapshot(now - MarketTimeframe.M5.recentAfterSeconds),
+            qualifiedSnapshot(now - maximumAge),
             now
         )
 
@@ -142,7 +178,7 @@ class SignalQualificationEngineTest {
     fun qualifiedSignalExpiresImmediatelyAfterFreshnessBoundary() {
         val now = 10_000L
         val result = SignalQualificationEngine.expireIfStale(
-            qualifiedSnapshot(now - MarketTimeframe.M5.recentAfterSeconds - 1L),
+            qualifiedSnapshot(now - (MarketTimeframe.M5.recentAfterSeconds - MarketTimeframe.M5.intervalSeconds) - 1L),
             now
         )
 
