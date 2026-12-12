@@ -110,6 +110,7 @@ class MainActivity : ComponentActivity() {
 private fun GoldAiApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val refreshCoordinator = remember { LatestRequestGate() }
     var selectedTab by remember { mutableStateOf("Outlook") }
     var selectedTimeframe by remember { mutableStateOf("M5") }
     var quote by remember { mutableStateOf<SpotQuote?>(null) }
@@ -147,127 +148,191 @@ private fun GoldAiApp() {
     }
 
     suspend fun refreshQuote() {
+        val generation = refreshCoordinator.begin("spot")
         quoteLoading = true
         try {
-            quote = withContext(Dispatchers.IO) { MarketDataRepository.fetchSpotQuote() }
+            val refreshed = withContext(Dispatchers.IO) { MarketDataRepository.fetchSpotQuote() }
+            if (!refreshCoordinator.isLatest("spot", generation)) return
+            quote = refreshed
             quoteError = null
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            quoteError = error.message ?: "Unable to connect to the public gold-price feed."
+            if (refreshCoordinator.isLatest("spot", generation)) {
+                quoteError = error.message ?: "Unable to connect to the public gold-price feed."
+            }
         } finally {
-            quoteLoading = false
-        }
-    }
-
-    suspend fun refreshM5() {
-        try {
-            val snapshot = withContext(Dispatchers.IO) { MarketDataRepository.fetchCandleSnapshot("M5") }
-            m5Candles = snapshot.candles
-            m5Quality = snapshot.quality
-            if (multiTimeframeCandles.isNotEmpty()) {
-                val refreshedTimeframes = multiTimeframeCandles + ("M5" to snapshot.candles)
-                multiTimeframeCandles = refreshedTimeframes
-                val analysis = withContext(Dispatchers.Default) {
-                    val currentConfluence = MultiTimeframeConfluenceEngine.analyze(refreshedTimeframes)
-                    val currentSignal = SignalQualificationEngine.evaluate(refreshedTimeframes, currentConfluence)
-                    currentConfluence to currentSignal
-                }
-                confluence = analysis.first
-                qualifiedSignal = analysis.second
-            }
-            if (selectedTimeframe == "M5") {
-                chartCandles = snapshot.candles
-                chartQuality = snapshot.quality
-                chartError = if (snapshot.candles.isEmpty()) "No 5-minute candles were returned." else null
-            }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            qualifiedSignal = qualifiedSignal.copy(
-                side = QualifiedSignalSide.WAIT,
-                entryPrice = null,
-                stopLoss = null,
-                takeProfit = null,
-                riskReward = null,
-                targetMethod = null,
-                reason = "The latest M5 candle refresh failed. The previous directional setup has been invalidated until fresh completed data is available."
-            )
-            if (selectedTimeframe == "M5") chartError = error.message ?: "Chart request failed."
+            if (refreshCoordinator.isLatest("spot", generation)) quoteLoading = false
         }
     }
 
     suspend fun refreshChart(timeframe: String) {
-        if (timeframe == "M5" && m5Candles.isNotEmpty()) {
-            chartCandles = m5Candles
-            chartQuality = m5Quality
+        val chartKey = "chart:$timeframe"
+        val chartGeneration = refreshCoordinator.begin(chartKey)
+        val cachedCandles = multiTimeframeCandles[timeframe]?.takeIf { it.isNotEmpty() }
+            ?: if (timeframe == "M5") m5Candles.takeIf { it.isNotEmpty() } else null
+
+        if (cachedCandles != null) {
+            chartCandles = cachedCandles
+            chartQuality = QuantDataPipeline.prepare(cachedCandles, timeframe).quality
             chartError = null
+            chartLoading = false
             return
         }
+
+        val candleKey = "candles:$timeframe"
+        val candleGeneration = refreshCoordinator.begin(candleKey)
         chartLoading = true
         try {
-            val snapshot = withContext(Dispatchers.IO) { MarketDataRepository.fetchCandleSnapshot(timeframe) }
+            val snapshot = withContext(Dispatchers.IO) {
+                MarketDataRepository.fetchCandleSnapshot(timeframe)
+            }
+            if (
+                !refreshCoordinator.isLatest(chartKey, chartGeneration) ||
+                !refreshCoordinator.isLatest(candleKey, candleGeneration)
+            ) return
+
             chartCandles = snapshot.candles
             chartQuality = snapshot.quality
-            chartError = if (snapshot.candles.isEmpty()) "The provider returned no candles for $timeframe." else null
+            chartError = if (snapshot.candles.isEmpty()) {
+                "The provider returned no candles for $timeframe."
+            } else {
+                null
+            }
+
+            if (snapshot.candles.isNotEmpty()) {
+                val updatedCandles = multiTimeframeCandles + (timeframe to snapshot.candles)
+                multiTimeframeCandles = updatedCandles
+                if (timeframe == "M5") {
+                    m5Candles = snapshot.candles
+                    m5Quality = snapshot.quality
+                }
+                val analysis = withContext(Dispatchers.Default) {
+                    val nextConfluence = MultiTimeframeConfluenceEngine.analyze(updatedCandles)
+                    val nextSignal = SignalQualificationEngine.evaluate(updatedCandles, nextConfluence)
+                    nextConfluence to nextSignal
+                }
+                confluence = analysis.first
+                qualifiedSignal = analysis.second
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            chartError = error.message ?: "Unable to load $timeframe chart data."
+            if (
+                refreshCoordinator.isLatest(chartKey, chartGeneration) &&
+                refreshCoordinator.isLatest(candleKey, candleGeneration)
+            ) {
+                chartError = error.message ?: "Unable to load $timeframe chart data."
+            }
         } finally {
-            chartLoading = false
+            if (
+                refreshCoordinator.isLatest(chartKey, chartGeneration) &&
+                refreshCoordinator.isLatest(candleKey, candleGeneration)
+            ) chartLoading = false
         }
     }
 
     suspend fun refreshMultiTimeframe() {
+        val groupGeneration = refreshCoordinator.begin("multi-timeframe")
         multiTimeframeLoading = true
+        val codes = listOf("H4", "H1", "M30", "M15", "M5", "M1")
+        val candleGenerations = codes.associateWith { code ->
+            refreshCoordinator.begin("candles:$code")
+        }
+
         try {
-            val codes = listOf("H4", "H1", "M30", "M15", "M5", "M1")
             val results = coroutineScope {
                 codes.map { code ->
                     async(Dispatchers.IO) {
                         val result = try {
-                            MarketDataRepository.fetchCandleSnapshot(code).candles to null
+                            MarketDataRepository.fetchCandleSnapshot(code) to null
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (error: Exception) {
-                            emptyList<PriceCandle>() to (error.message ?: "Reference data unavailable")
+                            null to (error.message ?: "Reference data unavailable")
                         }
-                        code to result
+                        Triple(code, candleGenerations.getValue(code), result)
                     }
                 }.awaitAll()
             }
-            val refreshedCandles = results.associate { (code, result) -> code to result.first }
-            multiTimeframeCandles = refreshedCandles
+
+            if (!refreshCoordinator.isLatest("multi-timeframe", groupGeneration)) return
+
+            val updatedCandles = multiTimeframeCandles.toMutableMap()
+            val acceptedResults = results.filter { (code, generation, _) ->
+                refreshCoordinator.isLatest("candles:$code", generation)
+            }
+            acceptedResults.forEach { (code, _, result) ->
+                result.first?.let { snapshot ->
+                    if (snapshot.candles.isNotEmpty()) updatedCandles[code] = snapshot.candles
+                }
+            }
+            val mergedCandles = updatedCandles.toMap()
+            multiTimeframeCandles = mergedCandles
+
+            acceptedResults.firstOrNull { it.first == "M5" }?.third?.first?.let { snapshot ->
+                if (snapshot.candles.isNotEmpty()) {
+                    m5Candles = snapshot.candles
+                    m5Quality = snapshot.quality
+                }
+            }
+
+            acceptedResults.firstOrNull { it.first == selectedTimeframe }?.third?.first?.let { snapshot ->
+                refreshCoordinator.begin("chart:$selectedTimeframe")
+                chartCandles = snapshot.candles
+                chartQuality = snapshot.quality
+                chartError = if (snapshot.candles.isEmpty()) {
+                    "No $selectedTimeframe candles were returned."
+                } else {
+                    null
+                }
+            } ?: mergedCandles[selectedTimeframe]?.takeIf { it.isNotEmpty() }?.let { cached ->
+                chartCandles = cached
+                chartQuality = QuantDataPipeline.prepare(cached, selectedTimeframe).quality
+                chartError = null
+            }
+
             val analysis = withContext(Dispatchers.Default) {
-                val snapshot = MultiTimeframeConfluenceEngine.analyze(refreshedCandles)
-                val signal = SignalQualificationEngine.evaluate(refreshedCandles, snapshot)
+                val snapshot = MultiTimeframeConfluenceEngine.analyze(mergedCandles)
+                val signal = SignalQualificationEngine.evaluate(mergedCandles, snapshot)
                 val validation = SignalQualificationEngine.replayHistorical(
-                    refreshedCandles,
+                    mergedCandles,
                     maxEvaluationPoints = 36
                 )
                 Triple(snapshot, signal, validation)
             }
+            if (!refreshCoordinator.isLatest("multi-timeframe", groupGeneration)) return
+
             confluence = analysis.first
             qualifiedSignal = analysis.second
             historicalValidation = analysis.third
-            val missing = results.filter { it.second.first.isEmpty() }.map { it.first }
-            multiTimeframeError = if (missing.isEmpty()) null else "Reference candles unavailable for: ${missing.joinToString(", ")}."
+
+            val failed = results.filter { it.third.first == null || it.third.first?.candles?.isEmpty() == true }
+                .map { it.first }
+            multiTimeframeError = if (failed.isEmpty()) {
+                null
+            } else {
+                "Latest refresh unavailable for: \${failed.joinToString(", ")}. Previous candles are retained only as historical context and are still freshness-gated."
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            multiTimeframeError = error.message ?: "Unable to refresh multi-timeframe reference data."
-            qualifiedSignal = qualifiedSignal.copy(
-                side = QualifiedSignalSide.WAIT,
-                entryPrice = null,
-                stopLoss = null,
-                takeProfit = null,
-                riskReward = null,
-                targetMethod = null,
-                reason = "The latest multi-timeframe refresh failed. The previous directional setup has been invalidated until all required reference candles are refreshed."
-            )
+            if (refreshCoordinator.isLatest("multi-timeframe", groupGeneration)) {
+                multiTimeframeError = error.message ?: "Unable to refresh multi-timeframe reference data."
+                qualifiedSignal = qualifiedSignal.copy(
+                    side = QualifiedSignalSide.WAIT,
+                    entryPrice = null,
+                    stopLoss = null,
+                    takeProfit = null,
+                    riskReward = null,
+                    targetMethod = null,
+                    reason = "The latest multi-timeframe refresh failed. The previous directional setup has been invalidated until all required reference candles are refreshed."
+                )
+            }
         } finally {
-            multiTimeframeLoading = false
+            if (refreshCoordinator.isLatest("multi-timeframe", groupGeneration)) {
+                multiTimeframeLoading = false
+            }
         }
     }
 
@@ -296,7 +361,6 @@ private fun GoldAiApp() {
 
     LaunchedEffect(Unit) {
         refreshQuote()
-        refreshM5()
         refreshMultiTimeframe()
         while (isActive) {
             delay(60_000L)
@@ -318,14 +382,6 @@ private fun GoldAiApp() {
     LaunchedEffect(Unit) {
         while (isActive) {
             delay(5 * 60_000L)
-            refreshM5()
-            if (selectedTimeframe != "M5") refreshChart(selectedTimeframe)
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        while (isActive) {
-            delay(10 * 60_000L)
             refreshMultiTimeframe()
         }
     }
@@ -365,7 +421,7 @@ private fun GoldAiApp() {
                         quoteAgeSeconds = quoteAgeSeconds,
                         candles = m5Candles,
                         quality = m5Quality,
-                        onRefresh = { scope.launch { refreshQuote(); refreshM5() } },
+                        onRefresh = { scope.launch { refreshQuote(); refreshMultiTimeframe() } },
                         onSignals = { selectedTab = "Signals" }
                     )
                     "Signals" -> SignalsScreen(
@@ -391,7 +447,7 @@ private fun GoldAiApp() {
                         isLoading = chartLoading,
                         error = chartError,
                         onTimeframe = { selectedTimeframe = it },
-                        onRefresh = { scope.launch { refreshQuote(); refreshChart(selectedTimeframe) } },
+                        onRefresh = { scope.launch { refreshQuote(); refreshMultiTimeframe() } },
                         confluence = confluence,
                         confluenceLoading = multiTimeframeLoading,
                         confluenceError = multiTimeframeError,
@@ -1137,7 +1193,7 @@ private fun DataQualityCard(quality: CandleDataQuality?) {
                     MiniMetric("POTENTIAL GAPS", quality.potentialMissingCandles.toString(), Modifier.weight(1f))
                 }
                 Text(
-                    "Last candle timestamp age: ${formatAge(quality.lastCandleAgeSeconds)}  •  Duplicates consolidated: ${quality.duplicateSourceCandles}",
+                    "Last candle timestamp age: ${formatAge(quality.ageAt(Instant.now().epochSecond))}  •  Duplicates consolidated: ${quality.duplicateSourceCandles}",
                     color = Muted,
                     fontSize = 8.sp
                 )
