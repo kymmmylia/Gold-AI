@@ -402,6 +402,42 @@ private fun GoldAiApp() {
         }
     }
 
+    LaunchedEffect(executionProfile, newsEvents, newsFetchedAtEpochMillis) {
+        val currentCandles = multiTimeframeCandles
+        if (currentCandles.isNotEmpty()) {
+            val analysis = withContext(Dispatchers.Default) {
+                val currentConfluence = MultiTimeframeConfluenceEngine.analyze(currentCandles)
+                val signal = SignalQualificationEngine.evaluate(
+                    candlesByTimeframe = currentCandles,
+                    confluence = currentConfluence,
+                    nowEpochSeconds = Instant.now().epochSecond,
+                    executionProfile = executionProfile,
+                    calendarEvents = newsEvents,
+                    calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis
+                )
+                val validation = SignalQualificationEngine.replayHistorical(
+                    candlesByTimeframe = currentCandles,
+                    maxEvaluationPoints = 36,
+                    executionProfile = executionProfile
+                )
+                Triple(currentConfluence, signal, validation)
+            }
+            confluence = analysis.first
+            qualifiedSignal = analysis.second
+            historicalValidation = analysis.third
+        }
+    }
+
+    LaunchedEffect(executionProfile.newsFilterEnabled) {
+        if (executionProfile.newsFilterEnabled) {
+            refreshNews()
+            while (isActive) {
+                delay(15 * 60_000L)
+                refreshNews()
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         while (isActive) {
             delay(5_000L)
@@ -419,7 +455,6 @@ private fun GoldAiApp() {
     LaunchedEffect(Unit) {
         refreshQuote()
         refreshMultiTimeframe()
-        if (executionProfile.newsFilterEnabled) refreshNews()
         while (isActive) {
             delay(60_000L)
             refreshQuote()
@@ -518,16 +553,6 @@ private fun GoldAiApp() {
                         onExecutionProfileChanged = { updated ->
                             executionProfile = updated
                             ExecutionCostProfileRepository.save(context, updated)
-                            val calendarAge = newsFetchedAtEpochMillis?.let {
-                                System.currentTimeMillis() - it
-                            }
-                            if (
-                                updated.newsFilterEnabled &&
-                                (calendarAge == null || calendarAge < 0L ||
-                                    calendarAge > ExecutionRiskEngine.MAX_CALENDAR_AGE_MILLIS)
-                            ) {
-                                scope.launch { refreshNews() }
-                            }
                         },
                         onOpenNews = { selectedTab = "News" }
                     )
