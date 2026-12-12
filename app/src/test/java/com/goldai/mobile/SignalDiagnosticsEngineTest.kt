@@ -114,6 +114,16 @@ class SignalDiagnosticsEngineTest {
         assertEquals(SignalDiagnosticStatus.BLOCKED, lowAgreement.checks.first { it.code == "agreement" }.status)
     }
 
+    @Test fun agreementIsNotMarkedPassedBeforeConfluenceIsReady() {
+        val trace = SignalDiagnosticsEngine.build(
+            signal(),
+            confluence(ready = false, agreement = 100)
+        )
+        val agreement = trace.checks.first { it.code == "agreement" }
+        assertEquals(SignalDiagnosticStatus.REVIEW, agreement.status)
+        assertTrue(agreement.detail.contains("provisional"))
+    }
+
     @Test fun volatilityAndExtensionGuardrailsAreReported() {
         val guards = signal().guardrails.copy(
             volatilityExpansionRatio = 3.0, volatilityExpansionBlocked = true,
