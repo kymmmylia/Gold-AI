@@ -72,6 +72,20 @@ class JournalBackupCodecTest {
     }
 
     @Test
+    fun rejectsBackupWhoseValidTradeValuesWereChangedAfterExport() {
+        val original = trade(350L, "BUY", "M5", 2_300.0, 2_290.0, 2_320.0, 4_500L, "OPEN")
+        val encoded = JournalBackupCodec.encode(listOf(original), exportedAtEpochMillis = 10_000L)
+        val tampered = JSONObject(encoded)
+        val entries = tampered.getJSONArray("entries")
+        entries.getJSONObject(0).put("entry", 2_301.0)
+        tampered.put("entries", entries)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            JournalBackupCodec.decode(tampered.toString())
+        }
+    }
+
+    @Test
     fun rejectsDuplicateIdsWithinBackup() {
         val one = trade(400L, "BUY", "M5", 2_300.0, 2_290.0, 2_320.0, 5_000L, "OPEN")
         val two = one.copy(entry = 2_400.0, stopLoss = 2_390.0, takeProfit = 2_420.0)
