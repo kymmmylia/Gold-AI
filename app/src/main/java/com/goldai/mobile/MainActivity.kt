@@ -893,7 +893,7 @@ private fun QualifiedSignalCard(
             HorizontalDivider(color = Border)
             Text("SIGNAL GUARDRAILS", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 8.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                MiniMetric("H4 / H1 MACRO", snapshot.guardrails.macroAlignment.name, Modifier.weight(1f))
+                MiniMetric("H4 / H1 MACRO", snapshot.guardrails.macroAlignment.name.replace("_", " "), Modifier.weight(1f))
                 MiniMetric("M30 / M15", "${snapshot.guardrails.midTimeframeConfirmations}/2", Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
