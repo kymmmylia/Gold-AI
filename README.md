@@ -122,9 +122,7 @@ All standard Android compilation is done with GitHub Actions; no laptop or paid 
 - Stage 3.3: displacement-confirmed FVGs, body-based candidate order blocks, zone lifecycle and chart overlays.
 - Stage 3.4: weighted H4/H1/M30/M15/M5 confluence with optional M1 refinement and conflict detection.
 - Stage 3.5: completed-M5 qualified signals, transparent scoring, structural SL/TP planning and out-of-sample OHLC replay.
-- Stage 3.6: continuously advancing quote age, automatic stale-signal WAIT, structural stop-distance cap and regression tests.
-- Stage 3.5: qualified price-action signals, structural risk planning and rolling historical replay are implemented.
-- Stage 3.6: quote/signal freshness safeguards, stop-distance rejection and regression tests are implemented; integrated CI release verification and final on-device retest remain.
+- Stage 3.6: quote/signal freshness safeguards, stop-distance rejection and regression tests. GitHub Actions run #107 passed the unit tests, debug APK, signed release APK and full source archive. Final on-device retest remains.
 - The current repository does not expose the originally specified separate 28-feature quant-vector/model artifact. The current seven-group signal layer is not a replacement for that missing model; it must be supplied or located before claiming 28-feature functionality.
 
 ## Release verification
