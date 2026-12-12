@@ -4,7 +4,7 @@
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
 - Version: 0.8.6 (Stage 4.4 released)
-- Version code: 14
+- Version code: 15
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
