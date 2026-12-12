@@ -89,6 +89,8 @@ internal object SignalQualificationEngine {
     private const val MINIMUM_RESOLVED_FOR_WIN_RATE = 30
     private const val DEFAULT_MAX_REPLAY_POINTS = 80
     private const val MINIMUM_STOP_DISTANCE = 0.05
+    private const val MINIMUM_MAX_STOP_DISTANCE = 0.50
+    private const val MAX_STOP_DISTANCE_RANGE_MULTIPLE = 8.0
     private const val FALLBACK_TARGET_R = 1.8
     private const val MINIMUM_TARGET_R = 1.5
 
@@ -324,7 +326,7 @@ internal object SignalQualificationEngine {
                 "Signal expired: the decision-candle timestamp is unavailable. Refresh market data."
             ageSeconds == null || ageSeconds < 0L ->
                 "Signal expired: the decision-candle timestamp is invalid or ahead of the device clock."
-            ageSeconds > MarketTimeframe.M5.recentAfterSeconds ->
+            ageSeconds > (MarketTimeframe.M5.recentAfterSeconds - MarketTimeframe.M5.intervalSeconds).coerceAtLeast(0L) ->
                 "Signal expired: its completed M5 candle is no longer recent. Refresh market data before evaluating another setup."
             else -> return snapshot
         }
@@ -503,6 +505,20 @@ internal object SignalQualificationEngine {
         return HistoricalTradeResult(HistoricalOutcome.EXPIRED, futureCandles.size)
     }
 
+    internal fun isAcceptableStopDistance(
+        riskDistance: Double,
+        averageRange: Double
+    ): Boolean {
+        if (!riskDistance.isFinite() || !averageRange.isFinite() ||
+            riskDistance <= 0.0 || averageRange < 0.0
+        ) return false
+        val maximumDistance = max(
+            MINIMUM_MAX_STOP_DISTANCE,
+            averageRange * MAX_STOP_DISTANCE_RANGE_MULTIPLE
+        )
+        return riskDistance <= maximumDistance
+    }
+
     private fun buildRiskPlan(
         side: QualifiedSignalSide,
         entry: Double,
@@ -529,7 +545,9 @@ internal object SignalQualificationEngine {
             QualifiedSignalSide.WAIT -> return null
         }
         val risk = abs(entry - stop)
-        if (!risk.isFinite() || risk < MINIMUM_STOP_DISTANCE) return null
+        if (!risk.isFinite() || risk < MINIMUM_STOP_DISTANCE ||
+            !isAcceptableStopDistance(risk, averageRange)
+        ) return null
 
         val liquidityTarget = when (side) {
             QualifiedSignalSide.BUY -> structure.liquidityPools
