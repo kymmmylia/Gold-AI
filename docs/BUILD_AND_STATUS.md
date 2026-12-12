@@ -147,7 +147,7 @@ Scope and limitations:
 - Automated tests cover quote-age progression, stale/future signal expiry, incomplete MTF context and structural stop-distance boundaries.
 - GitHub Actions run #111 passed the v0.8.2 unit-test task, debug APK build, signed release APK build and complete source archive. The persistent release-signing key preparation step also passed.
 - Release identity for the phone-audit patch is Gold AI v0.8.3, version code 12, application ID com.goldai.mobile. The existing application ID and persistent release signing configuration are retained.
-- v0.8.3 regression verification is pending its own CI run; do not treat the earlier v0.8.2 result as validation of these latest fixes.
+- GitHub Actions run #119 passed the v0.8.3 unit-test task, debug APK build, signed release APK build and complete source archive. The persistent release-signing key preparation step also passed.
 
 Remaining Stage 3.6 checks:
 - Device-side verification of signal refresh, stale-data WAIT behaviour and all six screens using v0.8.3.
