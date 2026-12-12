@@ -113,9 +113,9 @@ internal object ExecutionRiskEngine {
             grossRiskReward = grossRiskReward,
             netRiskReward = netRiskReward,
             reason = if (acceptable) {
-                "Estimated net R:R remains \${formatRatio(netRiskReward)} after round-trip costs."
+                "Estimated net R:R remains ${formatRatio(netRiskReward)} after round-trip costs."
             } else {
-                "Estimated net R:R is \${formatRatio(netRiskReward)}, below the \${formatRatio(MINIMUM_NET_RISK_REWARD)} minimum after round-trip costs."
+                "Estimated net R:R is ${formatRatio(netRiskReward)}, below the ${formatRatio(MINIMUM_NET_RISK_REWARD)} minimum after round-trip costs."
             }
         )
     }
@@ -164,7 +164,7 @@ internal object ExecutionRiskEngine {
                 status = NewsRiskStatus.BLACKOUT,
                 eventTitle = activeEvent.title,
                 minutesFromEvent = minutesFromEvent,
-                reason = "High-impact USD event window: \${activeEvent.title}. Avoid a new directional setup within 15 minutes before or after the scheduled event."
+                reason = "High-impact USD event window: ${activeEvent.title}. Avoid a new directional setup within 15 minutes before or after the scheduled event."
             )
         }
 
@@ -177,7 +177,7 @@ internal object ExecutionRiskEngine {
             eventTitle = nextEvent?.title,
             minutesFromEvent = minutesUntilNext,
             reason = if (nextEvent != null) {
-                "No high-impact event is inside the 15-minute blackout. Next listed event: \${nextEvent.title}."
+                "No high-impact event is inside the 15-minute blackout. Next listed event: ${nextEvent.title}."
             } else {
                 "No high-impact USD event is inside the blackout window in the current calendar snapshot."
             }
