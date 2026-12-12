@@ -17,13 +17,14 @@ import java.util.concurrent.atomic.AtomicLong
  */
 internal class SingleFlightRequestCoordinator<K : Any, V : Any> {
     private val inFlight = ConcurrentHashMap<K, FutureTask<V>>()
+    private val joinedRequests = AtomicLong(0L)
 
     fun execute(key: K, operation: () -> V): V {
         val candidate = FutureTask<V> { operation() }
         val existing = inFlight.putIfAbsent(key, candidate)
         val selected = existing ?: candidate
 
-        if (existing == null) selected.run()
+        if (existing == null) selected.run() else joinedRequests.incrementAndGet()
 
         try {
             return selected.get()
@@ -44,6 +45,7 @@ internal class SingleFlightRequestCoordinator<K : Any, V : Any> {
     }
 
     internal fun inFlightCount(): Int = inFlight.size
+    internal fun joinedRequestCount(): Long = joinedRequests.get()
 }
 
 /**
