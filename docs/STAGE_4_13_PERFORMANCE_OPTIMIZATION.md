@@ -50,7 +50,7 @@
 
 ## Verification
 
-- GitHub Actions run #164 (`48984999340`) passed the complete unit-test, debug APK, signed release APK, persistent signing-key preparation and full source ZIP packaging pipeline.
+- GitHub Actions run #171 (`48985787472`) passed the complete unit-test, debug APK, signed release APK, persistent signing-key preparation and full source ZIP packaging pipeline.
+- The release APK passed `apksigner verify`, ZIP alignment validation and an explicit check for package `com.goldai.mobile`, versionCode 24 and versionName 0.9.5.
 - The signed release APK and complete source archive were uploaded as workflow artifacts.
-- An explicit APK signature, ZIP alignment and package/version metadata verification step has been added to the final Stage 4.13 build workflow; its run result is pending.
 - Physical-device checks remain required before final release acceptance, including in-place update from v0.9.4 Build 23 and confirmation that the local paper journal and settings remain intact.
