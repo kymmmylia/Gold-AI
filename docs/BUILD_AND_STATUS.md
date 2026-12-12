@@ -3,14 +3,24 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.9.8 (Stage 4.16 candidate)
-- Version code: 27
-- Previous candidate: 0.9.7 (versionCode 26)
+- Version: 0.9.9 (Stage 4.17 candidate)
+- Version code: 28
+- Previous candidate: 0.9.8 (versionCode 27)
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
 
-## Stage 4.16 — Market feed recovery protection (v0.9.8, Build 27 candidate)
+## Stage 4.17 — Advanced signal diagnostics (v0.9.9, Build 28 candidate)
+
+- Adds a deterministic explanation layer on top of the existing signal and confluence snapshots. BUY/SELL/WAIT rules, score weights, qualification thresholds, candle providers and risk-planning logic are not changed.
+- Displays final decision, candidate direction, score, exact primary decision reason and timestamp of the completed M5 decision candle.
+- Adds explicit checks for required core-timeframe readiness/freshness, multi-timeframe conflict, candidate direction, H4/H1 macro alignment, M30/M15 confirmation, 65% agreement threshold, M5 structure, BOS/CHoCH, displacement, market-regime gate, volatility expansion, entry extension, 75/100 score threshold, optional cost/news filters and structural risk-plan publication.
+- Adds a timeframe-by-timeframe trace for H4, H1, M30, M15, M5 and optional M1 with direction, structure bias, freshness, confirmed-candle count, latest event, active-zone counts and sweep context.
+- Adds a transparent score-contribution breakdown using the existing signal evidence components. Score is explicitly not a win probability.
+- Adds deterministic unit tests for aligned and conflicting contexts, stale data, macro/mid-timeframe blockers, score gates, regime gates, optional filters and WAIT-without-levels behaviour.
+- Preserves the existing six screens, public XAUS / Forex Factory data sources, freshness gates, WAIT-on-unverified safeguards, journal, package identity, persistent release signing and analysis-only/no-broker-execution architecture.
+
+## Previous candidate — Stage 4.16 (v0.9.8, Build 27)
 
 - Adds a per-feed circuit breaker around complete refresh cycles for the public spot quote, each candle timeframe and the economic calendar.
 - Existing bounded transient HTTP/transport retries run first; the circuit breaker opens only after three consecutive failed refresh cycles. Circuit state is in-memory for the current app process and resets after process restart.
