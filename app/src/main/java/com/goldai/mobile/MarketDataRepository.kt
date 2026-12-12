@@ -36,9 +36,14 @@ internal data class PriceCandle(
 
 internal object MarketDataRepository {
     private const val BASE_URL = "https://xaus.com"
-    private const val USER_AGENT = "GoldAI-Android/0.8.2"
+    private const val USER_AGENT = "GoldAI-Android/0.8.4"
+    private val quoteRequests = SingleFlightRequestCoordinator<String, SpotQuote>()
+    private val candleRequests = SingleFlightRequestCoordinator<String, CandleSeriesSnapshot>()
 
-    fun fetchSpotQuote(): SpotQuote {
+    fun fetchSpotQuote(): SpotQuote =
+        quoteRequests.execute("spot") { fetchSpotQuoteFromProvider() }
+
+    private fun fetchSpotQuoteFromProvider(): SpotQuote {
         val json = getJson("/api/v1/spot?compact=1")
         val price = json.optDouble("spot_usd_oz", Double.NaN)
         if (!price.isFinite() || price <= 0.0) {
@@ -104,6 +109,12 @@ internal object MarketDataRepository {
     fun fetchCandleSnapshot(timeframeCode: String): CandleSeriesSnapshot {
         val timeframe = MarketTimeframe.fromCode(timeframeCode)
             ?: throw IOException("Unsupported chart timeframe: $timeframeCode")
+        return candleRequests.execute(timeframe.code) {
+            fetchCandleSnapshotFromProvider(timeframe)
+        }
+    }
+
+    private fun fetchCandleSnapshotFromProvider(timeframe: MarketTimeframe): CandleSeriesSnapshot {
         val sourceTimeframe = if (timeframe == MarketTimeframe.H4) {
             MarketTimeframe.H1
         } else {
@@ -166,26 +177,49 @@ internal object MarketDataRepository {
     }
 
     private fun getJson(path: String): JSONObject {
+        var attempt = 1
+        while (true) {
+            try {
+                return getJsonOnce(path)
+            } catch (error: IOException) {
+                if (!MarketDataRetryPolicy.shouldRetry(error, attempt)) throw error
+                val waitMillis = MarketDataRetryPolicy.delayBeforeRetryMillis(attempt)
+                try {
+                    Thread.sleep(waitMillis)
+                } catch (interrupted: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw IOException("Market-data retry was interrupted.", interrupted)
+                }
+                attempt += 1
+            }
+        }
+    }
+
+    private fun getJsonOnce(path: String): JSONObject {
         val connection = (URL(BASE_URL + path).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 12_000
             readTimeout = 12_000
             setRequestProperty("Accept", "application/json")
             setRequestProperty("User-Agent", USER_AGENT)
-            useCaches = true
+            setRequestProperty("Cache-Control", "no-cache")
+            useCaches = false
         }
 
         try {
             val responseCode = connection.responseCode
-            val stream = if (responseCode in 200..299) connection.inputStream else connection.errorStream
-            val body = stream?.use { input ->
+            if (responseCode !in 200..299) {
+                // Consume a small error body before disconnecting where available.
+                connection.errorStream?.use { stream ->
+                    BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
+                }
+                throw MarketDataHttpException(responseCode)
+            }
+
+            val body = connection.inputStream.use { input ->
                 BufferedReader(InputStreamReader(input, Charsets.UTF_8)).use { reader ->
                     reader.readText()
                 }
-            }.orEmpty()
-
-            if (responseCode !in 200..299) {
-                throw IOException("Market-data request failed (HTTP $responseCode).")
             }
             return JSONObject(body)
         } finally {
