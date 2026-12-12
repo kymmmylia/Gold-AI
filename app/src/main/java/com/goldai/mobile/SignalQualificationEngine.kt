@@ -423,7 +423,7 @@ internal object SignalQualificationEngine {
                 "No dominant multi-timeframe direction. Maintain WAIT."
             macroAlignment == MacroAlignmentStatus.UNAVAILABLE ->
                 "H4/H1 macro confirmation is unavailable. Wait for both higher-timeframe contexts to validate."
-            macroAlignment == MacroAlignmentStatus.CONFLICT ->
+            macroAlignment == MacroAlignmentStatus.NOT_ALIGNED ->
                 "H4/H1 macro context does not align with the multi-timeframe candidate. Maintain WAIT until both macro timeframes confirm."
             midTimeframeConfirmations == 0 ->
                 "Neither M30 nor M15 confirms the candidate direction. Wait for at least one middle-timeframe confirmation."
