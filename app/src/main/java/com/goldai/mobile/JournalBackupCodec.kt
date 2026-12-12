@@ -32,7 +32,7 @@ internal object JournalBackupCodec {
     ): String {
         require(exportedAtEpochMillis > 0L) { "The backup timestamp is invalid." }
         require(entries.size <= MAX_RECORDS) { "The journal exceeds the $MAX_RECORDS-record backup limit." }
-        require(entries.all(JournalIntegrity::isValidTrade)) { "The journal contains an invalid paper-trade record." }
+        require(entries.all { JournalIntegrity.isValidTrade(it) }) { "The journal contains an invalid paper-trade record." }
         val checked = JournalIntegrity.decode(JournalIntegrity.encode(entries))
         require(!checked.recoveryRequired && checked.entries.size == entries.size) {
             "The journal contains duplicate or invalid record IDs."
@@ -110,9 +110,9 @@ internal object JournalBackupMergePolicy {
     ): JournalMergeResult {
         require(maxRecords in 1..JournalBackupCodec.MAX_RECORDS)
         require(existing.size <= maxRecords) { "The current journal already exceeds the supported record limit." }
-        require(existing.all(JournalIntegrity::isValidTrade)) { "The current journal contains invalid records." }
+        require(existing.all { JournalIntegrity.isValidTrade(it) }) { "The current journal contains invalid records." }
         require(imported.size <= maxRecords) { "The imported journal exceeds the supported record limit." }
-        require(imported.all(JournalIntegrity::isValidTrade)) { "The backup contains an invalid paper-trade record." }
+        require(imported.all { JournalIntegrity.isValidTrade(it) }) { "The backup contains an invalid paper-trade record." }
         require(existing.map { it.id }.distinct().size == existing.size) { "The current journal contains duplicate IDs." }
         require(imported.map { it.id }.distinct().size == imported.size) { "The backup contains duplicate IDs." }
 
@@ -131,7 +131,7 @@ internal object JournalBackupMergePolicy {
                 }
                 val idCollision = merged.any { it.id == candidate.id }
                 val safeCandidate = if (idCollision) {
-                    candidate.copy(id = JournalIntegrity.uniqueId(candidate.id, merged))
+                    candidate.copy(id = JournalIntegrity.uniqueId(candidate.id, merged + imported))
                 } else {
                     candidate
                 }
