@@ -2,6 +2,7 @@ package com.goldai.mobile
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.security.MessageDigest
 
 internal data class JournalBackupDecodeResult(
     val entries: List<PaperTrade>,
@@ -38,6 +39,7 @@ internal object JournalBackupCodec {
             "The journal contains duplicate or invalid record IDs."
         }
 
+        val canonicalEntries = JournalIntegrity.encode(entries)
         val payload = JSONObject()
             .put("format", FORMAT_ID)
             .put("schemaVersion", SCHEMA_VERSION)
@@ -46,7 +48,8 @@ internal object JournalBackupCodec {
             .put("appVersion", BuildConfig.VERSION_NAME)
             .put("exportedAtEpochMillis", exportedAtEpochMillis)
             .put("entryCount", entries.size)
-            .put("entries", JSONArray(JournalIntegrity.encode(entries)))
+            .put("entriesSha256", entriesChecksum(entries))
+            .put("entries", JSONArray(canonicalEntries))
         val encoded = payload.toString(2)
         require(encoded.length <= MAX_BACKUP_CHARACTERS) { "The backup exceeds the supported size limit." }
         return encoded
@@ -94,7 +97,34 @@ internal object JournalBackupCodec {
             "The backup contains invalid or duplicate paper-trade records."
         }
         require(decoded.entries.size == array.length()) { "Some backup records could not be validated." }
+        val declaredChecksum = payload.optString("entriesSha256")
+        require(declaredChecksum.matches(Regex("[0-9a-f]{64}"))) {
+            "The backup integrity checksum is missing or invalid."
+        }
+        require(entriesChecksum(decoded.entries) == declaredChecksum) {
+            "The backup integrity check failed. The journal data may have been changed or corrupted."
+        }
         return JournalBackupDecodeResult(decoded.entries, legacyArrayFormat = false)
+    }
+
+    private fun entriesChecksum(entries: List<PaperTrade>): String {
+        val canonical = entries.sortedByDescending { it.createdAt }.joinToString("\\n") { trade ->
+            listOf(
+                trade.id.toString(),
+                trade.side,
+                trade.timeframe,
+                trade.entry.toBits().toString(),
+                trade.stopLoss.toBits().toString(),
+                trade.takeProfit.toBits().toString(),
+                trade.createdAt.toString(),
+                trade.outcome
+            ).joinToString("|")
+        }
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(canonical.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { byte ->
+            (byte.toInt() and 0xff).toString(16).padStart(2, '0')
+        }
     }
 }
 
