@@ -178,7 +178,7 @@ Verification status:
 
 ## Stage 4.3 — Signal intelligence and qualification guardrails
 
-Implemented in the Stage 4.3 candidate branch:
+Implemented on main:
 - Added an explicit H4/H1 macro-alignment gate. Both ready higher-timeframe rows must point in the candidate BUY/SELL direction; a missing/unready macro row or an opposing H4/H1 direction keeps the signal at WAIT.
 - Added a middle-timeframe confirmation gate. At least one ready M30 or M15 row must support the candidate direction. M1 remains optional and cannot substitute for M30/M15 confirmation.
 - Added a completed-M5 volatility-expansion diagnostic. It compares the average range of the latest five completed M5 candles with the preceding 20 completed M5 candles. A ratio strictly above 2.5x blocks a new directional signal until the expansion normalizes.
@@ -188,10 +188,10 @@ Implemented in the Stage 4.3 candidate branch:
 - Existing seven evidence groups and their 0–100 rule-evidence score are retained. The score remains explicitly not a probability of winning, machine-learning confidence or performance guarantee.
 - Historical replay uses the same qualification engine at each historical decision time, with all timeframe inputs truncated to candles completed at that time. The new guardrails therefore also apply to the historical replay without exposing future candles to the decision.
 - Preserved the six existing screens, paper journal, calculators, statistics, Forex Factory news, package ID com.goldai.mobile, persistent signing configuration and analysis-only/no-broker-execution architecture.
-- Version candidate: Gold AI v0.8.5, version code 14. The CI workflow builds debug and signed release APKs (when signing secrets are available) and packages the full source archive.
+- Release: Gold AI v0.8.5, version code 14. GitHub Actions pull-request run #129 and main-branch run #130 both passed unit tests, debug APK build, signed release APK build and full source ZIP packaging. The persistent release-signing key preparation and all artifact uploads succeeded.
 
 Verification status:
-- Do not treat Stage 4.3 as released until the automated test suite, debug APK, signed release APK and source ZIP complete successfully.
+- Stage 4.3 was merged to main as commit `4678bbb437a2c9b86d342b23f46f3abfad6e760e`. Pull-request run #129 and main-branch run #130 both passed the complete test/build/package pipeline; signed release APK and full source ZIP artifacts are available from run #130.
 - This stage adds deterministic OHLC guardrails only. It does not add a 28-feature model, machine-learning training, broker tick feed, 24/7 background execution or live order execution.
 
 
