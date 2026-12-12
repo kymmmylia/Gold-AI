@@ -1073,7 +1073,13 @@ private fun LiveChartScreen(
                 Text("Source: XAUS public chart API. Some intervals are proxy-based and may be delayed; this is not a broker execution chart.", color = Muted, fontSize = 8.sp)
             }
         }
-        MarketFeedIntegrityCard(quote, dataQuality, marketSession, clockEpochSeconds)
+        MarketFeedIntegrityCard(
+            quote,
+            dataQuality,
+            marketSession,
+            clockEpochSeconds,
+            error ?: confluenceError
+        )
         SpotOhlcConsistencyCard(priceConsistency, onRefresh)
         MultiTimeframeConfluenceCard(confluence, confluenceLoading, confluenceError, onRefreshConfluence)
         DataQualityCard(dataQuality, marketSession)
@@ -1636,7 +1642,8 @@ private fun MarketFeedIntegrityCard(
     quote: SpotQuote?,
     quality: CandleDataQuality?,
     marketSession: MarketSessionSnapshot,
-    nowEpochSeconds: Long
+    nowEpochSeconds: Long,
+    recoveryMessage: String? = null
 ) {
     val health = MarketFeedHealthMonitor.assess(quote, quality, marketSession, nowEpochSeconds)
     val isHealthy = health.status == MarketFeedHealthStatus.BOTH_FEEDS_RECENT
@@ -1675,6 +1682,9 @@ private fun MarketFeedIntegrityCard(
                 fontSize = 8.sp
             )
             Text(health.message, color = if (isHealthy) Teal else Warning, fontSize = 8.sp)
+            recoveryMessage?.takeIf { it.isNotBlank() }?.let {
+                Text("RECOVERY: $it", color = Warning, fontSize = 8.sp, fontWeight = FontWeight.Medium)
+            }
             Text(marketSession.detail, color = Muted, fontSize = 7.sp)
         }
     }
