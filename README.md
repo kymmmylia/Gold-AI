@@ -4,11 +4,20 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.9.4` (versionCode 23) — Stage 4.12 candidate
+- Version: `0.9.5` (versionCode 24) — Stage 4.13 candidate
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current candidate — Stage 4.12 (v0.9.4, Build 23)
+## Current candidate — Stage 4.13 (v0.9.5, Build 24)
+
+- Runs rolling historical replay only when the validated multi-timeframe candle snapshot, relevant manual cost inputs or completed-M5 time bucket changes. Spot-quote refreshes, calendar refreshes and news-filter-only changes no longer trigger replay.
+- Removes duplicate replay work from the multi-timeframe refresh and general signal-analysis effect.
+- Memoizes Outlook's completed-M5 window, recent-day aggregation, raw price-action summary and range metrics until the candle snapshot or completed-M5 bucket changes.
+- Memoizes Live Chart price-action context and candle high/low values for each selected candle snapshot.
+- Adds deterministic tests for replay invalidation: candle updates, cost-profile changes and M5 completion boundaries; news-only profile changes do not invalidate replay.
+- Preserves the standalone package, local paper journal, persistent release-signing identity, analysis-only mode and no-broker-execution safeguard.
+
+## Previous baseline — Stage 4.12 (v0.9.4, Build 23)
 
 - Serializes News calendar refreshes so overlapping manual and scheduled refreshes cannot race to overwrite a newer result or incorrectly clear the loading state.
 - Bounds public market-data and economic-calendar response bodies before decoding/parsing, preventing unexpectedly large feed payloads from consuming unbounded memory.
