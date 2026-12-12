@@ -4,7 +4,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.8.6` (versionCode 15)
+- Version: `0.8.7` (versionCode 16)
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
@@ -139,3 +139,12 @@ For each update, verify the latest GitHub Actions run. Install the `Gold-AI-rele
 - Signals shows an approximate UTC session label (Asia, London, London/New York overlap, New York or late/rollover). It is informational only and does not assert broker trading hours.
 - Historical OHLC replay applies the configured manual spread/slippage gate when enabled. It does not replay news blackouts because a timestamped historical calendar archive is not available.
 - Existing six screens, local journal, app ID, persistent signing configuration and analysis-only/no-order-execution mode are preserved.
+
+
+## Stage 4.5 — Quantitative market-regime analysis
+
+- Adds a deterministic M5 regime classifier using completed OHLC only: trending, ranging, compression, transition and high-volatility.
+- Measures directional efficiency, directional persistence, recent-to-baseline range ratio and candle-body dominance.
+- Applies regime-conditioned signal gates: high volatility and compression hold new directional setups; trending setups must align with regime bias; range/transition setups require stronger evidence and a recent aligned liquidity sweep or nearby directional zone.
+- Extends rolling out-of-sample replay with regime-by-regime evaluation and outcome counts. Each historical decision uses only candles completed at that decision time.
+- This is transparent statistical OHLC analysis, not machine learning and not the missing 28-feature model. No EMA, RSI or MACD is introduced.
