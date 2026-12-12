@@ -2,7 +2,6 @@ package com.goldai.mobile
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -147,7 +146,7 @@ class SignalDiagnosticsEngineTest {
     @Test fun waitDoesNotPublishRiskLevels() {
         val trace = SignalDiagnosticsEngine.build(signal(side = QualifiedSignalSide.WAIT, reason = "Waiting for data."), confluence())
         assertEquals(SignalDiagnosticStatus.INFO, trace.checks.first { it.code == "risk_plan" }.status)
-        assertNull(trace.checks.first { it.code == "risk_plan" }.detail.takeIf { it.isBlank() })
+        assertTrue(trace.checks.first { it.code == "risk_plan" }.detail.contains("No entry, stop-loss or take-profit"))
     }
 
     @Test fun nullCandidateIsNotPresentedAsDirectionalTrade() {
