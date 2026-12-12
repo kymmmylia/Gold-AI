@@ -308,6 +308,37 @@ internal object SignalQualificationEngine {
         )
     }
 
+    /**
+     * Prevents an old qualified setup from remaining actionable after its
+     * completed M5 decision candle leaves the recent-data window.
+     */
+    fun expireIfStale(
+        snapshot: QualifiedSignalSnapshot,
+        nowEpochSeconds: Long
+    ): QualifiedSignalSnapshot {
+        if (!snapshot.isQualified) return snapshot
+        val decisionTime = snapshot.asOfEpochSeconds
+        val ageSeconds = decisionTime?.let { nowEpochSeconds - it }
+        val reason = when {
+            decisionTime == null ->
+                "Signal expired: the decision-candle timestamp is unavailable. Refresh market data."
+            ageSeconds == null || ageSeconds < 0L ->
+                "Signal expired: the decision-candle timestamp is invalid or ahead of the device clock."
+            ageSeconds > MarketTimeframe.M5.recentAfterSeconds ->
+                "Signal expired: its completed M5 candle is no longer recent. Refresh market data before evaluating another setup."
+            else -> return snapshot
+        }
+        return snapshot.copy(
+            side = QualifiedSignalSide.WAIT,
+            entryPrice = null,
+            stopLoss = null,
+            takeProfit = null,
+            riskReward = null,
+            targetMethod = null,
+            reason = reason
+        )
+    }
+
     fun replayHistorical(
         candlesByTimeframe: Map<String, List<PriceCandle>>,
         nowEpochSeconds: Long = System.currentTimeMillis() / 1_000L,
