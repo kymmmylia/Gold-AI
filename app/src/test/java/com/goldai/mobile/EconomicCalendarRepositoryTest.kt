@@ -41,4 +41,16 @@ class EconomicCalendarRepositoryTest {
         val now = Instant.parse("2026-12-12T12:00:00Z").toEpochMilli()
         assertTrue(EconomicCalendarRepository.parseUsdEvents("[]", now).isEmpty())
     }
+    @Test(expected = java.io.IOException::class)
+    fun strictLiveParserRejectsMalformedRelevantUsdEvent() {
+        val now = Instant.parse("2026-12-12T12:00:00Z").toEpochMilli()
+        val body = """[{"country":"USD","impact":"High","title":"CPI","date":"bad-date"}]"""
+        EconomicCalendarRepository.parseUsdEvents(body, now, strict = true)
+    }
+
+    @Test
+    fun strictLiveParserAcceptsValidEmptyCalendar() {
+        val now = Instant.parse("2026-12-12T12:00:00Z").toEpochMilli()
+        assertTrue(EconomicCalendarRepository.parseUsdEvents("[]", now, strict = true).isEmpty())
+    }
 }

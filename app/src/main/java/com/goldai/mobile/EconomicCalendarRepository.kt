@@ -58,7 +58,7 @@ internal object EconomicCalendarRepository {
             connectTimeout = 12_000
             readTimeout = 12_000
             setRequestProperty("Accept", "application/json")
-            setRequestProperty("User-Agent", "GoldAI-Android/0.8.9")
+            setRequestProperty("User-Agent", "GoldAI-Android/0.9.2")
             setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
             setRequestProperty("Pragma", "no-cache")
             useCaches = false
@@ -94,7 +94,7 @@ internal object EconomicCalendarRepository {
                 BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
             }
             return CalendarFeedSnapshot(
-                events = parseUsdEvents(body, nowMillis),
+                events = parseUsdEvents(body, nowMillis, strict = true),
                 fetchedAtEpochMillis = nowMillis - responseAgeSeconds * 1_000L
             )
         } finally {
@@ -102,14 +102,18 @@ internal object EconomicCalendarRepository {
         }
     }
 
-    internal fun parseUsdEvents(body: String, nowMillis: Long): List<CalendarEvent> {
+    internal fun parseUsdEvents(body: String, nowMillis: Long, strict: Boolean = false): List<CalendarEvent> {
         val array = JSONArray(body)
         val earliestMillis = nowMillis - 3 * 60 * 60 * 1_000L
         val latestMillis = nowMillis + 8 * 24 * 60 * 60 * 1_000L
 
         return buildList {
             for (index in 0 until array.length()) {
-                val item = array.optJSONObject(index) ?: continue
+                val item = array.optJSONObject(index)
+                if (item == null) {
+                    if (strict) throw IOException("The economic calendar contains an invalid event record.")
+                    continue
+                }
                 val currency = item.optString("country", "")
                     .ifBlank { item.optString("currency", "") }
                     .trim()
@@ -121,11 +125,20 @@ internal object EconomicCalendarRepository {
                 val title = item.optString("title", "").trim()
                 val dateText = item.optString("date", "").trim()
 
-                if (currency != "USD" || title.isBlank() || impact !in setOf("High", "Medium")) continue
+                if (strict && (currency.isBlank() || impact.isBlank())) throw IOException("The economic calendar contains an event with missing currency or impact.")
+                if (currency != "USD" || impact !in setOf("High", "Medium")) continue
+                if (title.isBlank()) {
+                    if (strict) throw IOException("A relevant USD calendar event has no title.")
+                    continue
+                }
 
                 val eventTime = runCatching { OffsetDateTime.parse(dateText).toInstant() }
                     .recoverCatching { Instant.parse(dateText) }
-                    .getOrNull() ?: continue
+                    .getOrNull()
+                if (eventTime == null) {
+                    if (strict) throw IOException("A relevant USD calendar event has an invalid timestamp.")
+                    continue
+                }
                 val eventMillis = eventTime.toEpochMilli()
                 if (eventMillis !in earliestMillis..latestMillis) continue
 

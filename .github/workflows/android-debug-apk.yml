@@ -1,4 +1,4 @@
-name: Gold AI Android APK
+name: Gold AI Android APK — Stage 4.11
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: gold-ai-stage-4.7-build-${{ github.ref }}
+  group: gold-ai-stage-4.11-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
