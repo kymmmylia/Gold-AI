@@ -279,6 +279,19 @@ internal object SignalQualificationEngine {
         }
         val allCoreRecent = requiredRows.size == MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES.size &&
             requiredRows.all { it.isReady && it.dataFreshness == CandleFreshness.RECENT }
+        val anomalousCoreTimeframes = MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES.mapNotNull { code ->
+            val timeframe = MarketTimeframe.fromCode(code) ?: return@mapNotNull null
+            val raw = candlesByTimeframe.entries
+                .firstOrNull { it.key.equals(code, ignoreCase = true) }
+                ?.value.orEmpty()
+            val completedBars = raw.filter {
+                it.timestampSeconds + timeframe.intervalSeconds <= nowEpochSeconds
+            }
+            val quality = QuantDataPipeline.prepare(completedBars, timeframe, nowEpochSeconds).quality
+            code.takeIf {
+                quality.freshness == CandleFreshness.RECENT && quality.latestCandleAnomaly != null
+            }
+        }
         val macroAlignment = assessMacroAlignment(requiredRows, candidateSide)
         val midTimeframeConfirmations = countMidTimeframeConfirmations(requiredRows, candidateSide)
 
@@ -459,6 +472,8 @@ internal object SignalQualificationEngine {
         val blockReason = when {
             completed.size < MINIMUM_M5_HISTORY ->
                 "Waiting for at least ${MINIMUM_M5_HISTORY} completed M5 candles."
+            anomalousCoreTimeframes.isNotEmpty() ->
+                "A suspected extreme OHLC candle was detected on ${anomalousCoreTimeframes.joinToString(", ")}. Maintain WAIT until the provider data is reviewed and a clean completed candle arrives."
             !m5IsRecent && confluence.conflictDetected ->
                 "M5 candle data is ${m5Freshness.name.lowercase().replace("_", " ")} and the available timeframes also conflict. Maintain WAIT until fresh core candles align."
             !m5IsRecent ->
