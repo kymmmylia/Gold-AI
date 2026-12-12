@@ -26,6 +26,7 @@ Stage 4.7 hardens the public Forex Factory weekly calendar feed used by Gold AI'
 - A snapshot is fresh only when its last-successful-fetch timestamp is present, not future-dated and no older than 30 minutes.
 - Calendar refresh runs while the News screen is open or the optional news filter is enabled. Re-entering News refreshes an overdue snapshot.
 - The News screen shows NO DATA, FRESH or STALE, the age of the last successful snapshot, a refresh-in-progress hint, and a visible warning when refresh fails while the last successful events remain displayed.
+- While the optional news filter is enabled, signal qualification is re-evaluated every 30 seconds against the current clock and saved calendar timestamp. Once the snapshot exceeds 30 minutes, the signal returns to WAIT even if a network refresh fails.
 - The 15-minute loop is foreground-only. Android background refresh and 24/7 operation are not guaranteed.
 
 ## Tests added
