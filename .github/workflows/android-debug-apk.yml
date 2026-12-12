@@ -68,7 +68,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          printf '%s\\n' "$BADGING" | grep -F "package: name='com.goldai.mobile' versionCode='24' versionName='0.9.5'"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.goldai.mobile' versionCode='24' versionName='0.9.5'"
 
       - name: Upload debug APK (testing only)
         uses: actions/upload-artifact@v4
