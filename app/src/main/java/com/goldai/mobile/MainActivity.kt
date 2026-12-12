@@ -385,12 +385,7 @@ private fun GoldAiApp() {
                     calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis,
                     priceConsistency = consistency
                 )
-                val validation = SignalQualificationEngine.replayHistorical(
-                    mergedCandles,
-                    maxEvaluationPoints = 36,
-                    executionProfile = executionProfile
-                )
-                Triple(snapshot, signal, validation)
+                snapshot to signal
             }
             if (
                 !refreshCoordinator.isLatest("multi-timeframe", groupGeneration) ||
@@ -401,7 +396,6 @@ private fun GoldAiApp() {
 
             confluence = analysis.first
             qualifiedSignal = analysis.second
-            historicalValidation = analysis.third
 
             val failed = acceptedResults
                 .filter { it.third.first == null || it.third.first?.candles?.isEmpty() == true }
@@ -480,16 +474,32 @@ private fun GoldAiApp() {
                     calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis,
                     priceConsistency = m5PriceConsistency
                 )
-                val validation = SignalQualificationEngine.replayHistorical(
-                    candlesByTimeframe = currentCandles,
-                    maxEvaluationPoints = 36,
-                    executionProfile = executionProfile
-                )
-                Triple(currentConfluence, signal, validation)
+                currentConfluence to signal
             }
             confluence = analysis.first
             qualifiedSignal = analysis.second
-            historicalValidation = analysis.third
+        }
+    }
+
+    val historicalReplayKey = remember(multiTimeframeCandles, executionProfile, m5RefreshBucket) {
+        HistoricalReplayRefreshPolicy.createKey(
+            candlesByTimeframe = multiTimeframeCandles,
+            executionProfile = executionProfile,
+            nowEpochSeconds = clockEpochSeconds
+        )
+    }
+
+    LaunchedEffect(historicalReplayKey, multiTimeframeLoading) {
+        if (!multiTimeframeLoading && historicalReplayKey.candlesByTimeframe.isNotEmpty()) {
+            val validation = withContext(Dispatchers.Default) {
+                SignalQualificationEngine.replayHistorical(
+                    candlesByTimeframe = historicalReplayKey.candlesByTimeframe,
+                    nowEpochSeconds = clockEpochSeconds,
+                    maxEvaluationPoints = 36,
+                    executionProfile = historicalReplayKey.executionProfile
+                )
+            }
+            historicalValidation = validation
         }
     }
 
@@ -776,16 +786,24 @@ private fun OutlookScreen(
     onSignals: () -> Unit
 ) {
     val now = Instant.now().epochSecond
-    val completed = candles.filter { it.timestampSeconds + MarketTimeframe.M5.intervalSeconds <= now }
-    val context = PriceActionContextEngine.summarize(completed)
+    val m5Bucket = now / MarketTimeframe.M5.intervalSeconds
+    val completed = remember(candles, m5Bucket) {
+        candles.filter { it.timestampSeconds + MarketTimeframe.M5.intervalSeconds <= now }
+    }
+    val context = remember(completed) { PriceActionContextEngine.summarize(completed) }
     val lastCloseTime = completed.lastOrNull()?.timestampSeconds?.plus(MarketTimeframe.M5.intervalSeconds)
-    val recentDay = completed.filter { lastCloseTime != null && it.timestampSeconds >= lastCloseTime - 86_400L }
-    val historicalWindow = quality?.freshnessAt(now) != CandleFreshness.RECENT || marketSession.state != MarketSessionState.SESSION_POSSIBLY_OPEN
-    val dayHigh = recentDay.maxOfOrNull { it.high }
-    val dayLow = recentDay.minOfOrNull { it.low }
-    val dayChange = if (recentDay.size >= 2 && recentDay.first().open > 0.0) {
-        ((recentDay.last().close - recentDay.first().open) / recentDay.first().open) * 100.0
-    } else null
+    val recentDay = remember(completed) {
+        completed.filter { lastCloseTime != null && it.timestampSeconds >= lastCloseTime - 86_400L }
+    }
+    val freshness = quality?.freshnessAt(now) ?: CandleFreshness.NO_DATA
+    val historicalWindow = freshness != CandleFreshness.RECENT || marketSession.state != MarketSessionState.SESSION_POSSIBLY_OPEN
+    val dayHigh = remember(recentDay) { recentDay.maxOfOrNull { it.high } }
+    val dayLow = remember(recentDay) { recentDay.minOfOrNull { it.low } }
+    val dayChange = remember(recentDay) {
+        if (recentDay.size >= 2 && recentDay.first().open > 0.0) {
+            ((recentDay.last().close - recentDay.first().open) / recentDay.first().open) * 100.0
+        } else null
+    }
 
     CardSurface {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -966,7 +984,9 @@ private fun LiveChartScreen(
     val structure = remember(candles, timeframe) {
         MarketStructureEngine.analyze(candles, timeframe)
     }
-    val context = PriceActionContextEngine.summarize(candles)
+    val context = remember(candles) { PriceActionContextEngine.summarize(candles) }
+    val candleHigh = remember(candles) { candles.maxOfOrNull { it.high } }
+    val candleLow = remember(candles) { candles.minOfOrNull { it.low } }
     val chartPrice = quote?.priceUsdPerTroyOunce ?: candles.lastOrNull()?.close
     val candleFreshness = dataQuality?.freshnessAt(clockEpochSeconds) ?: CandleFreshness.NO_DATA
     val overlaysTrusted = candleFreshness == CandleFreshness.RECENT &&
@@ -1042,8 +1062,8 @@ private fun LiveChartScreen(
                     Text("OHLC ONLY", color = Muted, fontSize = 7.sp)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MiniMetric("HIGH", candles.maxOfOrNull { it.high }?.let { price(it) } ?: "—", Modifier.weight(1f))
-                    MiniMetric("LOW", candles.minOfOrNull { it.low }?.let { price(it) } ?: "—", Modifier.weight(1f))
+                    MiniMetric("HIGH", candleHigh?.let { price(it) } ?: "—", Modifier.weight(1f))
+                    MiniMetric("LOW", candleLow?.let { price(it) } ?: "—", Modifier.weight(1f))
                     MiniMetric("CANDLES", candles.size.toString(), Modifier.weight(1f))
                 }
                 Text("Source: XAUS public chart API. Some intervals are proxy-based and may be delayed; this is not a broker execution chart.", color = Muted, fontSize = 8.sp)
