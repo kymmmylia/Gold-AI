@@ -28,7 +28,7 @@ class EconomicCalendarRepositoryTest {
         assertEquals("US CPI", events[0].title)
         assertEquals("High", events[0].impact)
         assertEquals("2.8%", events[0].forecast)
-        assertEquals("—", events[0].previous.takeIf { it.isNotBlank() } ?: "—")
+        assertEquals("2.9%", events[0].previous)
         assertEquals("US PPI", events[1].title)
         assertEquals("Medium", events[1].impact)
         assertTrue(events.zipWithNext().all { (first, second) ->
