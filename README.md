@@ -163,7 +163,7 @@ For each update, verify the latest GitHub Actions run. Install the `Gold-AI-rele
 
 - Disables client-side HTTP caching for the Forex Factory weekly calendar request and sends explicit no-cache/no-store headers.
 - Coalesces concurrent identical calendar requests and retries only transient HTTP/transport failures with bounded backoff.
-- Rejects responses whose HTTP Age header indicates a cached response older than 30 minutes.
+- Rejects responses whose HTTP Age/Date headers indicate a cached response older than 30 minutes.
 - Extracts calendar parsing into a deterministic function, normalizes USD/impact labels, filters the supported event window and removes duplicate events.
 - Refreshes the calendar every 15 minutes while the News screen is open or the optional news filter is enabled. Re-entering News refreshes an overdue snapshot.
 - Displays the last successful refresh age, FRESH/STALE state and a visible warning when a refresh fails while older events are retained.
