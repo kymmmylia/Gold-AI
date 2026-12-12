@@ -39,6 +39,7 @@ internal object MarketDataRepository {
     private const val USER_AGENT = "GoldAI-Android/0.8.4"
     private val quoteRequests = SingleFlightRequestCoordinator<String, SpotQuote>()
     private val candleRequests = SingleFlightRequestCoordinator<String, CandleSeriesSnapshot>()
+    private val jsonRequests = SingleFlightRequestCoordinator<String, JSONObject>()
 
     fun fetchSpotQuote(): SpotQuote =
         quoteRequests.execute("spot") { fetchSpotQuoteFromProvider() }
@@ -176,7 +177,10 @@ internal object MarketDataRepository {
         )
     }
 
-    private fun getJson(path: String): JSONObject {
+    private fun getJson(path: String): JSONObject =
+        jsonRequests.execute(path) { getJsonWithRetry(path) }
+
+    private fun getJsonWithRetry(path: String): JSONObject {
         var attempt = 1
         while (true) {
             try {
