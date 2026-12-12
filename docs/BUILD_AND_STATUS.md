@@ -3,8 +3,8 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.8.7 (Stage 4.5 released)
-- Version code: 16
+- Version: 0.8.8 (Stage 4.6 candidate)
+- Version code: 17
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
@@ -234,6 +234,24 @@ Verification status:
 - Stage 4.5 was merged to main as commit c8d712edf93ba8374d559ce399356dbab3311a27. Pull-request run #135 and main-branch run #136 passed unit tests, debug APK build, signed release APK build, persistent signing-key preparation and full source ZIP packaging. Main-branch artifacts are available from run #136.
 - Release identity: Gold AI v0.8.7, version code 16, application ID com.goldai.mobile, signed with the existing persistent release key.
 - The regime classifier is deterministic statistical OHLC analysis. It does not claim to implement machine learning or the missing 28-feature model.
+
+
+## Stage 4.6 — Final integration and stress audit
+
+Implemented in the Stage 4.6 candidate branch:
+- Added a large-series integration stress test using 6,000 M5 candles plus duplicate records and a future-dated bar. It verifies deterministic de-duplication, invalid-bar rejection, chronological ordering and stable quantitative regime metrics.
+- Added a 420-candle rolling replay stress test with an 80-decision cap and exact reconciliation between replay decision count and regime breakdown counters.
+- Added a fail-closed integration test proving that absent M5 data, missing manual cost inputs and missing calendar data do not produce a directional signal when the optional execution filters are enabled.
+- Re-audited existing QuantDataPipeline coverage for invalid OHLC, future timestamps, duplicate consolidation, data gaps, stale freshness, completed H4 aggregation and incomplete H4 buckets.
+- Re-audited request reliability coverage for latest-request ordering, single-flight de-duplication, retryable/permanent failures and bounded backoff.
+- Re-audited signal safety coverage for stale M5 suppression, H4/H1 macro alignment, M30/M15 confirmation, volatility expansion, entry extension, structural risk plans, regime filters, execution costs, news freshness and historical look-ahead protection.
+- Added a final audit document describing architecture, checks, release compatibility and known limitations.
+- Updated app version to Gold AI v0.8.8, version code 17. Application ID remains com.goldai.mobile; persistent signing configuration and existing local journal/execution profile storage are preserved.
+
+Verification status:
+- Stage 4.6 is not released until the full unit-test suite, debug APK build, signed release APK build and complete source ZIP packaging pass.
+- CI does not perform interactive testing on a physical Android device. Final on-device acceptance remains required for chart rendering, navigation, update installation and local data retention.
+- Known limitations remain explicit: no 28-feature ML model artifact, no broker tick/bid-ask feed, no broker order execution and no guaranteed 24/7 Android background operation.
 
 ## Not yet implemented
 - The original 28-feature quant-vector/model layer referenced in earlier project requirements; no corresponding source module or model artifact is present in the connected repository's main branch.

@@ -28,7 +28,7 @@ internal object EconomicCalendarRepository {
             connectTimeout = 12_000
             readTimeout = 12_000
             setRequestProperty("Accept", "application/json")
-            setRequestProperty("User-Agent", "GoldAI-Android/0.8.7")
+            setRequestProperty("User-Agent", "GoldAI-Android/0.8.8")
             useCaches = true
         }
         try {
