@@ -4,11 +4,21 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.9.6` (versionCode 25) — Stage 4.14 candidate
+- Version: `0.9.7` (versionCode 26) — Stage 4.15 candidate
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current candidate — Stage 4.14 (v0.9.6, Build 25)
+## Current candidate — Stage 4.15 (v0.9.7, Build 26)
+
+- Adds Android system Save As and file-picker workflows for portable JSON paper-journal backups without broad storage permission.
+- Exports a versioned Gold AI journal backup containing app/package identity, schema version, export timestamp, record count, validated paper-trade records and a SHA-256 integrity checksum.
+- Imports both the versioned backup format and the earlier raw journal JSON-array format.
+- Rejects unsupported app/package or schema versions, oversized files, invalid rows, duplicate IDs, mismatched counts and changed/corrupted backup contents using a SHA-256 checksum.
+- Merges imported records into the existing journal; existing records are never deleted. Exact duplicate records are skipped and conflicting IDs are reassigned safely.
+- Adds regression tests for versioned export/import, legacy-array import, invalid metadata, malformed records, duplicate detection and ID-collision handling.
+- Preserves Gold AI package identity, persistent release signing, local journal storage, all six screens and analysis-only / no-broker-execution safeguards. Physical-device acceptance remains deferred to the later comprehensive audit.
+
+## Previous candidate — Stage 4.14 (v0.9.6, Build 25)
 
 - Hardens the existing local paper journal without changing its SharedPreferences file/key or JSON-array storage format.
 - Serializes journal read/modify/write operations to prevent overlapping add/outcome actions from overwriting each other.

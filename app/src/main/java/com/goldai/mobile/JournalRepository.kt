@@ -49,6 +49,19 @@ internal object JournalRepository {
         updated
     }
 
+    fun mergeBackup(context: Context, imported: List<PaperTrade>): JournalMergeResult =
+        synchronized(lock) {
+            val current = loadLocked(context)
+            val merged = JournalBackupMergePolicy.merge(current, imported)
+            if (merged.entries != current) {
+                val saved = preferences(context).edit()
+                    .putString(KEY_ENTRIES, JournalIntegrity.encode(merged.entries))
+                    .commit()
+                check(saved) { "The imported journal could not be saved to this device." }
+            }
+            merged
+        }
+
     fun setOutcome(context: Context, id: Long, outcome: String): List<PaperTrade> =
         synchronized(lock) {
             val normalizedOutcome = outcome.trim().uppercase()

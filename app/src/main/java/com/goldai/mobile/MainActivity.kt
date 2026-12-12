@@ -3,6 +3,8 @@ package com.goldai.mobile
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -2122,12 +2124,70 @@ private fun JournalTool(
     recoveryAvailable: Boolean
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var backupBusy by remember { mutableStateOf(false) }
     var side by remember { mutableStateOf("BUY") }
     var timeframe by remember { mutableStateOf("M5") }
     var entry by remember { mutableStateOf("") }
     var stop by remember { mutableStateOf("") }
     var target by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri == null) {
+            message = "Backup export cancelled."
+        } else {
+            scope.launch {
+                backupBusy = true
+                try {
+                    val backupJson = withContext(Dispatchers.Default) {
+                        JournalBackupCodec.encode(entries)
+                    }
+                    withContext(Dispatchers.IO) {
+                        JournalBackupFileAccess.writeUtf8(context, uri, backupJson)
+                    }
+                    message = "Backup exported successfully: ${entries.size} records."
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    message = "Backup export failed: ${error.message ?: "unknown error"}"
+                } finally {
+                    backupBusy = false
+                }
+            }
+        }
+    }
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) {
+            message = "Backup import cancelled."
+        } else {
+            scope.launch {
+                backupBusy = true
+                try {
+                    val rawBackup = withContext(Dispatchers.IO) {
+                        JournalBackupFileAccess.readUtf8(context, uri)
+                    }
+                    val decoded = withContext(Dispatchers.Default) {
+                        JournalBackupCodec.decode(rawBackup)
+                    }
+                    val merged = withContext(Dispatchers.IO) {
+                        JournalRepository.mergeBackup(context, decoded.entries)
+                    }
+                    onChanged(merged.entries)
+                    message = "Backup merged: ${merged.addedCount} added, ${merged.skippedDuplicateCount} duplicates skipped, ${merged.remappedIdCount} ID conflicts resolved."
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    message = "Backup import failed: ${error.message ?: "unknown error"}"
+                } finally {
+                    backupBusy = false
+                }
+            }
+        }
+    }
     if (recoveryAvailable) {
         CardSurface {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -2138,6 +2198,33 @@ private fun JournalTool(
                     fontSize = 9.sp
                 )
             }
+        }
+    }
+    CardSurface {
+        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("JOURNAL BACKUP", color = Gold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            Text(
+                "Export a portable JSON backup or restore one from your phone. Import merges records and never deletes your existing journal.",
+                color = Muted,
+                fontSize = 8.sp
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        exportBackupLauncher.launch("Gold-AI-Paper-Journal-${System.currentTimeMillis()}.json")
+                    },
+                    enabled = !backupBusy,
+                    modifier = Modifier.weight(1f)
+                ) { Text("Export JSON", color = Teal, fontSize = 9.sp) }
+                OutlinedButton(
+                    onClick = {
+                        importBackupLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                    },
+                    enabled = !backupBusy,
+                    modifier = Modifier.weight(1f)
+                ) { Text("Import Backup", color = GoldBright, fontSize = 9.sp) }
+            }
+            if (backupBusy) Text("Processing journal backup…", color = Teal, fontSize = 8.sp)
         }
     }
     CardSurface {
@@ -2174,7 +2261,10 @@ private fun JournalTool(
                 },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Save Paper Setup") }
-            message?.let { Text(it, color = if (it.startsWith("Paper")) Teal else Warning, fontSize = 9.sp) }
+            message?.let {
+                val successful = it.startsWith("Paper setup saved") || it.startsWith("Backup exported") || it.startsWith("Backup merged")
+                Text(it, color = if (successful) Teal else Warning, fontSize = 9.sp)
+            }
             Text("Entries are stored locally on this phone. No broker order is sent.", color = Muted, fontSize = 8.sp)
         }
     }
