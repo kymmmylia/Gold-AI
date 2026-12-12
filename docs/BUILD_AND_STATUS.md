@@ -3,7 +3,7 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.8.7 (Stage 4.5 candidate)
+- Version: 0.8.7 (Stage 4.5 released)
 - Version code: 16
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
@@ -219,7 +219,7 @@ Verification status:
 
 ## Stage 4.5 — Quantitative market-regime analysis
 
-Implemented in the Stage 4.5 candidate branch:
+Implemented on main:
 - Added a deterministic M5 regime classifier using valid completed OHLC candles only. Regimes: INSUFFICIENT_DATA, HIGH_VOLATILITY, COMPRESSION, TRENDING, RANGING and TRANSITION.
 - Measures directional efficiency (net movement / total close-to-close path), directional persistence, recent five-candle range relative to the prior 20-candle baseline, and body dominance.
 - Requires at least 60 valid completed M5 candles for regime classification. Invalid OHLC candles are excluded.
@@ -231,7 +231,8 @@ Implemented in the Stage 4.5 candidate branch:
 - Updated app version to Gold AI v0.8.7, version code 16.
 
 Verification status:
-- Stage 4.5 is not released until unit tests, debug APK, signed release APK and full source ZIP packaging pass.
+- Stage 4.5 was merged to main as commit c8d712edf93ba8374d559ce399356dbab3311a27. Pull-request run #135 and main-branch run #136 passed unit tests, debug APK build, signed release APK build, persistent signing-key preparation and full source ZIP packaging. Main-branch artifacts are available from run #136.
+- Release identity: Gold AI v0.8.7, version code 16, application ID com.goldai.mobile, signed with the existing persistent release key.
 - The regime classifier is deterministic statistical OHLC analysis. It does not claim to implement machine learning or the missing 28-feature model.
 
 ## Not yet implemented
