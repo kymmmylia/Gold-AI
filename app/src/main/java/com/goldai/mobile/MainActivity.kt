@@ -1486,6 +1486,12 @@ private fun DataQualityCard(quality: CandleDataQuality?, marketSession: MarketSe
                     Text("• $warning", color = Warning, fontSize = 8.sp)
                 }
             }
+            Text(
+                "Estimated market session: ${marketSession.state.label}",
+                color = Warning,
+                fontSize = 8.sp,
+                fontWeight = FontWeight.Medium
+            )
             Text("Spot quotes and OHLC candles are separate feeds. A fresh spot quote does not make stale candles current; public feeds may be delayed.", color = Muted, fontSize = 7.sp)
         }
     }
