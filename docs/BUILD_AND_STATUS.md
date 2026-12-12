@@ -3,7 +3,7 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.8.8 (Stage 4.6 candidate)
+- Version: 0.8.8 (Stage 4.6 released)
 - Version code: 17
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
@@ -238,7 +238,7 @@ Verification status:
 
 ## Stage 4.6 — Final integration and stress audit
 
-Implemented in the Stage 4.6 candidate branch:
+Implemented on main:
 - Added a large-series integration stress test using 6,000 M5 candles plus duplicate records and a future-dated bar. It verifies deterministic de-duplication, invalid-bar rejection, chronological ordering and stable quantitative regime metrics.
 - Added a 420-candle rolling replay stress test with an 80-decision cap and exact reconciliation between replay decision count and regime breakdown counters.
 - Added a fail-closed integration test proving that absent M5 data, missing manual cost inputs and missing calendar data do not produce a directional signal when the optional execution filters are enabled.
@@ -249,7 +249,8 @@ Implemented in the Stage 4.6 candidate branch:
 - Updated app version to Gold AI v0.8.8, version code 17. Application ID remains com.goldai.mobile; persistent signing configuration and existing local journal/execution profile storage are preserved.
 
 Verification status:
-- Stage 4.6 is not released until the full unit-test suite, debug APK build, signed release APK build and complete source ZIP packaging pass.
+- Stage 4.6 was merged to main as commit 372bcfd3f0f594214539399122309b94253be8f3. Pull-request run #140 and main-branch run #141 passed the complete unit-test, debug APK, signed release APK, persistent signing-key and full source ZIP packaging pipeline.
+- Release identity: Gold AI v0.8.8, version code 17, application ID com.goldai.mobile, signed with the existing persistent release key. The main-branch artifacts are available from run #141.
 - CI does not perform interactive testing on a physical Android device. Final on-device acceptance remains required for chart rendering, navigation, update installation and local data retention.
 - Known limitations remain explicit: no 28-feature ML model artifact, no broker tick/bid-ask feed, no broker order execution and no guaranteed 24/7 Android background operation.
 
