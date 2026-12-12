@@ -261,7 +261,7 @@ Implemented in the Stage 4.7 candidate branch:
 - Disabled HTTP response caching for the Forex Factory weekly calendar and added Cache-Control: no-cache, no-store, max-age=0 plus Pragma: no-cache request headers.
 - Added in-flight request coalescing for concurrent calendar refreshes. Concurrent calls share one request; successful results are not cached for future refresh cycles.
 - Added bounded retry handling for transient HTTP 408/425/429/5xx and transport failures. Permanent client errors and stale-cache responses are not retried.
-- Rejects a response when its HTTP Age header reports a cached response older than 30 minutes.
+- Rejects a response when its HTTP Age or Date header reports a cached response older than 30 minutes, and carries the upstream age into the saved freshness timestamp.
 - Extracted deterministic USD event parsing for unit testing. Currency and impact labels are normalized, only High/Medium USD events in the supported time window are retained, duplicate event records are removed and events are chronologically sorted.
 - Added a shared freshness policy: calendar snapshots are refreshed after 15 minutes, and snapshots older than 30 minutes (or future-dated/missing snapshots) are not considered fresh by the signal safety gate.
 - Calendar refresh runs while the News screen is open or while the optional news filter is enabled. Re-entering News refreshes an overdue snapshot; the 15-minute refresh remains foreground-only and is not a background-service guarantee.
