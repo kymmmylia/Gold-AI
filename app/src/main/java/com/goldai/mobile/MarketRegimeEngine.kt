@@ -62,7 +62,7 @@ internal object MarketRegimeEngine {
                 it.high >= it.low &&
                 it.high >= maxOf(it.open, it.close) &&
                 it.low <= minOf(it.open, it.close)
-        }
+        }.sortedBy { it.timestampSeconds }
 
         if (valid.size < MINIMUM_CANDLES) {
             return MarketRegimeSnapshot(
