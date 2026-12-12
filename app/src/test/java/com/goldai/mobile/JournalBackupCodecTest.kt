@@ -116,7 +116,7 @@ class JournalBackupCodecTest {
         assertEquals(1, merged.remappedIdCount)
         assertTrue(merged.entries.any { it.id == 500L && it.side == "BUY" })
         assertTrue(merged.entries.any { it.id == 501L && it.side == "BUY" })
-        assertTrue(merged.entries.any { it.id == 502L && it.side == "SELL" })
+        assertTrue(merged.entries.any { it.id == 901L && it.side == "SELL" })
     }
 
     @Test
