@@ -111,6 +111,66 @@ class SignalQualificationEngineTest {
         assertEquals(0, result.barsHeld)
     }
 
+    private fun qualifiedSnapshot(asOfEpochSeconds: Long?) = QualifiedSignalSnapshot(
+        side = QualifiedSignalSide.BUY,
+        candidateSide = QualifiedSignalSide.BUY,
+        scorePercent = 80,
+        components = emptyList(),
+        entryPrice = 2_350.0,
+        stopLoss = 2_345.0,
+        takeProfit = 2_359.0,
+        riskReward = 1.8,
+        targetMethod = "1.8R planning target",
+        asOfEpochSeconds = asOfEpochSeconds,
+        reason = "Qualified test setup",
+        warning = "Paper research only"
+    )
+
+    @Test
+    fun qualifiedSignalRemainsValidAtTheFreshnessBoundary() {
+        val now = 10_000L
+        val result = SignalQualificationEngine.expireIfStale(
+            qualifiedSnapshot(now - MarketTimeframe.M5.recentAfterSeconds),
+            now
+        )
+
+        assertTrue(result.isQualified)
+        assertEquals(2_350.0, result.entryPrice!!, 0.000001)
+    }
+
+    @Test
+    fun qualifiedSignalExpiresImmediatelyAfterFreshnessBoundary() {
+        val now = 10_000L
+        val result = SignalQualificationEngine.expireIfStale(
+            qualifiedSnapshot(now - MarketTimeframe.M5.recentAfterSeconds - 1L),
+            now
+        )
+
+        assertEquals(QualifiedSignalSide.WAIT, result.side)
+        assertNull(result.entryPrice)
+        assertNull(result.stopLoss)
+        assertNull(result.takeProfit)
+        assertTrue(result.reason.contains("no longer recent"))
+    }
+
+    @Test
+    fun qualifiedSignalWithMissingTimestampExpires() {
+        val result = SignalQualificationEngine.expireIfStale(qualifiedSnapshot(null), 10_000L)
+
+        assertEquals(QualifiedSignalSide.WAIT, result.side)
+        assertNull(result.entryPrice)
+        assertTrue(result.reason.contains("timestamp is unavailable"))
+    }
+
+    @Test
+    fun qualifiedSignalWithFutureTimestampExpires() {
+        val result = SignalQualificationEngine.expireIfStale(qualifiedSnapshot(10_001L), 10_000L)
+
+        assertEquals(QualifiedSignalSide.WAIT, result.side)
+        assertNull(result.entryPrice)
+        assertTrue(result.reason.contains("ahead of the device clock"))
+    }
+
     @Test
     fun insufficientHistoryNeverDisplaysAWinRate() {
         val now = 1_700_000_000L
