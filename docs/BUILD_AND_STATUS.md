@@ -13,7 +13,7 @@
 ## Stage 4.16 — Market feed recovery protection (v0.9.8, Build 27 candidate)
 
 - Adds a per-feed circuit breaker around complete refresh cycles for the public spot quote, each candle timeframe and the economic calendar.
-- Existing bounded transient HTTP/transport retries run first; the circuit breaker opens only after three consecutive failed refresh cycles.
+- Existing bounded transient HTTP/transport retries run first; the circuit breaker opens only after three consecutive failed refresh cycles. Circuit state is in-memory for the current app process and resets after process restart.
 - Progressive cooldown: 90 seconds after the first open, 180 seconds after a failed half-open probe, and 300 seconds maximum.
 - After cooldown, only one half-open recovery probe is admitted for that feed key. A successful probe resets the circuit; a failed probe increases the cooldown.
 - Circuit keys are isolated, so a calendar failure does not block spot or candle requests.
