@@ -148,4 +148,30 @@ class QuantDataPipelineTest {
         assertEquals(1, QuantDataPipeline.aggregateFourHourCandles(hourly, nowEpochSeconds = 28_800L).size)
     }
 
+    @Test
+    fun candleTimestampAgeContinuesToAdvanceAfterSnapshotCreation() {
+        val result = QuantDataPipeline.prepare(
+            listOf(candle(1_000L)),
+            "M5",
+            nowEpochSeconds = 1_000L
+        )
+
+        assertEquals(0L, result.quality.ageAt(1_000L))
+        assertEquals(300L, result.quality.ageAt(1_300L))
+        assertEquals(0L, result.quality.ageAt(900L))
+    }
+
+    @Test
+    fun candleFreshnessTransitionsFromRecentToDelayedToStaleWithoutRefetch() {
+        val result = QuantDataPipeline.prepare(
+            listOf(candle(1_000L)),
+            "M5",
+            nowEpochSeconds = 1_000L
+        )
+
+        assertEquals(CandleFreshness.RECENT, result.quality.freshnessAt(1_800L))
+        assertEquals(CandleFreshness.DELAYED, result.quality.freshnessAt(2_000L))
+        assertEquals(CandleFreshness.STALE, result.quality.freshnessAt(4_000L))
+    }
+
 }
