@@ -5,7 +5,7 @@
 - Version: 0.9.6
 - Version code: 25
 - Release stage: Stage 4.14
-- Package: `com.goldai.mobile)
+- Package: `com.goldai.mobile`
 
 ## Scope
 Harden the existing local paper journal without changing the storage namespace, the existing JSON-array representation, the six primary screens, or the app's analysis-only / paper-research architecture.
