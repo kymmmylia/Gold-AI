@@ -979,6 +979,41 @@ private fun QualifiedSignalCard(
                     Modifier.weight(1f)
                 )
             }
+            Text("QUANTITATIVE MARKET REGIME", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 8.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                MiniMetric(
+                    "REGIME",
+                    snapshot.guardrails.marketRegime.regime.name.replace("_", " "),
+                    Modifier.weight(1f)
+                )
+                MiniMetric(
+                    "EFFICIENCY",
+                    snapshot.guardrails.marketRegime.efficiencyRatio?.let { String.format(Locale.US, "%.2f", it) } ?: "—",
+                    Modifier.weight(1f)
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                MiniMetric(
+                    "RANGE RATIO",
+                    snapshot.guardrails.marketRegime.volatilityRatio?.let { String.format(Locale.US, "%.2fx", it) } ?: "—",
+                    Modifier.weight(1f)
+                )
+                MiniMetric(
+                    "PERSISTENCE",
+                    snapshot.guardrails.marketRegime.directionalPersistence?.let { String.format(Locale.US, "%.0f%%", it * 100.0) } ?: "—",
+                    Modifier.weight(1f)
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                MiniMetric("REGIME BIAS", snapshot.guardrails.marketRegime.bias.label.uppercase(), Modifier.weight(1f))
+                MiniMetric(
+                    "BODY DOMINANCE",
+                    snapshot.guardrails.marketRegime.bodyDominance?.let { String.format(Locale.US, "%.0f%%", it * 100.0) } ?: "—",
+                    Modifier.weight(1f)
+                )
+                MiniMetric("SAMPLE", snapshot.guardrails.marketRegime.sampleSize.toString(), Modifier.weight(1f))
+            }
+            Text(snapshot.guardrails.marketRegime.reason, color = Muted, fontSize = 7.sp)
             Text("EXECUTION & NEWS GUARDRAILS", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 8.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 MiniMetric(
@@ -1056,6 +1091,20 @@ private fun HistoricalValidationCard(
                 MiniMetric("WINS", snapshot.wins.toString(), Modifier.weight(1f))
                 MiniMetric("LOSSES", snapshot.losses.toString(), Modifier.weight(1f))
                 MiniMetric("EXPIRED / AMBIG.", "${snapshot.expired} / ${snapshot.ambiguous}", Modifier.weight(1f))
+            }
+            if (snapshot.regimeStatistics.isNotEmpty()) {
+                HorizontalDivider(color = Border)
+                Text("REGIME REPLAY BREAKDOWN", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 8.sp)
+                snapshot.regimeStatistics.take(6).forEach { stats ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stats.regime.name.replace("_", " "), color = White, fontSize = 7.sp, modifier = Modifier.weight(1f))
+                        Text(
+                            "${stats.evaluations} checks • ${stats.qualifiedSignals} qualified • ${stats.wins}W / ${stats.losses}L",
+                            color = Muted,
+                            fontSize = 7.sp
+                        )
+                    }
+                }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("HISTORICAL HIT RATE", color = Muted, fontSize = 8.sp, modifier = Modifier.weight(1f))

@@ -3,8 +3,8 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.8.6 (Stage 4.4 released)
-- Version code: 15
+- Version: 0.8.7 (Stage 4.5 candidate)
+- Version code: 16
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
@@ -215,6 +215,24 @@ Verification status:
 - Stage 4.4 was merged to main as commit 0932fd37a49e7f3ca1a722d48f70cfed1c3fc374. Pull-request run #132 and main-branch run #133 passed unit tests, debug APK build, signed release APK build, persistent signing-key preparation and complete source ZIP packaging. Main-branch release artifacts are available from run #133.
 - Release identity: Gold AI v0.8.6, version code 15, application ID com.goldai.mobile. The release uses the existing persistent signing configuration.
 - Manual spread/slippage estimates are only as accurate as the user's broker inputs. The public feed remains a mid-price reference, not an executable Market4You quote.
+
+
+## Stage 4.5 — Quantitative market-regime analysis
+
+Implemented in the Stage 4.5 candidate branch:
+- Added a deterministic M5 regime classifier using valid completed OHLC candles only. Regimes: INSUFFICIENT_DATA, HIGH_VOLATILITY, COMPRESSION, TRENDING, RANGING and TRANSITION.
+- Measures directional efficiency (net movement / total close-to-close path), directional persistence, recent five-candle range relative to the prior 20-candle baseline, and body dominance.
+- Requires at least 60 valid completed M5 candles for regime classification. Invalid OHLC candles are excluded.
+- Adds conservative regime-conditioned qualification: high-volatility and compression regimes hold new directional setups; trending regimes require candidate direction to match regime bias; ranging setups require score >=82 and a recent aligned liquidity sweep or nearby directional zone; transition setups require score >=80 and the same contextual confirmation.
+- Extends rolling out-of-sample replay with per-regime evaluation, qualification, win, loss, expired and ambiguous counts. Replay calls the same regime engine using only candles completed at each historical decision time.
+- Adds regime diagnostics to the Signals card and regime breakdown counts to Historical Validation.
+- Added tests for insufficient history, bullish/bearish trends, ranging conditions, compression, high-volatility expansion and invalid candle exclusion.
+- Preserves the execution-cost/news filters from Stage 4.4, the six primary sections, local paper journal, application ID and analysis-only/no-broker-execution mode.
+- Updated app version to Gold AI v0.8.7, version code 16.
+
+Verification status:
+- Stage 4.5 is not released until unit tests, debug APK, signed release APK and full source ZIP packaging pass.
+- The regime classifier is deterministic statistical OHLC analysis. It does not claim to implement machine learning or the missing 28-feature model.
 
 ## Not yet implemented
 - The original 28-feature quant-vector/model layer referenced in earlier project requirements; no corresponding source module or model artifact is present in the connected repository's main branch.
