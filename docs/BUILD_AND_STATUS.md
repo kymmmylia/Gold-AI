@@ -3,12 +3,23 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.9.7 (Stage 4.15 candidate)
-- Version code: 26
-- Previous candidate: 0.9.6 (versionCode 25)
+- Version: 0.9.8 (Stage 4.16 candidate)
+- Version code: 27
+- Previous candidate: 0.9.7 (versionCode 26)
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
+
+## Stage 4.16 — Market feed recovery protection (v0.9.8, Build 27 candidate)
+
+- Adds a per-feed circuit breaker around complete refresh cycles for the public spot quote, each candle timeframe and the economic calendar.
+- Existing bounded transient HTTP/transport retries run first; the circuit breaker opens only after three consecutive failed refresh cycles.
+- Progressive cooldown: 90 seconds after the first open, 180 seconds after a failed half-open probe, and 300 seconds maximum.
+- After cooldown, only one half-open recovery probe is admitted for that feed key. A successful probe resets the circuit; a failed probe increases the cooldown.
+- Circuit keys are isolated, so a calendar failure does not block spot or candle requests.
+- Existing error messages surface a human-readable retry/cooldown explanation in the Live Feed Integrity card.
+- Adds deterministic regression tests for threshold behavior, cooldown progression, half-open concurrency, key isolation and successful recovery.
+- Preserves public XAUS / Forex Factory data sources, stale-data and signal qualification gates, six screens, package ID, signing identity, paper journal and analysis-only/no-broker-execution safeguards.
 
 ## UI redesign — v0.7.0
 - Premium charcoal, gold and teal palette with gradient card surfaces and refined borders.
