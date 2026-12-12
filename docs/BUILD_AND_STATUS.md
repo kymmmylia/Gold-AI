@@ -353,7 +353,7 @@ Verification status:
 - Exports a versioned JSON envelope with Gold AI format ID, schema version, app/package identity, export timestamp, record count and paper-journal entries.
 - Imports the versioned envelope and the earlier raw JSON-array journal format.
 - Enforces a 2 MB file limit, a 5,000-record limit, required backup metadata, record-count consistency and the existing JournalIntegrity validation rules.
-- Rejects unsupported package/schema versions, malformed documents, invalid rows and duplicate IDs within an imported backup.
+- Rejects unsupported package/schema versions, malformed documents, invalid rows, duplicate IDs and changed/corrupted entry contents using a SHA-256 checksum.
 - Merges rather than replaces: exact duplicate records are skipped, conflicting IDs are reassigned, existing journal rows remain untouched, and the merged result is persisted synchronously before success is reported.
 - Adds tests for versioned backup round-trip, legacy JSON-array compatibility, unsupported metadata, malformed rows, duplicate records, conflicting IDs and maximum record count.
 - Candidate identity: Gold AI v0.9.7, versionCode 26, Stage 4.15, package `com.goldai.mobile`.
