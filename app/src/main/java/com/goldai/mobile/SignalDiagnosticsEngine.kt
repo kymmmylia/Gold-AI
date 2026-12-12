@@ -119,8 +119,17 @@ internal object SignalDiagnosticsEngine {
         )
         checks += SignalDiagnosticCheck(
             "agreement", "Directional agreement",
-            if (confluence.agreementPercent >= SignalQualificationEngine.MINIMUM_MTF_AGREEMENT) SignalDiagnosticStatus.PASS else SignalDiagnosticStatus.BLOCKED,
-            "${confluence.agreementPercent}% agreement; existing minimum is ${SignalQualificationEngine.MINIMUM_MTF_AGREEMENT}%."
+            when {
+                candidate == null -> SignalDiagnosticStatus.INFO
+                !confluence.isReady -> SignalDiagnosticStatus.REVIEW
+                confluence.agreementPercent >= SignalQualificationEngine.MINIMUM_MTF_AGREEMENT -> SignalDiagnosticStatus.PASS
+                else -> SignalDiagnosticStatus.BLOCKED
+            },
+            when {
+                candidate == null -> "No directional candidate; agreement is not applicable."
+                !confluence.isReady -> "Agreement is provisional because the required multi-timeframe snapshot is not ready."
+                else -> "${confluence.agreementPercent}% agreement; existing minimum is ${SignalQualificationEngine.MINIMUM_MTF_AGREEMENT}%."
+            }
         )
 
         fun component(name: String) = signal.components.firstOrNull { it.name == name }
