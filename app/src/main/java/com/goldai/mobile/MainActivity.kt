@@ -500,6 +500,9 @@ private fun GoldAiApp() {
                 )
             }
             historicalValidation = validation
+        } else {
+            // Do not leave an old replay result visible after all candle data is lost.
+            historicalValidation = SignalQualificationEngine.replayHistorical(emptyMap())
         }
     }
 
