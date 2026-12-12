@@ -167,6 +167,10 @@ private fun GoldAiApp() {
     }
 
     suspend fun refreshChart(timeframe: String) {
+        // The coordinated six-timeframe refresh already owns M1–H4 requests.
+        // D1 is outside that group and can still be loaded independently.
+        if (multiTimeframeLoading && timeframe != "D1") return
+
         val chartKey = "chart:$timeframe"
         val chartGeneration = refreshCoordinator.begin(chartKey)
         val cachedCandles = multiTimeframeCandles[timeframe]?.takeIf { it.isNotEmpty() }
@@ -302,9 +306,9 @@ private fun GoldAiApp() {
                 chartLoading = false
             }
 
-            val acceptedGenerations = acceptedResults.associate { (code, generation, _) ->
+            val acceptedGenerations = candleGenerations.map { (code, generation) ->
                 "candles:$code" to generation
-            }
+            }.toMap()
             val analysis = withContext(Dispatchers.Default) {
                 val snapshot = MultiTimeframeConfluenceEngine.analyze(mergedCandles)
                 val signal = SignalQualificationEngine.evaluate(mergedCandles, snapshot)
