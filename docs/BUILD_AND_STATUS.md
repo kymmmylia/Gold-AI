@@ -266,6 +266,7 @@ Implemented in the Stage 4.7 candidate branch:
 - Added a shared freshness policy: calendar snapshots are refreshed after 15 minutes, and snapshots older than 30 minutes (or future-dated/missing snapshots) are not considered fresh by the signal safety gate.
 - Calendar refresh runs while the News screen is open or while the optional news filter is enabled. Re-entering News refreshes an overdue snapshot; the 15-minute refresh remains foreground-only and is not a background-service guarantee.
 - News now shows the last successful refresh age, a FRESH/STALE state, an in-progress indicator and an explicit warning when a refresh fails while the previous successful snapshot is still displayed.
+- While the optional news filter is enabled, the signal qualification engine is re-evaluated every 30 seconds using the current clock and last-successful calendar timestamp. If the snapshot ages past 30 minutes, the setup returns to WAIT even when a refresh attempt fails.
 - Added parser tests for USD filtering, impact filtering, date-window boundaries, malformed dates, duplicate events, ordering and empty feeds. Added freshness tests for missing/future snapshots and 15/30-minute boundaries.
 - Updated app version to Gold AI v0.8.9, version code 18. Application ID remains com.goldai.mobile; existing local journal and execution-profile stores and persistent release-signing configuration are preserved.
 
