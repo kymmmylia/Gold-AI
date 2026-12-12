@@ -19,15 +19,22 @@ internal data class CalendarEvent(
     val actual: String
 )
 
+internal data class CalendarFeedSnapshot(
+    val events: List<CalendarEvent>,
+    val fetchedAtEpochMillis: Long
+)
+
 internal object EconomicCalendarRepository {
     private const val CALENDAR_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
     private const val MAX_CACHED_RESPONSE_AGE_SECONDS = 30L * 60L
-    private val requests = SingleFlightRequestCoordinator<String, List<CalendarEvent>>()
+    private val requests = SingleFlightRequestCoordinator<String, CalendarFeedSnapshot>()
 
-    fun fetchUsdEvents(): List<CalendarEvent> =
+    fun fetchSnapshot(): CalendarFeedSnapshot =
         requests.execute("usd-weekly-calendar") { fetchUsdEventsWithRetry() }
 
-    private fun fetchUsdEventsWithRetry(): List<CalendarEvent> {
+    fun fetchUsdEvents(): List<CalendarEvent> = fetchSnapshot().events
+
+    private fun fetchUsdEventsWithRetry(): CalendarFeedSnapshot {
         var attempt = 1
         while (true) {
             try {
@@ -45,7 +52,7 @@ internal object EconomicCalendarRepository {
         }
     }
 
-    private fun fetchUsdEventsOnce(): List<CalendarEvent> {
+    private fun fetchUsdEventsOnce(): CalendarFeedSnapshot {
         val connection = (URL(CALENDAR_URL).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 12_000
@@ -65,15 +72,31 @@ internal object EconomicCalendarRepository {
                 throw MarketDataHttpException(status)
             }
 
-            val ageHeader = connection.getHeaderField("Age")?.trim()?.toLongOrNull()
-            if (ageHeader != null && ageHeader > MAX_CACHED_RESPONSE_AGE_SECONDS) {
+            val nowMillis = System.currentTimeMillis()
+            val ageHeaderText = connection.getHeaderField("Age")?.trim()
+            val ageHeaderSeconds = ageHeaderText?.toLongOrNull()
+                ?: if (ageHeaderText == null) 0L else throw IOException("The economic calendar response has an invalid cache-age header.")
+            if (ageHeaderSeconds < 0L) {
+                throw IOException("The economic calendar response has an invalid cache-age header.")
+            }
+            val dateHeaderMillis = connection.getHeaderFieldDate("Date", -1L)
+            val ageFromDateSeconds = if (dateHeaderMillis > 0L) {
+                ((nowMillis - dateHeaderMillis).coerceAtLeast(0L) / 1_000L)
+            } else {
+                0L
+            }
+            val responseAgeSeconds = maxOf(ageHeaderSeconds, ageFromDateSeconds)
+            if (responseAgeSeconds > MAX_CACHED_RESPONSE_AGE_SECONDS) {
                 throw IOException("The economic calendar provider returned a cached response older than 30 minutes.")
             }
 
             val body = connection.inputStream.use { stream ->
                 BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
             }
-            return parseUsdEvents(body, System.currentTimeMillis())
+            return CalendarFeedSnapshot(
+                events = parseUsdEvents(body, nowMillis),
+                fetchedAtEpochMillis = nowMillis - responseAgeSeconds * 1_000L
+            )
         } finally {
             connection.disconnect()
         }
@@ -87,7 +110,8 @@ internal object EconomicCalendarRepository {
         return buildList {
             for (index in 0 until array.length()) {
                 val item = array.optJSONObject(index) ?: continue
-                val currency = item.optString("country", item.optString("currency", ""))
+                val currency = item.optString("country", "")
+                    .ifBlank { item.optString("currency", "") }
                     .trim()
                     .uppercase()
                 val impact = item.optString("impact", "")
