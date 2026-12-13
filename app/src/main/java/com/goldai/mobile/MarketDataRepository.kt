@@ -53,9 +53,42 @@ internal object MarketDataRepository {
     fun circuitSnapshot(feedKey: String): FeedCircuitSnapshot =
         feedCircuitBreaker.snapshot(feedKey)
 
+    /**
+     * Records one coalesced feed refresh cycle. Circuit-open rejections and
+     * lifecycle cancellations are kept separate from actual provider failures.
+     */
+    private fun <T> withFeedDiagnostics(feedKey: String, operation: () -> T): T {
+        FeedDiagnosticsRegistry.recordAttempt(feedKey)
+        try {
+            val result = operation()
+            FeedDiagnosticsRegistry.recordSuccess(feedKey)
+            return result
+        } catch (cancelled: CancellationException) {
+            FeedDiagnosticsRegistry.recordCancelled(
+                feedKey,
+                cancelled.message ?: "Refresh cancelled by app lifecycle."
+            )
+            throw cancelled
+        } catch (blocked: FeedCircuitOpenException) {
+            FeedDiagnosticsRegistry.recordCircuitOpen(
+                feedKey,
+                blocked.message ?: "Circuit breaker is open."
+            )
+            throw blocked
+        } catch (error: Exception) {
+            FeedDiagnosticsRegistry.recordFailure(
+                feedKey,
+                error.message ?: error::class.simpleName ?: "Unknown provider failure."
+            )
+            throw error
+        }
+    }
+
     fun fetchSpotQuote(): SpotQuote =
         quoteRequests.execute("spot") {
-            feedCircuitBreaker.execute("spot") { fetchSpotQuoteFromProvider() }
+            withFeedDiagnostics("spot") {
+                feedCircuitBreaker.execute("spot") { fetchSpotQuoteFromProvider() }
+            }
         }
 
     private fun fetchSpotQuoteFromProvider(): SpotQuote {
@@ -124,8 +157,10 @@ internal object MarketDataRepository {
         val timeframe = MarketTimeframe.fromCode(timeframeCode)
             ?: throw IOException("Unsupported chart timeframe: $timeframeCode")
         return candleRequests.execute(timeframe.code) {
-            feedCircuitBreaker.execute("candles:${timeframe.code}") {
-                fetchCandleSnapshotFromProvider(timeframe)
+            withFeedDiagnostics("candles:${timeframe.code}") {
+                feedCircuitBreaker.execute("candles:${timeframe.code}") {
+                    fetchCandleSnapshotFromProvider(timeframe)
+                }
             }
         }
     }
