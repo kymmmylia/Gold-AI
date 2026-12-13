@@ -490,6 +490,52 @@ class SignalQualificationEngineTest {
     }
 
     @Test
+    fun conflictingMtfContextCannotCreateBuyOrSellCandidate() {
+        val now = 1_700_000_000L
+        val candles = multiTimeframeFixture(now)
+        val rawConfluence = MultiTimeframeConfluenceEngine.analyze(candles, now)
+        val conflicting = rawConfluence.copy(
+            bias = ConfluenceBias.BULLISH,
+            conflictDetected = true
+        )
+
+        val result = SignalQualificationEngine.evaluate(
+            candlesByTimeframe = candles,
+            confluence = conflicting,
+            nowEpochSeconds = now
+        )
+
+        assertEquals(ConfluenceBias.NEUTRAL, conflicting.actionableBias)
+        assertEquals(QualifiedSignalSide.WAIT, result.side)
+        assertEquals(null, result.candidateSide)
+        assertEquals(0, result.scorePercent)
+        assertTrue(result.reason.contains("conflict", ignoreCase = true))
+        assertNull(result.entryPrice)
+        assertNull(result.stopLoss)
+        assertNull(result.takeProfit)
+    }
+
+    @Test
+    fun incompleteCoreContextCannotCreateDirectionalCandidate() {
+        val now = 1_700_000_000L
+        val candles = multiTimeframeFixture(now)
+        val partial = MultiTimeframeConfluenceEngine.analyze(candles - "H4", now)
+
+        val result = SignalQualificationEngine.evaluate(
+            candlesByTimeframe = candles,
+            confluence = partial,
+            nowEpochSeconds = now
+        )
+
+        assertFalse(partial.isReady)
+        assertEquals(ConfluenceBias.NEUTRAL, partial.actionableBias)
+        assertEquals(QualifiedSignalSide.WAIT, result.side)
+        assertEquals(null, result.candidateSide)
+        assertEquals(0, result.scorePercent)
+        assertTrue(result.reason.contains("H4"))
+    }
+
+    @Test
     fun historicalReplayAccountsForEveryDecisionInRegimeBreakdown() {
         val now = 1_700_000_000L
         val m5 = (0 until 150).map { index ->
