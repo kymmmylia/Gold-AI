@@ -16,8 +16,8 @@ android {
         applicationId = "com.goldai.mobile"
         minSdk = 26
         targetSdk = 35
-        versionCode = 45
-        versionName = "0.11.6"
+        versionCode = 46
+        versionName = "0.11.7"
         buildConfigField("String", "RELEASE_STAGE", "\"Premium UI Upgrade\"")
     }
 
