@@ -1475,11 +1475,12 @@ private fun MultiTimeframeConfluenceCard(
                 StatusTag(
                     when {
                         snapshot.conflictDetected -> "CONFLICT"
-                        snapshot.isReady -> "ANALYZED"
+                        snapshot.hasRecentCoreData -> "ANALYZED"
+                        snapshot.isReady -> "DELAYED"
                         isLoading -> "LOADING"
                         else -> "PARTIAL"
                     },
-                    snapshot.isReady && !snapshot.conflictDetected
+                    snapshot.hasRecentCoreData && !snapshot.conflictDetected
                 )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1488,9 +1489,13 @@ private fun MultiTimeframeConfluenceCard(
                 MiniMetric("READY TF", "${snapshot.readyTimeframeCount}/6", Modifier.weight(1f))
             }
             Text(snapshot.message, color = White, fontSize = 9.sp, fontWeight = FontWeight.Medium)
-            if (!snapshot.isReady || snapshot.conflictDetected) {
+            if (!snapshot.hasRecentCoreData || snapshot.conflictDetected) {
                 Text(
-                    "Weighted context: ${snapshot.bias.label} (non-actionable). ${if (snapshot.conflictDetected) "Opposing timeframe evidence requires WAIT." else "Required core timeframes are incomplete; wait for full confirmation."}",
+                    "Weighted context: ${snapshot.bias.label} (non-actionable). ${when {
+                        snapshot.conflictDetected -> "Opposing timeframe evidence requires WAIT."
+                        !snapshot.isReady -> "Required core timeframes are incomplete; wait for full confirmation."
+                        else -> "One or more core timeframes are delayed; wait for recent completed candles."
+                    }}",
                     color = Warning,
                     fontSize = 8.sp
                 )
