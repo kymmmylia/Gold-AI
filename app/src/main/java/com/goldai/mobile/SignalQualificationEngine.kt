@@ -533,9 +533,18 @@ internal object SignalQualificationEngine {
             )
         )
         val score = components.sumOf { it.points }.coerceIn(0, 100)
-        val riskPlan = if (entry != null && candidateSide != null && structure.isReady) {
+        val proposedRiskPlan = if (entry != null && candidateSide != null && structure.isReady) {
             buildRiskPlan(candidateSide, entry, structure, recentAverageRange)
         } else null
+        val riskPlanValidation = RiskPlanValidationPolicy.assess(
+            side = candidateSide ?: QualifiedSignalSide.WAIT,
+            entry = proposedRiskPlan?.entry,
+            stopLoss = proposedRiskPlan?.stop,
+            takeProfit = proposedRiskPlan?.target,
+            reportedRiskReward = proposedRiskPlan?.riskReward
+        )
+        // Only independently validated risk geometry may reach cost analysis or the UI.
+        val riskPlan = proposedRiskPlan?.takeIf { riskPlanValidation.isValid }
         val executionCost = ExecutionRiskEngine.assessCosts(
             profile = executionProfile,
             entry = riskPlan?.entry,
@@ -599,7 +608,11 @@ internal object SignalQualificationEngine {
             entryOverextended ->
                 "Entry is extended ${String.format(java.util.Locale.US, "%.2f", entryExtensionDistance)} beyond the latest aligned displacement. Wait for a pullback or new setup."
             riskPlan == null ->
-                "No valid structural stop-loss level is available."
+                if (riskPlanValidation.status == RiskPlanValidationStatus.INVALID) {
+                    "Structural risk plan rejected: ${riskPlanValidation.detail}"
+                } else {
+                    "No valid structural stop-loss level is available."
+                }
             marketRegime.regime == MarketRegime.INSUFFICIENT_DATA ->
                 marketRegime.reason
             marketRegime.regime == MarketRegime.HIGH_VOLATILITY ->
