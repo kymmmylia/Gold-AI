@@ -822,4 +822,25 @@ class SignalQualificationEngineTest {
         assertFalse(SignalQualificationEngine.isEntryOverextended(null, 2.0))
     }
 
+
+    @Test
+    fun recentRequiredTimeframeGapForcesFinalSignalToWait() {
+        val now = 1_700_000_000L
+        val source = multiTimeframeFixture(now)
+        val m5 = source.getValue("M5")
+        val withRecentGap = source + (
+            "M5" to m5.filterIndexed { index, _ -> index != m5.lastIndex - 1 }
+        )
+
+        val result = SignalQualificationEngine.evaluatePointInTime(
+            candlesByTimeframe = withRecentGap,
+            nowEpochSeconds = now
+        )
+
+        assertEquals(QualifiedSignalSide.WAIT, result.signal.side)
+        assertEquals(ConfluenceBias.NEUTRAL, result.confluence.actionableBias)
+        assertTrue(result.signal.reason.contains("Market-data integrity gate"))
+        assertTrue(result.signal.reason.contains("M5"))
+    }
+
 }
