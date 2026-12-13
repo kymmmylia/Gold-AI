@@ -116,9 +116,23 @@ internal object PriceZoneEngine {
             ?: return emptySnapshot(timeframeCode.uppercase(), "Unsupported timeframe.")
 
         val validated = QuantDataPipeline.prepare(rawCandles, timeframe, nowEpochSeconds).candles
-        val completed = validated
-            .filter { it.timestampSeconds + timeframe.intervalSeconds <= nowEpochSeconds }
-            .takeLast(MAX_ANALYSIS_CANDLES)
+        val completed = validated.filter {
+            it.timestampSeconds + timeframe.intervalSeconds <= nowEpochSeconds
+        }
+        return analyzeValidatedCompleted(completed, timeframe.code)
+    }
+
+    /**
+     * Fast path for already validated, chronological, completed OHLC candles.
+     * Raw-input callers must use analyze() so validation is never bypassed.
+     */
+    internal fun analyzeValidatedCompleted(
+        completedCandles: List<PriceCandle>,
+        timeframeCode: String
+    ): PriceZoneSnapshot {
+        val timeframe = MarketTimeframe.fromCode(timeframeCode)
+            ?: return emptySnapshot(timeframeCode.uppercase(), "Unsupported timeframe.")
+        val completed = completedCandles.takeLast(MAX_ANALYSIS_CANDLES)
 
         if (completed.isEmpty()) {
             return emptySnapshot(timeframe.code, "Waiting for completed market candles.")
