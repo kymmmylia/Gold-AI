@@ -625,11 +625,11 @@ internal object SignalQualificationEngine {
             ?.takeIf { it.lastCandleTimestampSeconds == latestH4.timestampSeconds }
 
         val sourceAnomalies: List<CandleAnomaly>
-        val sourceWarnings: List<String>
+        val sourceCloseJumpBaselineSamples: Int?
         val validSourceCount: Int
         if (suppliedH4Quality != null) {
             sourceAnomalies = suppliedH4Quality.sourceAnomalies
-            sourceWarnings = suppliedH4Quality.warnings
+            sourceCloseJumpBaselineSamples = suppliedH4Quality.sourceCloseJumpBaselineSamples
             validSourceCount = suppliedH4Quality.validSourceCandles
         } else {
             // Historical replay has candles but no live repository quality map.
@@ -645,7 +645,7 @@ internal object SignalQualificationEngine {
             }
             val sourceQuality = QuantDataPipeline.prepare(rawH1, MarketTimeframe.H1, nowEpochSeconds).quality
             sourceAnomalies = sourceQuality.anomalies
-            sourceWarnings = sourceQuality.warnings
+            sourceCloseJumpBaselineSamples = sourceQuality.closeJumpBaselineSamples
             validSourceCount = sourceQuality.validSourceCandles
         }
 
@@ -672,13 +672,12 @@ internal object SignalQualificationEngine {
             )
         }
 
-        val limitedCloseJumpReview = sourceWarnings.firstOrNull {
-            it.contains("Close-jump review has only", ignoreCase = true)
-        }
+        val limitedCloseJumpReview = sourceCloseJumpBaselineSamples
+            ?.takeIf { it < CandleAnomalyPolicy.MINIMUM_CLOSE_MOVE_SAMPLES }
         if (limitedCloseJumpReview != null) {
             return SourceAnomalyGuardSnapshot(
                 status = SourceAnomalyGuardStatus.REVIEW,
-                detail = "No H1 source anomaly was flagged inside the latest completed H4 candle by the available checks. However, $limitedCloseJumpReview"
+                detail = "No H1 source anomaly was flagged inside the latest completed H4 candle by the available checks. H1 source close-jump review has only $limitedCloseJumpReview contiguous baseline move(s); at least ${CandleAnomalyPolicy.MINIMUM_CLOSE_MOVE_SAMPLES} are required. Range review remains active."
             )
         }
 
