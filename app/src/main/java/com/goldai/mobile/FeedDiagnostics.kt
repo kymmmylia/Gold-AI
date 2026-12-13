@@ -2,7 +2,7 @@ package com.goldai.mobile
 
 /** Outcomes shown in the in-app, current-session feed recovery history. */
 internal enum class FeedDiagnosticOutcome(val label: String) {
-    SUCCESS("RECOVERED"),
+    SUCCESS("SUCCESS"),
     PROVIDER_FAILURE("PROVIDER FAILURE"),
     CIRCUIT_OPEN("CIRCUIT OPEN"),
     CANCELLED("CANCELLED")
