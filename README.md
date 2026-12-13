@@ -4,19 +4,23 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.11.6` (versionCode 45) — Premium UI Upgrade candidate
+- Version: `0.11.7` (versionCode 46) — six-screen premium UI rebuild candidate
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current candidate — Premium UI Upgrade (v0.11.6, Build 45)
+## Current candidate — Premium UI Visual Rebuild (v0.11.7, Build 46)
 
-- Refreshes the standalone Gold AI app with a premium charcoal/black, metallic-gold and electric-teal visual system.
-- Adds a shield, stylised G and teal market-trend adaptive launcher icon, including a monochrome layer and legacy fallback.
-- Redesigns the brand header, quote/session status, icon-based six-section navigation, tool tiles, feature strip, section hierarchy, cards, metrics and primary buttons.
-- Improves the qualified BUY/SELL/WAIT card hierarchy and displays a visual rule-score bar without presenting the score as a win probability.
-- Preserves the existing market feeds, quant and price-action engines, signal qualification, multi-timeframe rules, feed-integrity safeguards, journal, calculators, Stats, News, package identity, persistent signing identity and analysis-only/no-broker-execution mode.
-- No strategy thresholds, trading rules, market-data providers or journal storage formats are intentionally changed by this UI-only stage.
-- Full regression tests, debug/release builds, signing/package checks and All-in-One ZIP generation are required. Physical-device UI acceptance remains pending installation.
+- Rebuilds the complete standalone Gold AI visual experience across Outlook, Signals, Live Chart, Tools, Stats and News using a consistent premium charcoal, metallic-gold and electric-teal design system.
+- Replaces the clipped horizontal pill navigation with six equal-width icon navigation items and a persistent bottom dock.
+- Refreshes the full-width Gold AI brand/quote header, XAUUSD market hero, metric tiles, section hierarchy, cards, typography and gold primary actions.
+- Outlook uses the actual public spot quote and validated completed M5 candles for its market range and sparkline; quote and OHLC freshness remain distinct.
+- Signals presents the qualified BUY/SELL/WAIT decision, rule-evidence score, MTF context and validated entry/invalidation/target details while retaining the existing guardrails and scoring evidence. The score is not win probability.
+- Live Chart continues to render provider OHLC candles and only displays FVG/order-block overlays when the existing freshness/anomaly trust rules allow them.
+- Tools retains all calculators, local paper journal, backup/restore, execution-cost profile and feed diagnostics.
+- Stats charts and KPIs are derived only from the user's actual locally saved journal entries. No sample trades, invented win rate, placeholder outcomes or promotional performance numbers are added.
+- News retains the live public Forex Factory weekly calendar, event impact labels and freshness/error disclosures.
+- Preserves package identity `com.goldai.mobile`, existing release signing identity, market-data providers, strategy thresholds, quant/price-action engines, MTF qualification, risk validation, journal storage format and analysis-only mode. Broker execution remains disabled.
+- Version 0.11.7 / versionCode 46. Automated regression tests, debug/release APK builds, signing/package checks and All-in-One ZIP generation are required before delivery. Physical-device acceptance remains pending installation and review of all six screens.
 
 ## Previous candidate — Stage 4.22 (v0.11.5, Build 44)
 
