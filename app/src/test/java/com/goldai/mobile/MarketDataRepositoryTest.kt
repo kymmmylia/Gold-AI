@@ -1,6 +1,7 @@
 package com.goldai.mobile
 
 import java.io.IOException
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
 
@@ -31,5 +32,42 @@ class MarketDataRepositoryTest {
         }
         val snapshot = QuantDataPipeline.prepare(candles, "M5", now)
         assertSame(snapshot, MarketDataRepository.requireUsableProviderSnapshot(snapshot, "M5"))
+    }
+
+    @Test
+    fun h4SnapshotRetainsHourlySourceAnomaliesSeparatelyFromH4AnalysisBars() {
+        val bucketStart = (1_900_000_000L / 14_400L) * 14_400L
+        val now = bucketStart + 24L * 3_600L
+        val rawHourly = (0 until 24).map { index ->
+            val timestamp = bucketStart + index * 3_600L
+            if (index == 20) {
+                PriceCandle(
+                    timestampSeconds = timestamp,
+                    open = 2_000.0,
+                    high = 2_030.0,
+                    low = 1_999.85,
+                    close = 2_029.8,
+                    volume = 10.0
+                )
+            } else {
+                PriceCandle(
+                    timestampSeconds = timestamp,
+                    open = 2_000.0,
+                    high = 2_000.15,
+                    low = 1_999.85,
+                    close = 2_000.02,
+                    volume = 10.0
+                )
+            }
+        }
+
+        val result = MarketDataRepository.prepareProviderSnapshot(rawHourly, MarketTimeframe.H4, now)
+
+        assertEquals(6, result.candles.size)
+        assertEquals(0, result.quality.suspectedAnomalyCandles)
+        assertEquals(1, result.quality.sourceAnomalies.size)
+        assertEquals("H1", result.quality.sourceAnomalies.single().timeframe)
+        assertEquals(20, result.quality.sourceAnomalies.single().baselineSampleCount)
+        assertEquals(2_030.0, result.quality.sourceAnomalies.single().candle.high, 0.000001)
     }
 }
