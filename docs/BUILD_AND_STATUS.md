@@ -18,6 +18,7 @@
 - Spot and candle circuit cooldowns: standard 90/180/300 seconds, maintenance 180/360/600 seconds, weekend 900/1800/3600 seconds.
 - Economic calendar polling and circuit cooldowns remain independent of gold-market session hours.
 - Data Quality displays the estimated spot/OHLC recovery cadence.
+- Live Feed Integrity labels stale data during possible daily maintenance/weekend closure as expected-session context, separately from stale candles during an estimated open session that warrant provider checking.
 - Existing circuit isolation, half-open probe protection, OHLC validation/anomaly evidence, signal qualification thresholds, six screens, local journal, package/signing identity and analysis-only safeguards are preserved.
 - Session windows are approximate UTC context, not provider/broker confirmation. Foreground refresh remains; no 24/7 background service is added.
 
