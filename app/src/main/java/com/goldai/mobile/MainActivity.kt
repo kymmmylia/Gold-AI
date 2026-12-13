@@ -2448,9 +2448,11 @@ private fun FeedDiagnosticsDashboard(
                         )
                     }
                     diagnostics.lastFailureMessage?.let { message ->
-                        val recovered = diagnostics.lastSuccessAtEpochMillis
-                            ?.let { success -> diagnostics.lastFailureAtEpochMillis?.let { success > it } }
-                            == true
+                        val lastFailureAt = diagnostics.lastFailureAtEpochMillis
+                        val lastSuccessAt = diagnostics.lastSuccessAtEpochMillis
+                        val recovered = lastFailureAt != null &&
+                            lastSuccessAt != null &&
+                            lastSuccessAt > lastFailureAt
                         Text(
                             "${if (recovered) "Last issue (recovered)" else "Last provider issue"}: $message",
                             color = if (recovered) Muted else Warning,
