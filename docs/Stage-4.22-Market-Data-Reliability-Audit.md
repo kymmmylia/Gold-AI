@@ -44,6 +44,7 @@ Make the canonical six-timeframe market-data path fail closed when the recent co
 - Each MTF row carries its feed-integrity result.
 - A recent gap or conflicting duplicate in any required H4/H1/M30/M15/M5 feed prevents that timeframe row from being ready.
 - The MTF snapshot becomes non-actionable and returns a specific integrity message until a clean provider snapshot is received.
+- H4 aggregation also carries recent integrity faults from its H1 source series into the derived H4 quality snapshot, so source conflicts are not hidden by aggregation.
 - Historical gaps outside the recent window remain diagnostic and do not block otherwise clean recent data.
 - The existing optional M1 refinement remains optional.
 
