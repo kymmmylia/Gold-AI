@@ -67,6 +67,15 @@ internal object SignalDecisionConsistencyPolicy {
         }
         val hasPublishedRiskLevels = signal.entryPrice != null || signal.stopLoss != null ||
             signal.takeProfit != null || signal.riskReward != null || signal.targetMethod != null
+        val directionalRiskGeometryValid = when (signal.side) {
+            QualifiedSignalSide.BUY -> signal.entryPrice != null && signal.stopLoss != null &&
+                signal.takeProfit != null && signal.entryPrice > signal.stopLoss &&
+                signal.takeProfit > signal.entryPrice && (signal.riskReward ?: 0.0) > 0.0
+            QualifiedSignalSide.SELL -> signal.entryPrice != null && signal.stopLoss != null &&
+                signal.takeProfit != null && signal.entryPrice < signal.stopLoss &&
+                signal.takeProfit < signal.entryPrice && (signal.riskReward ?: 0.0) > 0.0
+            QualifiedSignalSide.WAIT -> false
+        }
         val problem = when {
             signal.side != QualifiedSignalSide.WAIT && !confluence.isReady ->
                 "A directional ${signal.side.label} decision cannot be published while required core timeframes are incomplete."
@@ -78,6 +87,8 @@ internal object SignalDecisionConsistencyPolicy {
                 "Final ${signal.side.label} does not match the actionable multi-timeframe bias ${confluence.actionableBias.label}."
             signal.side != QualifiedSignalSide.WAIT && signal.scorePercent < SignalQualificationEngine.QUALIFICATION_THRESHOLD ->
                 "A directional decision is published below the existing ${SignalQualificationEngine.QUALIFICATION_THRESHOLD}/100 qualification threshold."
+            signal.side != QualifiedSignalSide.WAIT && !directionalRiskGeometryValid ->
+                "A directional decision is missing a correctly ordered entry, stop-loss, take-profit and positive risk/reward plan."
             signal.side == QualifiedSignalSide.WAIT && hasPublishedRiskLevels ->
                 "WAIT must not publish entry, stop-loss, take-profit or risk/reward levels."
             candidateBias != null && candidateBias != confluence.actionableBias ->
