@@ -115,7 +115,8 @@ internal class FeedCircuitBreaker(
     private val failureThreshold: Int = 3,
     private val initialCooldownMillis: Long = 90_000L,
     private val maximumCooldownMillis: Long = 300_000L,
-    private val clockMillis: () -> Long = System::currentTimeMillis
+    private val clockMillis: () -> Long = System::currentTimeMillis,
+    private val cooldownPolicy: ((String, Int) -> Long)? = null
 ) {
     private data class MutableCircuit(
         var consecutiveFailures: Int = 0,
@@ -163,12 +164,20 @@ internal class FeedCircuitBreaker(
                 if (circuit.consecutiveFailures >= failureThreshold) {
                     val exponent = (circuit.consecutiveFailures - failureThreshold).coerceAtMost(20)
                     val multiplier = 1L shl exponent
-                    val cooldown = if (initialCooldownMillis > maximumCooldownMillis / multiplier) {
+                    val defaultCooldown = if (initialCooldownMillis > maximumCooldownMillis / multiplier) {
                         maximumCooldownMillis
                     } else {
                         (initialCooldownMillis * multiplier).coerceAtMost(maximumCooldownMillis)
                     }
-                    circuit.openUntilMillis = failedAt + cooldown
+                    val cooldown = cooldownPolicy
+                        ?.invoke(key, circuit.consecutiveFailures)
+                        ?.coerceAtLeast(1L)
+                        ?: defaultCooldown
+                    circuit.openUntilMillis = if (failedAt > Long.MAX_VALUE - cooldown) {
+                        Long.MAX_VALUE
+                    } else {
+                        failedAt + cooldown
+                    }
                 } else {
                     circuit.openUntilMillis = 0L
                 }
