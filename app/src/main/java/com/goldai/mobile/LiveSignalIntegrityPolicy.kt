@@ -128,14 +128,24 @@ internal object LiveSignalIntegrityPolicy {
                 failures += "$code latest completed candle is flagged for anomaly review."
             }
 
-            val completedTimestamp = quality.lastCompletedCandleTimestampSeconds
-                ?: quality.lastCandleTimestampSeconds?.takeIf {
-                    it <= nowEpochSeconds - timeframe.intervalSeconds
-                }
+            // A provider bar that was forming at fetch time can become completed
+            // as the clock advances. Prefer that newly completed raw timestamp.
+            val completedTimestamp = quality.lastCandleTimestampSeconds
+                ?.takeIf { it <= nowEpochSeconds - timeframe.intervalSeconds }
+                ?: quality.lastCompletedCandleTimestampSeconds
             if (completedTimestamp == null ||
                 completedTimestamp > nowEpochSeconds - timeframe.intervalSeconds
             ) {
                 failures += "$code has no independently verifiable completed-candle timestamp."
+            }
+
+            val evaluatedTimestamp = confluence.rows
+                .firstOrNull { it.timeframe.equals(code, ignoreCase = true) }
+                ?.lastCompletedCandleTimestampSeconds
+            if (evaluatedTimestamp == null) {
+                failures += "$code confluence evaluation timestamp is unavailable."
+            } else if (completedTimestamp != null && evaluatedTimestamp != completedTimestamp) {
+                failures += "$code has a newly completed candle that is newer than the confluence evidence currently displayed."
             }
 
             if (code == "M5" && decisionTime != null &&
