@@ -34,11 +34,19 @@ internal data class PriceCandle(
 
 internal object MarketDataRepository {
     private const val BASE_URL = "https://xaus.com"
-    private const val USER_AGENT = "GoldAI-Android/0.10.0"
+    private const val USER_AGENT = "GoldAI-Android/0.10.2"
     private val quoteRequests = SingleFlightRequestCoordinator<String, SpotQuote>()
     private val candleRequests = SingleFlightRequestCoordinator<String, CandleSeriesSnapshot>()
     private val jsonRequests = SingleFlightRequestCoordinator<String, JSONObject>()
-    private val feedCircuitBreaker = FeedCircuitBreaker()
+    private val feedCircuitBreaker = FeedCircuitBreaker(
+        cooldownPolicy = { feedKey, failures ->
+            MarketFeedRecoveryPolicy.circuitCooldownMillis(
+                feedKey = feedKey,
+                session = MarketSessionPolicy.assess(Instant.now().epochSecond),
+                consecutiveFailures = failures
+            )
+        }
+    )
 
     fun fetchSpotQuote(): SpotQuote =
         quoteRequests.execute("spot") {
@@ -46,7 +54,7 @@ internal object MarketDataRepository {
         }
 
     private fun fetchSpotQuoteFromProvider(): SpotQuote {
-        val json = getJson("/api/v1/spot?compact=1")
+        val json = getJson("/api/v1/spot?compact=1", "spot")
         val price = json.optDouble("spot_usd_oz", Double.NaN)
         if (!price.isFinite() || price <= 0.0) {
             throw IOException("The market-data provider returned an invalid gold price.")
@@ -128,7 +136,8 @@ internal object MarketDataRepository {
             MarketTimeframe.D1 -> ChartRequest("1d", "1y")
         }
         val json = getJson(
-            "/api/v1/chart?symbol=xau&range=${request.range}&interval=${request.interval}"
+            "/api/v1/chart?symbol=xau&range=${request.range}&interval=${request.interval}",
+            "candles:${timeframe.code}"
         )
         val points = json.optJSONArray("points")
             ?: throw IOException("The chart provider returned no candle list.")
@@ -190,17 +199,21 @@ internal object MarketDataRepository {
         )
     }
 
-    private fun getJson(path: String): JSONObject =
-        jsonRequests.execute(path) { getJsonWithRetry(path) }
+    private fun getJson(path: String, feedKey: String): JSONObject =
+        jsonRequests.execute(path) { getJsonWithRetry(path, feedKey) }
 
-    private fun getJsonWithRetry(path: String): JSONObject {
+    private fun getJsonWithRetry(path: String, feedKey: String): JSONObject {
         var attempt = 1
         while (true) {
             try {
                 return getJsonOnce(path)
             } catch (error: IOException) {
                 if (!MarketDataRetryPolicy.shouldRetry(error, attempt)) throw error
-                val waitMillis = MarketDataRetryPolicy.delayBeforeRetryMillis(attempt)
+                val waitMillis = MarketFeedRecoveryPolicy.retryDelayMillis(
+                    feedKey = feedKey,
+                    session = MarketSessionPolicy.assess(Instant.now().epochSecond),
+                    failedAttemptNumber = attempt
+                )
                 try {
                     Thread.sleep(waitMillis)
                 } catch (interrupted: InterruptedException) {
