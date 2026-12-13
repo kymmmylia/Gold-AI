@@ -266,17 +266,23 @@ internal object MultiTimeframeConfluenceEngine {
         val conflictTypes = mutableListOf<MultiTimeframeConflictType>()
         val conflictTimeframes = linkedSetOf<String>()
         if (allCoreRecent) {
-            val macroSplit = h4?.direction in setOf(ConfluenceBias.BULLISH, ConfluenceBias.BEARISH) &&
-                h1?.direction in setOf(ConfluenceBias.BULLISH, ConfluenceBias.BEARISH) &&
-                h4?.direction != h1?.direction
+            val h4Direction = h4?.direction
+            val h1Direction = h1?.direction
+            val macroSplit =
+                (h4Direction == ConfluenceBias.BULLISH || h4Direction == ConfluenceBias.BEARISH) &&
+                (h1Direction == ConfluenceBias.BULLISH || h1Direction == ConfluenceBias.BEARISH) &&
+                h4Direction != h1Direction
             if (macroSplit) {
                 conflictTypes += MultiTimeframeConflictType.MACRO_SPLIT
                 conflictTimeframes += listOf("H4", "H1")
             }
 
-            val confirmationSplit = m30?.direction in setOf(ConfluenceBias.BULLISH, ConfluenceBias.BEARISH) &&
-                m15?.direction in setOf(ConfluenceBias.BULLISH, ConfluenceBias.BEARISH) &&
-                m30?.direction != m15?.direction
+            val m30Direction = m30?.direction
+            val m15Direction = m15?.direction
+            val confirmationSplit =
+                (m30Direction == ConfluenceBias.BULLISH || m30Direction == ConfluenceBias.BEARISH) &&
+                (m15Direction == ConfluenceBias.BULLISH || m15Direction == ConfluenceBias.BEARISH) &&
+                m30Direction != m15Direction
             if (confirmationSplit) {
                 conflictTypes += MultiTimeframeConflictType.CONFIRMATION_SPLIT
                 conflictTimeframes += listOf("M30", "M15")
