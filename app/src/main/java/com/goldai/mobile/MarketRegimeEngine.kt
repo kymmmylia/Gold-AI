@@ -30,7 +30,8 @@ internal data class RegimeReplayStatistics(
     val wins: Int,
     val losses: Int,
     val expired: Int,
-    val ambiguous: Int
+    val ambiguous: Int,
+    val dataGaps: Int = 0
 ) {
     val resolvedTrades: Int
         get() = wins + losses

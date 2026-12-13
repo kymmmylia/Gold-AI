@@ -65,7 +65,8 @@ internal enum class HistoricalOutcome {
     WIN,
     LOSS,
     EXPIRED,
-    AMBIGUOUS
+    AMBIGUOUS,
+    DATA_GAP
 }
 
 internal data class HistoricalTradeResult(
@@ -86,7 +87,12 @@ internal data class HistoricalValidationSnapshot(
     val outOfSampleEndEpochSeconds: Long?,
     val message: String,
     val warning: String,
-    val regimeStatistics: List<RegimeReplayStatistics> = emptyList()
+    val regimeStatistics: List<RegimeReplayStatistics> = emptyList(),
+    val dataGaps: Int = 0,
+    val sourceCandlesReceived: Int = 0,
+    val rejectedSourceCandles: Int = 0,
+    val duplicateSourceCandles: Int = 0,
+    val potentialMissingIntervals: Int = 0
 ) {
     val resolvedTrades: Int
         get() = wins + losses
@@ -111,7 +117,8 @@ internal object SignalQualificationEngine {
         var wins: Int = 0,
         var losses: Int = 0,
         var expired: Int = 0,
-        var ambiguous: Int = 0
+        var ambiguous: Int = 0,
+        var dataGaps: Int = 0
     )
 
     private const val MINIMUM_M5_HISTORY = 48
@@ -600,7 +607,8 @@ internal object SignalQualificationEngine {
         val rawM5 = candlesByTimeframe.entries
             .firstOrNull { it.key.equals("M5", ignoreCase = true) }
             ?.value.orEmpty()
-        val m5 = QuantDataPipeline.prepare(rawM5, MarketTimeframe.M5, nowEpochSeconds).candles
+        val preparedM5 = QuantDataPipeline.prepare(rawM5, MarketTimeframe.M5, nowEpochSeconds)
+        val m5 = preparedM5.candles
             .filter { it.timestampSeconds + MarketTimeframe.M5.intervalSeconds <= nowEpochSeconds }
         val startIndex = maxOf(MINIMUM_M5_HISTORY, (m5.size * 0.70).toInt())
         val lastEntryIndex = m5.size - FORWARD_HORIZON_BARS - 1
@@ -618,7 +626,11 @@ internal object SignalQualificationEngine {
                 outOfSampleStartEpochSeconds = m5.getOrNull(startIndex)?.timestampSeconds,
                 outOfSampleEndEpochSeconds = m5.getOrNull(lastEntryIndex)?.timestampSeconds,
                 message = "Insufficient completed M5 history for a rolling out-of-sample replay. At least 120 completed candles are required.",
-                warning = "No historical win rate is estimated from an insufficient sample."
+                warning = "No historical win rate is estimated from an insufficient sample.",
+                sourceCandlesReceived = preparedM5.quality.sourceCandlesReceived,
+                rejectedSourceCandles = preparedM5.quality.rejectedSourceCandles,
+                duplicateSourceCandles = preparedM5.quality.duplicateSourceCandles,
+                potentialMissingIntervals = preparedM5.quality.potentialMissingCandles
             )
         }
 
@@ -633,6 +645,7 @@ internal object SignalQualificationEngine {
         var losses = 0
         var expired = 0
         var ambiguous = 0
+        var dataGaps = 0
         val regimeCounters = linkedMapOf<MarketRegime, MutableRegimeReplayCounters>()
 
         while (index <= lastEntryIndex && evaluationPoints < maxEvaluationPoints) {
@@ -663,7 +676,8 @@ internal object SignalQualificationEngine {
                     entry = signal.entryPrice!!,
                     stopLoss = signal.stopLoss!!,
                     takeProfit = signal.takeProfit!!,
-                    futureCandles = future
+                    futureCandles = future,
+                    decisionTimeEpochSeconds = decisionTime
                 )
                 when (outcome.outcome) {
                     HistoricalOutcome.WIN -> {
@@ -682,6 +696,10 @@ internal object SignalQualificationEngine {
                         ambiguous += 1
                         regimeCounter.ambiguous += 1
                     }
+                    HistoricalOutcome.DATA_GAP -> {
+                        dataGaps += 1
+                        regimeCounter.dataGaps += 1
+                    }
                 }
                 index += maxOf(stride, outcome.barsHeld + 1)
             } else {
@@ -693,13 +711,18 @@ internal object SignalQualificationEngine {
         val winRate = if (resolved >= MINIMUM_RESOLVED_FOR_WIN_RATE) {
             (wins.toDouble() / resolved.toDouble() * 100.0).roundToInt()
         } else null
+        val gapNote = if (dataGaps > 0) {
+            " ${dataGaps} setup outcome(s) were excluded because a short or inconsistent M5 data gap interrupted the forward window."
+        } else {
+            ""
+        }
         val message = when {
             qualifiedSignals == 0 ->
                 "No qualified setups were found in the out-of-sample replay window. No win rate is displayed."
             winRate == null ->
-                "${qualifiedSignals} historical setup(s) found; ${resolved} resolved outcome(s). At least ${MINIMUM_RESOLVED_FOR_WIN_RATE} resolved outcomes are required before displaying a win rate."
+                "${qualifiedSignals} historical setup(s) found; ${resolved} resolved outcome(s). At least ${MINIMUM_RESOLVED_FOR_WIN_RATE} resolved outcomes are required before displaying a win rate.$gapNote"
             else ->
-                "Out-of-sample replay: ${winRate}% historical hit rate across ${resolved} resolved setups. This is descriptive history, not a forecast."
+                "Out-of-sample replay: ${winRate}% historical hit rate across ${resolved} resolved setups.$gapNote This is descriptive history, not a forecast."
         }
 
         return HistoricalValidationSnapshot(
@@ -714,7 +737,7 @@ internal object SignalQualificationEngine {
             outOfSampleStartEpochSeconds = m5.getOrNull(startIndex)?.timestampSeconds,
             outOfSampleEndEpochSeconds = m5.getOrNull(lastEntryIndex)?.timestampSeconds,
             message = message,
-            warning = "Rolling out-of-sample OHLC replay; each decision uses only candles completed at that time. Regime classification and manual spread/slippage filtering are applied when enabled. Historical news blackout is not replayed because a timestamped historical calendar archive is not available. Same-candle stop/target touches are ambiguous. Public historical data may be delayed or incomplete.",
+            warning = "Rolling out-of-sample OHLC replay; each decision uses only candles completed at that time. Short M5 gaps (more than 1.5 and up to 6 intervals), invalid bars or non-chronological timestamps before an outcome are excluded as DATA GAP, not counted as wins or losses. Larger gaps are treated as possible session closures under the existing OHLC policy. Same-candle stop/target touches remain ambiguous. Manual spread/slippage filtering is applied when enabled; historical news blackout is not replayed because a timestamped historical calendar archive is unavailable. Public historical data may be delayed or incomplete.",
             regimeStatistics = regimeCounters.map { (regime, counters) ->
                 RegimeReplayStatistics(
                     regime = regime,
@@ -723,9 +746,15 @@ internal object SignalQualificationEngine {
                     wins = counters.wins,
                     losses = counters.losses,
                     expired = counters.expired,
-                    ambiguous = counters.ambiguous
+                    ambiguous = counters.ambiguous,
+                    dataGaps = counters.dataGaps
                 )
-            }.sortedByDescending { it.evaluations }
+            }.sortedByDescending { it.evaluations },
+            dataGaps = dataGaps,
+            sourceCandlesReceived = preparedM5.quality.sourceCandlesReceived,
+            rejectedSourceCandles = preparedM5.quality.rejectedSourceCandles,
+            duplicateSourceCandles = preparedM5.quality.duplicateSourceCandles,
+            potentialMissingIntervals = preparedM5.quality.potentialMissingCandles
         )
     }
 
@@ -749,13 +778,42 @@ internal object SignalQualificationEngine {
         entry: Double,
         stopLoss: Double,
         takeProfit: Double,
-        futureCandles: List<PriceCandle>
+        futureCandles: List<PriceCandle>,
+        decisionTimeEpochSeconds: Long? = null
     ): HistoricalTradeResult {
         require(side != QualifiedSignalSide.WAIT)
         require(entry.isFinite() && stopLoss.isFinite() && takeProfit.isFinite())
         require(entry > 0.0 && stopLoss > 0.0 && takeProfit > 0.0)
 
-        futureCandles.forEachIndexed { index, candle ->
+        val intervalSeconds = MarketTimeframe.M5.intervalSeconds
+        val maximumContinuousDelta = intervalSeconds * 3L / 2L
+        val maximumShortGapDelta = intervalSeconds * 6L
+        var previousTimestamp = decisionTimeEpochSeconds
+
+        for ((index, candle) in futureCandles.withIndex()) {
+            val validOhlc = candle.timestampSeconds > 0L &&
+                candle.open.isFinite() && candle.high.isFinite() &&
+                candle.low.isFinite() && candle.close.isFinite() &&
+                candle.open > 0.0 && candle.high > 0.0 &&
+                candle.low > 0.0 && candle.close > 0.0 &&
+                candle.volume.isFinite() && candle.volume >= 0.0 &&
+                candle.high >= maxOf(candle.open, candle.close) &&
+                candle.low <= minOf(candle.open, candle.close) &&
+                candle.high >= candle.low
+            if (!validOhlc) {
+                return HistoricalTradeResult(HistoricalOutcome.DATA_GAP, index)
+            }
+
+            previousTimestamp?.let { previous ->
+                val delta = candle.timestampSeconds - previous
+                val isOutOfOrderOrDuplicate = delta <= 0L
+                val isShortMissingInterval = delta > maximumContinuousDelta &&
+                    delta <= maximumShortGapDelta
+                if (isOutOfOrderOrDuplicate || isShortMissingInterval) {
+                    return HistoricalTradeResult(HistoricalOutcome.DATA_GAP, index)
+                }
+            }
+
             val stopHit = when (side) {
                 QualifiedSignalSide.BUY -> candle.low <= stopLoss
                 QualifiedSignalSide.SELL -> candle.high >= stopLoss
@@ -786,6 +844,7 @@ internal object SignalQualificationEngine {
                 else -> null
             }
             if (outcome != null) return HistoricalTradeResult(outcome, index + 1)
+            previousTimestamp = candle.timestampSeconds
         }
         return HistoricalTradeResult(HistoricalOutcome.EXPIRED, futureCandles.size)
     }

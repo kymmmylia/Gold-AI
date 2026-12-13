@@ -184,6 +184,7 @@ private fun GoldAiApp() {
     var historicalValidation by remember {
         mutableStateOf(SignalQualificationEngine.replayHistorical(emptyMap()))
     }
+    var historicalReplayLoading by remember { mutableStateOf(false) }
 
     suspend fun refreshQuote() {
         val generation = refreshCoordinator.begin("spot")
@@ -502,19 +503,24 @@ private fun GoldAiApp() {
     }
 
     LaunchedEffect(historicalReplayKey) {
-        if (historicalReplayKey.candlesByTimeframe.isNotEmpty()) {
-            val validation = withContext(Dispatchers.Default) {
-                SignalQualificationEngine.replayHistorical(
-                    candlesByTimeframe = historicalReplayKey.candlesByTimeframe,
-                    nowEpochSeconds = clockEpochSeconds,
-                    maxEvaluationPoints = 36,
-                    executionProfile = historicalReplayKey.executionProfile
-                )
+        historicalReplayLoading = true
+        try {
+            val validation = if (historicalReplayKey.candlesByTimeframe.isNotEmpty()) {
+                withContext(Dispatchers.Default) {
+                    SignalQualificationEngine.replayHistorical(
+                        candlesByTimeframe = historicalReplayKey.candlesByTimeframe,
+                        nowEpochSeconds = clockEpochSeconds,
+                        maxEvaluationPoints = 36,
+                        executionProfile = historicalReplayKey.executionProfile
+                    )
+                }
+            } else {
+                // Do not leave an old replay result visible after all candle data is lost.
+                SignalQualificationEngine.replayHistorical(emptyMap())
             }
             historicalValidation = validation
-        } else {
-            // Do not leave an old replay result visible after all candle data is lost.
-            historicalValidation = SignalQualificationEngine.replayHistorical(emptyMap())
+        } finally {
+            historicalReplayLoading = false
         }
     }
 
@@ -670,6 +676,7 @@ private fun GoldAiApp() {
                         confluenceError = multiTimeframeError,
                         qualifiedSignal = qualifiedSignal,
                         historicalValidation = historicalValidation,
+                        historicalReplayLoading = historicalReplayLoading,
                         onRefreshConfluence = { scope.launch { refreshMultiTimeframe() } }
                     )
                     "Live Chart" -> LiveChartScreen(
@@ -942,6 +949,7 @@ private fun SignalsScreen(
     confluenceError: String?,
     qualifiedSignal: QualifiedSignalSnapshot,
     historicalValidation: HistoricalValidationSnapshot,
+    historicalReplayLoading: Boolean,
     onRefreshConfluence: () -> Unit
 ) {
     val context = PriceActionContextEngine.summarize(candles)
@@ -961,7 +969,7 @@ private fun SignalsScreen(
             SignalDiagnosticsEngine.build(qualifiedSignal, confluence)
         }
         SignalDecisionTraceCard(signalDiagnostics)
-        HistoricalValidationCard(historicalValidation, confluenceLoading)
+        HistoricalValidationCard(historicalValidation, historicalReplayLoading)
         CardSurface {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("SELECTED CHART CONTEXT", color = White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
@@ -1380,7 +1388,14 @@ private fun HistoricalValidationCard(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MiniMetric("WINS", snapshot.wins.toString(), Modifier.weight(1f))
                 MiniMetric("LOSSES", snapshot.losses.toString(), Modifier.weight(1f))
-                MiniMetric("EXPIRED / AMBIG.", "${snapshot.expired} / ${snapshot.ambiguous}", Modifier.weight(1f))
+                MiniMetric("EXPIRED / AMBIG / GAP", "${snapshot.expired} / ${snapshot.ambiguous} / ${snapshot.dataGaps}", Modifier.weight(1f))
+            }
+            if (snapshot.sourceCandlesReceived > 0) {
+                Text(
+                    "M5 INPUT AUDIT • ${snapshot.sourceCandlesReceived} received • ${snapshot.rejectedSourceCandles} rejected • ${snapshot.duplicateSourceCandles} duplicates • ${snapshot.potentialMissingIntervals} potential gaps",
+                    color = Muted,
+                    fontSize = 7.sp
+                )
             }
             if (snapshot.regimeStatistics.isNotEmpty()) {
                 HorizontalDivider(color = Border)
@@ -1389,7 +1404,7 @@ private fun HistoricalValidationCard(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(stats.regime.name.replace("_", " "), color = White, fontSize = 7.sp, modifier = Modifier.weight(1f))
                         Text(
-                            "${stats.evaluations} checks • ${stats.qualifiedSignals} qualified • ${stats.wins}W / ${stats.losses}L",
+                            "${stats.evaluations} checks • ${stats.qualifiedSignals} qualified • ${stats.wins}W / ${stats.losses}L • ${stats.dataGaps} gaps",
                             color = Muted,
                             fontSize = 7.sp
                         )
