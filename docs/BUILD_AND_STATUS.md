@@ -18,7 +18,7 @@
 - This catches an H1 anomaly that occurs earlier within the current H4 bucket even when later H1 candles are clean and the aggregated H4 range does not independently cross the H4 anomaly threshold.
 - Historical evaluations without a live quality snapshot rebuild H1 anomaly evidence from the time-truncated H1 candles, preserving look-ahead protection.
 - Source anomalies outside the latest completed H4 bucket do not block the current signal indefinitely.
-- Signals diagnostics now exposes the H1 source-anomaly guard as PASS, BLOCKED or UNAVAILABLE with an explicit explanation.
+- Signals diagnostics now exposes the H1 source-anomaly guard as PASS, BLOCKED, REVIEW or UNAVAILABLE with an explicit explanation; insufficient contiguous H1 close-jump samples are marked REVIEW while range checks remain active.
 - Existing anomaly thresholds, BUY/SELL/WAIT scoring weights, qualification thresholds, multi-timeframe rules, risk planning, six screens, local paper journal, package ID, release signing identity and analysis-only/no-broker-execution safeguards are preserved.
 - Anomaly records are conservative review flags, not proof of a provider error. Physical-device acceptance remains pending.
 
