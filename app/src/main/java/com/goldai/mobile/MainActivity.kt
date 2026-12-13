@@ -562,7 +562,8 @@ private fun GoldAiApp() {
                         executionProfile = executionProfile,
                         calendarEvents = newsEvents,
                         calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis,
-                        priceConsistency = m5PriceConsistency
+                        priceConsistency = m5PriceConsistency,
+                        dataQualityByTimeframe = qualityByTimeframe
                     )
                 }
                 qualifiedSignal = signal
