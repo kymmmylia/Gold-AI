@@ -8,7 +8,17 @@ Android-first XAUUSD market-analysis and paper-research app.
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current candidate — Stage 4.19.4 (v0.10.8, Build 37)
+## Current candidate — Stage 4.19.5 (v0.10.9, Build 38)
+
+- Adds a runtime live-signal integrity policy that revalidates an already-qualified BUY/SELL decision between provider refreshes; it does not create signals, change scoring or alter strategy thresholds.
+- The five-second monitor now checks the public spot quote age/status, H4/H1/M30/M15/M5 feed-quality snapshots, completed-candle freshness, latest-candle anomaly flags, multi-timeframe readiness/conflict, candidate/bias consistency and independent risk-plan validity.
+- Requires the latest validated completed M5 timestamp to match the M5 candle used by the currently displayed signal. A mismatch, missing feed evidence, stale quote, delayed/stale core timeframe or anomaly immediately withdraws directional status and clears entry/SL/TP/R:R through the existing fail-closed invalidation path.
+- WAIT remains WAIT and is not treated as an integrity failure. A later successful provider refresh can be evaluated through the existing canonical point-in-time signal path.
+- Adds regression tests for valid live evidence, missing/stale/unverified spot quote, invalid spot price, missing core timeframe, delayed higher timeframe, latest candle anomaly, M5 timestamp mismatch, MTF conflict/bias mismatch, invalid risk plan and WAIT behaviour.
+- Updates the public-feed User-Agent to GoldAI-Android/0.10.9.
+- Preserves the existing BUY/SELL/WAIT strategy, score weights, 65% MTF agreement and 75/100 qualification thresholds, structure/regime rules, execution/news filters, six screens, journal, package ID, release signing identity and analysis-only/no-broker-execution safeguards.
+
+## Previous candidate — Stage 4.19.4 (v0.10.8, Build 37)
 
 - Adds an independent structural risk-plan validator for BUY, SELL and WAIT snapshots.
 - Verifies finite positive entry, stop-loss, take-profit and reported R:R values; enforces side-correct price ordering and a minimum 0.05 USD/oz stop distance.
