@@ -70,7 +70,11 @@ internal data class QualifiedSignalSnapshot(
     val reason: String,
     val warning: String,
     val guardrails: SignalGuardrailSnapshot = SignalGuardrailSnapshot(),
-    val sourceAnomalyGuard: SourceAnomalyGuardSnapshot = SourceAnomalyGuardSnapshot()
+    val sourceAnomalyGuard: SourceAnomalyGuardSnapshot = SourceAnomalyGuardSnapshot(),
+    val riskPlanValidation: RiskPlanValidationSnapshot = RiskPlanValidationSnapshot(
+        status = RiskPlanValidationStatus.UNAVAILABLE,
+        detail = "Risk-plan validation has not been evaluated."
+    )
 ) {
     val isQualified: Boolean
         get() = side != QualifiedSignalSide.WAIT
@@ -659,7 +663,8 @@ internal object SignalQualificationEngine {
             reason = blockReason ?: "All qualification gates passed using completed M5 candles, aligned H4/H1 macro context, validated multi-timeframe confirmation and a " + marketRegime.regime.name.lowercase().replace("_", " ") + " regime.",
             warning = "Research and paper-analysis only. Prices are public-feed references, not Market4You bid/ask quotes or executable orders. A score is not a win probability.",
             guardrails = qualifiedGuardrails,
-            sourceAnomalyGuard = sourceAnomalyGuard
+            sourceAnomalyGuard = sourceAnomalyGuard,
+            riskPlanValidation = riskPlanValidation
         )
     }
 
@@ -790,6 +795,10 @@ internal object SignalQualificationEngine {
         riskReward = null,
         targetMethod = null,
         reason = reason,
+        riskPlanValidation = RiskPlanValidationSnapshot(
+            status = RiskPlanValidationStatus.UNAVAILABLE,
+            detail = "Risk-plan validation was cleared because the signal was invalidated: $reason"
+        ),
         guardrails = snapshot.guardrails.copy(
             macroAlignment = MacroAlignmentStatus.UNAVAILABLE,
             midTimeframeConfirmations = 0,
