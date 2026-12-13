@@ -80,10 +80,13 @@ internal object MarketFeedHealthMonitor {
             MarketFeedHealthStatus.SPOT_FRESH_OHLC_STALE ->
                 "The spot quote is fresh while OHLC candles are stale. Check the candle provider; no directional signal is permitted."
             MarketFeedHealthStatus.SPOT_FRESH_OHLC_DELAYED ->
-                if (session.state == MarketSessionState.POSSIBLE_DAILY_MAINTENANCE) {
-                    "The spot quote is fresh, but OHLC candles are delayed during the possible daily maintenance window. Directional signals remain freshness-gated."
-                } else {
-                    "The spot quote is fresh, but OHLC candles are delayed. Directional signals remain freshness-gated."
+                when (session.state) {
+                    MarketSessionState.WEEKEND_CLOSED ->
+                        "The spot quote is fresh, but OHLC candles are delayed during the estimated weekend closure. Directional signals remain freshness-gated."
+                    MarketSessionState.POSSIBLE_DAILY_MAINTENANCE ->
+                        "The spot quote is fresh, but OHLC candles are delayed during the possible daily maintenance window. Directional signals remain freshness-gated."
+                    MarketSessionState.SESSION_POSSIBLY_OPEN ->
+                        "The spot quote is fresh, but OHLC candles are delayed. Directional signals remain freshness-gated."
                 }
             MarketFeedHealthStatus.OHLC_RECENT_SPOT_UNVERIFIED ->
                 "OHLC candles are recent, but the public spot quote is not currently verified."
