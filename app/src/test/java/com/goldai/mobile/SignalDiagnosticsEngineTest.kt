@@ -284,4 +284,19 @@ class SignalDiagnosticsEngineTest {
         assertEquals(SignalDiagnosticStatus.BLOCKED, trace.checks.first { it.code == "decision_consistency" }.status)
     }
 
+    @Test
+    fun directionalDecisionWithoutValidRiskGeometryIsDisplayedAsWait() {
+        val invalidBuy = signal().copy(
+            entryPrice = 2_350.0,
+            stopLoss = 2_355.0,
+            takeProfit = 2_359.0,
+            riskReward = 1.8
+        )
+        val trace = SignalDiagnosticsEngine.build(invalidBuy, confluence())
+
+        assertEquals(QualifiedSignalSide.WAIT, trace.decisionSide)
+        assertEquals(SignalDiagnosticStatus.BLOCKED, trace.checks.first { it.code == "decision_consistency" }.status)
+        assertEquals(SignalDiagnosticStatus.BLOCKED, trace.checks.first { it.code == "risk_plan" }.status)
+    }
+
 }
