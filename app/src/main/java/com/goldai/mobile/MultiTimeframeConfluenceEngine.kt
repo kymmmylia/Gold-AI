@@ -137,8 +137,9 @@ internal object MultiTimeframeConfluenceEngine {
                 normalizedScore <= -DIRECTION_THRESHOLD -> ConfluenceBias.BEARISH
                 else -> ConfluenceBias.NEUTRAL
             }
+            val completedCandleFreshness = prepared.quality.freshnessAt(nowEpochSeconds)
             val ready = structure.isReady && zones.isReady && context != null &&
-                prepared.quality.freshness in setOf(CandleFreshness.RECENT, CandleFreshness.DELAYED)
+                completedCandleFreshness in setOf(CandleFreshness.RECENT, CandleFreshness.DELAYED)
 
             TimeframeConfluenceRow(
                 timeframe = spec.code,
@@ -151,7 +152,7 @@ internal object MultiTimeframeConfluenceEngine {
                 activeBearishZones = bearishZones,
                 latestSweepLabel = sweep?.let { "${it.side.shortLabel} sweep" } ?: "No recent sweep",
                 confirmedCandleCount = structure.confirmedCandleCount,
-                dataFreshness = prepared.quality.freshness,
+                dataFreshness = completedCandleFreshness,
                 normalizedScore = normalizedScore,
                 direction = direction,
                 isReady = ready
