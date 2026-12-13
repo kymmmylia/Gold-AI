@@ -43,8 +43,13 @@ internal data class MultiTimeframeConfluenceSnapshot(
      * only when every required core timeframe is ready and no directional
      * conflict is detected.
      */
+    val hasRecentCoreData: Boolean
+        get() = REQUIRED_TIMEFRAMES.all { code ->
+            rows.any { it.timeframe == code && it.isReady && it.dataFreshness == CandleFreshness.RECENT }
+        }
+
     val actionableBias: ConfluenceBias
-        get() = if (isReady && !conflictDetected) bias else ConfluenceBias.NEUTRAL
+        get() = if (hasRecentCoreData && !conflictDetected) bias else ConfluenceBias.NEUTRAL
 
     val missingRequiredTimeframes: List<String>
         get() = rows.filter { it.timeframe in REQUIRED_TIMEFRAMES && !it.isReady }
@@ -185,9 +190,11 @@ internal object MultiTimeframeConfluenceEngine {
         val requiredRows = rows.filter { it.timeframe in MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES }
         val allRequiredReady = requiredRows.size == MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES.size &&
             requiredRows.all { it.isReady }
-        // Conflict is authoritative only after the complete core timeframe
-        // set is ready. Partial rows are provisional, not a confirmed conflict.
-        val conflict = allRequiredReady && totalWeight > 0.0 &&
+        val allCoreRecent = allRequiredReady &&
+            requiredRows.all { it.dataFreshness == CandleFreshness.RECENT }
+        // Conflict is authoritative only after every core timeframe has
+        // recent completed data. Partial or delayed rows are provisional.
+        val conflict = allCoreRecent && totalWeight > 0.0 &&
             bullishWeight >= totalWeight * CONFLICT_SHARE_THRESHOLD &&
             bearishWeight >= totalWeight * CONFLICT_SHARE_THRESHOLD
 
