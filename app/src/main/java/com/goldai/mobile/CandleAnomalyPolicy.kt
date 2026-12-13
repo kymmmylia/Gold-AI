@@ -50,7 +50,18 @@ internal object CandleAnomalyPolicy {
         candles: List<PriceCandle>,
         timeframe: MarketTimeframe
     ): Int {
-        val ordered = candles.sortedBy { it.timestampSeconds }
+        if (candles.size <= BASELINE_CANDLES) return 0
+        return latestCloseMoveBaselineSampleCountOrdered(
+            candles.sortedBy { it.timestampSeconds },
+            timeframe
+        )
+    }
+
+    /** Internal fast path for a list already sorted by timestamp. */
+    internal fun latestCloseMoveBaselineSampleCountOrdered(
+        ordered: List<PriceCandle>,
+        timeframe: MarketTimeframe
+    ): Int {
         if (ordered.size <= BASELINE_CANDLES) return 0
         val baseline = ordered.takeLast(BASELINE_CANDLES + 1).dropLast(1)
         return contiguousCloseMoveCount(baseline, timeframe)
@@ -61,8 +72,15 @@ internal object CandleAnomalyPolicy {
         timeframe: MarketTimeframe
     ): List<CandleAnomaly> {
         if (candles.size <= BASELINE_CANDLES) return emptyList()
+        return detectOrdered(candles.sortedBy { it.timestampSeconds }, timeframe)
+    }
 
-        val ordered = candles.sortedBy { it.timestampSeconds }
+    /** Internal fast path for a list already sorted by timestamp. */
+    internal fun detectOrdered(
+        ordered: List<PriceCandle>,
+        timeframe: MarketTimeframe
+    ): List<CandleAnomaly> {
+        if (ordered.size <= BASELINE_CANDLES) return emptyList()
         val anomalies = mutableListOf<CandleAnomaly>()
 
         for (index in BASELINE_CANDLES until ordered.size) {
