@@ -50,7 +50,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 - Keeps H1 source-candle anomaly evidence separate when H1 candles are aggregated into H4 analysis bars.
 - Calculates close-jump baselines from contiguous candle pairs only, so session/data gaps do not inflate the reference movement; requires at least five contiguous samples and reports when the baseline is insufficient.
 - Preserves original OHLC records, existing anomaly thresholds, BUY/SELL/WAIT qualification thresholds, the six screens, local journal, persistent release signing and analysis-only/no-broker-execution safeguards.
-- This substage improves anomaly evidence and review. Propagating source-H1 anomalies into the final signal gate remains part of the later Stage 4.18.4 signal-protection work.
+- This substage improves anomaly evidence and review. Stage 4.18.4 subsequently consumes the retained H1 source-anomaly records in the final signal gate.
 
 ## Previous candidate — Stage 4.17 (v0.9.9, Build 28)
 
