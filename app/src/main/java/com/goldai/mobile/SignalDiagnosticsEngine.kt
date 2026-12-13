@@ -68,12 +68,14 @@ internal object SignalDecisionConsistencyPolicy {
         val hasPublishedRiskLevels = signal.entryPrice != null || signal.stopLoss != null ||
             signal.takeProfit != null || signal.riskReward != null || signal.targetMethod != null
         val directionalRiskGeometryValid = when (signal.side) {
-            QualifiedSignalSide.BUY -> signal.entryPrice != null && signal.stopLoss != null &&
-                signal.takeProfit != null && signal.entryPrice > signal.stopLoss &&
-                signal.takeProfit > signal.entryPrice && (signal.riskReward ?: 0.0) > 0.0
-            QualifiedSignalSide.SELL -> signal.entryPrice != null && signal.stopLoss != null &&
-                signal.takeProfit != null && signal.entryPrice < signal.stopLoss &&
-                signal.takeProfit < signal.entryPrice && (signal.riskReward ?: 0.0) > 0.0
+            QualifiedSignalSide.BUY -> signal.entryPrice?.isFinite() == true &&
+                signal.stopLoss?.isFinite() == true && signal.takeProfit?.isFinite() == true &&
+                signal.riskReward?.isFinite() == true && signal.entryPrice > signal.stopLoss &&
+                signal.takeProfit > signal.entryPrice && signal.riskReward > 0.0
+            QualifiedSignalSide.SELL -> signal.entryPrice?.isFinite() == true &&
+                signal.stopLoss?.isFinite() == true && signal.takeProfit?.isFinite() == true &&
+                signal.riskReward?.isFinite() == true && signal.entryPrice < signal.stopLoss &&
+                signal.takeProfit < signal.entryPrice && signal.riskReward > 0.0
             QualifiedSignalSide.WAIT -> false
         }
         val problem = when {
@@ -380,7 +382,8 @@ internal object SignalDiagnosticsEngine {
         } ?: "Unavailable"
         return SignalDiagnosticsSnapshot(
             decisionSide = consistency.displaySide, candidateSide = candidate, candidateLabel = candidate?.label ?: "NEUTRAL",
-            scorePercent = signal.scorePercent, decisionTimeLabel = timeLabel, primaryReason = signal.reason,
+            scorePercent = signal.scorePercent, decisionTimeLabel = timeLabel,
+            primaryReason = if (consistency.isConsistent) signal.reason else consistency.detail,
             checks = checks, timeframes = timeframeDiagnostics, evidence = signal.components,
             warning = "${signal.warning} ${confluence.warning}"
         )
