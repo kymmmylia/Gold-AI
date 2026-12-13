@@ -60,7 +60,7 @@
 - Keeps H1 source anomalies separately visible when validated H1 bars are aggregated into H4 candles; H4 analysis anomaly counts remain distinct from H1 source anomaly counts.
 - Uses contiguous candle pairs only for close-jump baselines and requires at least five valid contiguous samples. If fewer are available, the app explains that close-jump review is limited while range checks remain active.
 - Does not change anomaly threshold constants, signal score weights, BUY/SELL/WAIT qualification thresholds, journal storage, package identity or broker-execution safeguards.
-- Source-H1 anomaly propagation into final signal qualification is reserved for Stage 4.18.4; this substage exposes the evidence without silently changing the signal engine.
+- Stage 4.18.4 subsequently propagates the retained H1 source-anomaly records into the final signal gate; this earlier substage exposed the evidence without changing signal qualification.
 
 ## Previous candidate — Stage 4.17 — Advanced signal diagnostics (v0.9.9, Build 28)
 
