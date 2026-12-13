@@ -1,0 +1,37 @@
+name: Verify signed Build 47
+on:
+  push:
+    branches: [verify-gold-ai-47]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Gold-AI-v0.11.8-Build-47-release-apk
+          run-id: 49180790030
+          github-token: ${{ github.token }}
+          path: install
+      - run: |
+          echo "f8e24e4a025b31ed541157000a4a8ba0b29dacf03df46b6eb62688ccd629ca5a  $(find install -name '*.apk')" | sha256sum -c -
+          sudo setfacl -m u:$USER:rw /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          script: python3 smoke47.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui47
+          path: results
+          retention-days: 2
