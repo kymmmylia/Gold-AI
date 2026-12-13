@@ -18,7 +18,7 @@ android {
         targetSdk = 35
         versionCode = 45
         versionName = "0.11.6"
-        buildConfigField("String", "RELEASE_STAGE", "\"Stage 4.22\"")
+        buildConfigField("String", "RELEASE_STAGE", "\"Premium UI Upgrade\"")
     }
 
     signingConfigs {
