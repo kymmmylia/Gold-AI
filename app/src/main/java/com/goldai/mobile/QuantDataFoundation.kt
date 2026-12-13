@@ -53,7 +53,8 @@ internal data class CandleDataQuality(
     val latestCandleAnomaly: CandleAnomaly? = null,
     val anomalies: List<CandleAnomaly> = emptyList(),
     val sourceAnomalies: List<CandleAnomaly> = emptyList(),
-    val closeJumpBaselineSamples: Int = 0
+    val closeJumpBaselineSamples: Int = 0,
+    val sourceCloseJumpBaselineSamples: Int? = null
 ) {
     /** Returns the candle age as of now, not just when the snapshot was fetched. */
     fun ageAt(nowEpochSeconds: Long): Long? =
