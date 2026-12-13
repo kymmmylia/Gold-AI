@@ -342,8 +342,7 @@ internal object MultiTimeframeConfluenceEngine {
             hierarchyConflict -> {
                 val labels = conflictTypes.distinct().joinToString(", ") { it.label }
                 val frames = conflictTimeframes.joinToString("/")
-                "MTF conflict: $labels" + if (frames.isNotBlank()) " ($frames)." else "." +
-                    " Directional confirmation is invalidated; maintain WAIT until the five core timeframes realign."
+                "MTF conflict: $labels${if (frames.isNotBlank()) " ($frames)" else ""}. Directional confirmation is invalidated; maintain WAIT until the five core timeframes realign."
             }
             macroBias == ConfluenceBias.NEUTRAL ->
                 "H4/H1 macro layer is not aligned. Both higher timeframes must confirm the same directional bias."
