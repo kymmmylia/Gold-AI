@@ -64,7 +64,11 @@ internal object MarketRegimeEngine {
                 it.high >= maxOf(it.open, it.close) &&
                 it.low <= minOf(it.open, it.close)
         }.sortedBy { it.timestampSeconds }
+        return analyzeValidatedCompleted(valid)
+    }
 
+    /** Fast path for chronological, validated, completed M5 candles. */
+    internal fun analyzeValidatedCompleted(valid: List<PriceCandle>): MarketRegimeSnapshot {
         if (valid.size < MINIMUM_CANDLES) {
             return MarketRegimeSnapshot(
                 sampleSize = valid.size,

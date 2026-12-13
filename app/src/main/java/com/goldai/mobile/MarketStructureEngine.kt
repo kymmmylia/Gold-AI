@@ -119,9 +119,24 @@ internal object MarketStructureEngine {
             ?: return emptySnapshot(timeframeCode.uppercase(), "Unsupported timeframe.")
 
         val validated = QuantDataPipeline.prepare(rawCandles, timeframe, nowEpochSeconds).candles
-        val completed = validated
-            .filter { it.timestampSeconds + timeframe.intervalSeconds <= nowEpochSeconds }
-            .takeLast(MAX_ANALYSIS_CANDLES)
+        val completed = validated.filter {
+            it.timestampSeconds + timeframe.intervalSeconds <= nowEpochSeconds
+        }
+        return analyzeValidatedCompleted(completed, timeframe.code)
+    }
+
+    /**
+     * Fast path for callers that already hold QuantDataPipeline-validated,
+     * chronological, completed candles. This deliberately skips duplicate
+     * validation, sorting and anomaly scans; raw-input callers must use analyze().
+     */
+    internal fun analyzeValidatedCompleted(
+        completedCandles: List<PriceCandle>,
+        timeframeCode: String
+    ): MarketStructureSnapshot {
+        val timeframe = MarketTimeframe.fromCode(timeframeCode)
+            ?: return emptySnapshot(timeframeCode.uppercase(), "Unsupported timeframe.")
+        val completed = completedCandles.takeLast(MAX_ANALYSIS_CANDLES)
 
         if (completed.isEmpty()) {
             return emptySnapshot(timeframe.code, "Waiting for completed market candles.")
@@ -291,10 +306,21 @@ internal object MarketStructureEngine {
 
         for (index in PIVOT_STRENGTH until candles.size - PIVOT_STRENGTH) {
             val candidate = candles[index]
-            val left = (index - PIVOT_STRENGTH until index).map { candles[it] }
-            val right = (index + 1..index + PIVOT_STRENGTH).map { candles[it] }
+            var confirmedHigh = true
+            var confirmedLow = true
+            for (offset in 1..PIVOT_STRENGTH) {
+                val left = candles[index - offset]
+                val right = candles[index + offset]
+                if (candidate.high <= left.high || candidate.high <= right.high) {
+                    confirmedHigh = false
+                }
+                if (candidate.low >= left.low || candidate.low >= right.low) {
+                    confirmedLow = false
+                }
+                if (!confirmedHigh && !confirmedLow) break
+            }
 
-            if (left.all { candidate.high > it.high } && right.all { candidate.high > it.high }) {
+            if (confirmedHigh) {
                 result.add(
                     ConfirmedPivot(
                         point = SwingPoint(index, candidate.timestampSeconds, candidate.high, SwingKind.HIGH),
@@ -303,7 +329,7 @@ internal object MarketStructureEngine {
                 )
             }
 
-            if (left.all { candidate.low < it.low } && right.all { candidate.low < it.low }) {
+            if (confirmedLow) {
                 result.add(
                     ConfirmedPivot(
                         point = SwingPoint(index, candidate.timestampSeconds, candidate.low, SwingKind.LOW),
@@ -312,7 +338,9 @@ internal object MarketStructureEngine {
                 )
             }
         }
-        return result.sortedBy { it.confirmationIndex }
+        // The scan visits pivot indices in ascending order and assigns a
+        // fixed confirmation offset, so this list is already stably ordered.
+        return result
     }
 
     private fun inferInitialBias(

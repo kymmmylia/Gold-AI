@@ -23,7 +23,11 @@ internal data class TimeframeConfluenceRow(
     val normalizedScore: Double,
     val direction: ConfluenceBias,
     val isReady: Boolean,
-    val lastCompletedCandleTimestampSeconds: Long? = null
+    val lastCompletedCandleTimestampSeconds: Long? = null,
+    // Carries the exact anomaly review produced while this timeframe was prepared.
+    // Manual/legacy snapshots default to unavailable and retain the safe fallback path.
+    val anomalyReviewAvailable: Boolean = false,
+    val latestCompletedAnomaly: CandleAnomaly? = null
 )
 
 internal data class MultiTimeframeConfluenceSnapshot(
@@ -107,8 +111,8 @@ internal object MultiTimeframeConfluenceEngine {
                 it.timestampSeconds + timeframe.intervalSeconds <= nowEpochSeconds
             }
 
-            val structure = MarketStructureEngine.analyze(completed, spec.code, nowEpochSeconds)
-            val zones = PriceZoneEngine.analyze(completed, spec.code, nowEpochSeconds)
+            val structure = MarketStructureEngine.analyzeValidatedCompleted(completed, spec.code)
+            val zones = PriceZoneEngine.analyzeValidatedCompleted(completed, spec.code)
             val context = PriceActionContextEngine.summarize(completed)
             val activeZones = zones.activeZones
             val bullishZones = activeZones.count { it.direction == ZoneDirection.BULLISH }
@@ -170,7 +174,9 @@ internal object MultiTimeframeConfluenceEngine {
                 normalizedScore = normalizedScore,
                 direction = direction,
                 isReady = ready,
-                lastCompletedCandleTimestampSeconds = prepared.quality.lastCompletedCandleTimestampSeconds
+                lastCompletedCandleTimestampSeconds = prepared.quality.lastCompletedCandleTimestampSeconds,
+                anomalyReviewAvailable = true,
+                latestCompletedAnomaly = prepared.quality.latestCandleAnomaly
             )
         }
 

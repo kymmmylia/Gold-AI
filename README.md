@@ -4,9 +4,20 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.11.3` (versionCode 42) — Stage 4.20.4 audit candidate
+- Version: `0.11.4` (versionCode 43) — Stage 4.21 performance candidate
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
+
+## Current candidate — Stage 4.21 (v0.11.4, Build 43)
+
+- Reuses each timeframe's already validated, chronological, completed OHLC series when calculating market structure and FVG/order-block zones. Raw-input public entry points still perform full validation; only explicitly named internal validated-input paths skip it.
+- Reuses the M5 completed series for market structure, zones and regime classification during final signal qualification, avoiding repeat OHLC validation and sorting.
+- Carries each timeframe's latest completed-candle anomaly review alongside the MTF row. Canonical point-in-time qualification reuses this evidence rather than preparing and anomaly-scanning all five core feeds again. Manually constructed or legacy snapshots retain the previous full-scan fallback.
+- Adds ordered-input anomaly helpers so QuantDataPipeline does not re-sort the same already ordered candle list for range and close-jump anomaly checks. Public unsorted-input methods retain their sorting behaviour.
+- Removes temporary left/right list allocations from confirmed-pivot scanning. Strict pivot comparison rules, confirmation delay and event ordering remain unchanged.
+- Adds deterministic parity tests comparing raw-input engine results with the new validated-input fast paths, ordered anomaly results, forming-bar anomaly propagation and the safe legacy fallback.
+- Preserves BUY/SELL/WAIT strategy, component weights, 65% MTF agreement and 75/100 qualification thresholds, freshness/anomaly gates, structural risk validation, six main screens, journal, package ID, persistent signing identity and analysis-only/no-broker-execution safeguards.
+- No signal thresholds, direction rules, entry/stop/target calculations or paper-only restrictions are changed. Physical-device performance and responsiveness checks remain pending installation testing.
 
 ## Current candidate — Stage 4.20.4 (v0.11.3, Build 42)
 
