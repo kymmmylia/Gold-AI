@@ -245,8 +245,9 @@ private fun GoldAiApp() {
 
             if (snapshot.candles.isNotEmpty()) {
                 val updatedCandles = multiTimeframeCandles + (timeframe to snapshot.candles)
+                val updatedQuality = qualityByTimeframe + (timeframe to snapshot.quality)
                 multiTimeframeCandles = updatedCandles
-                qualityByTimeframe = qualityByTimeframe + (timeframe to snapshot.quality)
+                qualityByTimeframe = updatedQuality
                 if (timeframe == "M5") {
                     m5Candles = snapshot.candles
                     m5Quality = snapshot.quality
@@ -268,7 +269,8 @@ private fun GoldAiApp() {
                         executionProfile = executionProfile,
                         calendarEvents = newsEvents,
                         calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis,
-                        priceConsistency = nextConsistency
+                        priceConsistency = nextConsistency,
+                        dataQualityByTimeframe = updatedQuality
                     )
                     nextConfluence to nextSignal
                 }
@@ -336,8 +338,9 @@ private fun GoldAiApp() {
                 }
             }
             val mergedCandles = updatedCandles.toMap()
+            val mergedQuality = updatedQuality.toMap()
             multiTimeframeCandles = mergedCandles
-            qualityByTimeframe = updatedQuality.toMap()
+            qualityByTimeframe = mergedQuality
 
             acceptedResults.firstOrNull { it.first == "M5" }?.third?.first?.let { snapshot ->
                 if (snapshot.candles.isNotEmpty()) {
@@ -387,7 +390,8 @@ private fun GoldAiApp() {
                     executionProfile = executionProfile,
                     calendarEvents = newsEvents,
                     calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis,
-                    priceConsistency = consistency
+                    priceConsistency = consistency,
+                    dataQualityByTimeframe = mergedQuality
                 )
                 snapshot to signal
             }
@@ -473,7 +477,7 @@ private fun GoldAiApp() {
         }
     }
 
-    LaunchedEffect(executionProfile, newsEvents, newsFetchedAtEpochMillis, m5PriceConsistency) {
+    LaunchedEffect(executionProfile, newsEvents, newsFetchedAtEpochMillis, m5PriceConsistency, qualityByTimeframe) {
         val currentCandles = multiTimeframeCandles
         if (currentCandles.isNotEmpty()) {
             val analysis = withContext(Dispatchers.Default) {
@@ -485,7 +489,8 @@ private fun GoldAiApp() {
                     executionProfile = executionProfile,
                     calendarEvents = newsEvents,
                     calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis,
-                    priceConsistency = m5PriceConsistency
+                    priceConsistency = m5PriceConsistency,
+                    dataQualityByTimeframe = qualityByTimeframe
                 )
                 currentConfluence to signal
             }
@@ -543,7 +548,8 @@ private fun GoldAiApp() {
         confluence,
         newsEvents,
         newsFetchedAtEpochMillis,
-        m5PriceConsistency
+        m5PriceConsistency,
+        qualityByTimeframe
     ) {
         if (executionProfile.newsFilterEnabled && multiTimeframeCandles.isNotEmpty()) {
             while (isActive) {
