@@ -20,7 +20,7 @@ A suspected H1 anomaly can therefore occur earlier within the current four-hour 
 3. The guard considers only H1 anomaly records whose timestamps fall inside the latest completed H4 candle's four-hour bucket. Older source anomalies do not block a newer clean H4 bucket.
 4. When a source anomaly is found in the current completed H4 bucket, the final signal is forced to WAIT. Entry, stop-loss and take-profit levels are withheld. The diagnostic reason includes anomaly type, severity and UTC timestamp.
 5. Historical evaluations, which do not carry the live repository quality map, rebuild H1 anomaly evidence from the time-truncated H1 history at each historical decision time. Future candles are not used to make the historical decision.
-6. The Signals qualification checklist now displays H1 source anomaly protection as PASS, BLOCKED or UNAVAILABLE with its explanation.
+6. The Signals qualification checklist now displays H1 source anomaly protection as PASS, BLOCKED, REVIEW or UNAVAILABLE with its explanation. Insufficient contiguous H1 close-jump baseline samples are reported as REVIEW while range checks remain active.
 7. All live signal evaluation paths pass the corresponding quality map, including chart refresh, coordinated multi-timeframe refresh, normal reevaluation and optional news-filter reevaluation.
 
 ## Fail-closed behaviour and interpretation
