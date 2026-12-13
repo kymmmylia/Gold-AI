@@ -14,7 +14,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 - Uses the exact H1 source anomaly evidence retained by the H4 provider snapshot when it matches the current H4 candle; historical evaluation rebuilds the evidence from time-truncated H1 candles.
 - Forces the final decision to WAIT and withholds entry/SL/TP when an H1 source anomaly is contained in the latest completed H4 bucket, even when later H1 candles are clean and the aggregated H4 range does not cross the H4 anomaly threshold.
 - Ignores older H1 source anomalies outside the latest completed H4 bucket, avoiding indefinite blocking from historical review records.
-- Adds an explicit H1 source-anomaly PASS/BLOCKED/UNAVAILABLE check to the Signals qualification diagnostics.
+- Adds an explicit H1 source-anomaly PASS/BLOCKED/REVIEW/UNAVAILABLE check to the Signals qualification diagnostics; limited close-jump samples are shown as REVIEW while range checks remain active.
 - Preserves anomaly thresholds, existing score weights and qualification thresholds, multi-timeframe logic, six screens, paper journal, package/signing identity and analysis-only/no-broker-execution safeguards.
 - Anomaly flags remain conservative review triggers, not proof of provider error or a guaranteed trading outcome.
 
