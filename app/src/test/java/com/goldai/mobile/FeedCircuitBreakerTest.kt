@@ -111,6 +111,27 @@ class FeedCircuitBreakerTest {
     }
 
     @Test
+    fun injectedSessionAwareCooldownPolicyControlsCircuitPause() {
+        var now = 8_000_000L
+        val breaker = FeedCircuitBreaker(
+            failureThreshold = 1,
+            initialCooldownMillis = 1_000L,
+            maximumCooldownMillis = 1_000L,
+            clockMillis = { now },
+            cooldownPolicy = { key, failures ->
+                assertEquals("spot", key)
+                assertEquals(1, failures)
+                900_000L
+            }
+        )
+
+        runCatching { breaker.execute("spot") { throw IOException("weekend provider unavailable") } }
+
+        assertEquals(FeedCircuitState.OPEN, breaker.snapshot("spot").state)
+        assertEquals(900_000L, breaker.snapshot("spot").retryAfterMillis)
+    }
+
+    @Test
     fun cooldownCanBeConfiguredAndIsNeverNegative() {
         var now = 6_000_000L
         val breaker = FeedCircuitBreaker(

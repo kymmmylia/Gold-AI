@@ -4,11 +4,21 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.10.1` (versionCode 30) — Stage 4.18.1.1 candidate
+- Version: `0.10.2` (versionCode 31) — Stage 4.18.2 candidate
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current candidate — Stage 4.18.1.1 (v0.10.1, Build 30)
+## Current candidate — Stage 4.18.2 (v0.10.2, Build 31)
+
+- Adds session-aware polling for the public spot and OHLC feeds: slower during estimated daily maintenance and weekend closure, faster when a session may be open and OHLC data is stale or missing.
+- Scales bounded transient retry delays and per-feed circuit cooldowns by the estimated gold-market session.
+- Keeps the economic calendar independent of gold-market session hours and retains its existing refresh/circuit policy.
+- Shows the current estimated spot/OHLC recovery cadence in Data Quality.
+- Live Feed Integrity distinguishes stale data during expected maintenance/weekend windows from possible provider delays during a session that may be open.
+- Preserves Stage 4.16 circuit isolation, Stage 4.18.1 anomaly evidence, existing BUY/SELL/WAIT rules, the six screens, paper journal, package/signing identity and analysis-only/no-broker-execution safeguards.
+- Session hours remain approximate UTC context, not provider/broker confirmation. Foreground refresh only; no 24/7 background guarantee is added.
+
+## Previous candidate — Stage 4.18.1.1 (v0.10.1, Build 30)
 
 - Always displays an ANOMALY EVIDENCE status in Data Quality, even when no bars are flagged.
 - When no anomalies are detected, explicitly reports that no candles crossed the configured thresholds, the number of analysis/source bars checked, the 20-bar range baseline and contiguous close-jump sample requirement.
