@@ -1351,6 +1351,7 @@ private fun diagnosticStatusColor(status: SignalDiagnosticStatus): Color = when 
     SignalDiagnosticStatus.UNAVAILABLE -> Warning
 }
 
+
 @Composable
 private fun LiveChartScreen(
     quote: SpotQuote?,
@@ -1371,67 +1372,52 @@ private fun LiveChartScreen(
     confluenceError: String?,
     onRefreshConfluence: () -> Unit
 ) {
-    val zones = remember(candles, timeframe) {
-        PriceZoneEngine.analyze(candles, timeframe)
-    }
-    val structure = remember(candles, timeframe) {
-        MarketStructureEngine.analyze(candles, timeframe)
-    }
+    val zones = remember(candles, timeframe) { PriceZoneEngine.analyze(candles, timeframe) }
+    val structure = remember(candles, timeframe) { MarketStructureEngine.analyze(candles, timeframe) }
     val context = remember(candles) { PriceActionContextEngine.summarize(candles) }
     val candleHigh = remember(candles) { candles.maxOfOrNull { it.high } }
     val candleLow = remember(candles) { candles.minOfOrNull { it.low } }
     val chartPrice = quote?.priceUsdPerTroyOunce ?: candles.lastOrNull()?.close
     val candleFreshness = dataQuality?.freshnessAt(clockEpochSeconds) ?: CandleFreshness.NO_DATA
-    val overlaysTrusted = candleFreshness == CandleFreshness.RECENT &&
-        dataQuality?.latestCandleAnomaly == null
+    val overlaysTrusted = candleFreshness == CandleFreshness.RECENT && dataQuality?.latestCandleAnomaly == null
 
-    Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("XAUUSD", color = White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Gold / US Dollar  •  Public spot reference", color = Muted, fontSize = 9.sp)
-            }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(chartPrice?.let { price(it) } ?: "—", color = White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    context?.let { percent(it.changePercent) } ?: if (quoteFresh) "SPOT QUOTE" else "CHECK DATA",
-                    color = if ((context?.changePercent ?: 0.0) >= 0) Teal else Red,
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    "SPOT ${if (quoteFresh) "FRESH" else "STALE / UNVERIFIED"} • age ${formatAge(quote?.ageAt(clockEpochSeconds))}",
-                    color = if (quoteFresh) Teal else Warning,
-                    fontSize = 7.sp
-                )
-                Text(
-                    "Last OHLC close: ${candles.lastOrNull()?.close?.let { price(it) } ?: "—"}",
-                    color = Muted,
-                    fontSize = 7.sp
-                )
-            }
-        }
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Timeframes.forEach { TabPill(it, timeframe == it) { onTimeframe(it) } }
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        SectionHeading("Live XAUUSD Chart", "Candlestick structure  •  validated public OHLC")
         CardSurface {
             Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("◆  XAUUSD PRICE CHART", color = GoldBright, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Text("$timeframe  •  Candles and volume", color = Muted, fontSize = 8.sp)
+                        Text("XAUUSD (GOLD)", color = White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Gold / US Dollar  •  Public spot reference", color = Muted, fontSize = 8.sp)
                     }
-                    StatusTag(
-                        candleFreshness.name.replace("_", " "),
-                        candleFreshness == CandleFreshness.RECENT
-                    )
-                    TextButton(onClick = onRefresh) { Text("↻", color = Gold, fontSize = 17.sp) }
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(chartPrice?.let { "$" + price(it) } ?: "—", color = White, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                        Text(
+                            context?.let { percent(it.changePercent) } ?: if (quoteFresh) "SPOT QUOTE" else "CHECK DATA",
+                            color = if ((context?.changePercent ?: 0.0) >= 0.0) Teal else Red,
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text("Spot age \${formatAge(quote?.ageAt(clockEpochSeconds))}", color = if (quoteFresh) Teal else Warning, fontSize = 7.sp)
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Timeframes.forEach { code ->
+                        Box(Modifier.weight(1f)) {
+                            TabPill(code, timeframe == code) { onTimeframe(code) }
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("$timeframe  •  CANDLESTICK CHART", color = GoldBright, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text("FVG / order-block overlays appear only on trusted recent data", color = Muted, fontSize = 7.sp)
+                    }
+                    StatusTag(candleFreshness.name.replace("_", " "), candleFreshness == CandleFreshness.RECENT)
+                    TextButton(onClick = onRefresh) { Text("↻", color = GoldBright, fontSize = 17.sp) }
                 }
                 when {
-                    candles.isNotEmpty() -> CandleChart(
-                        candles,
-                        if (overlaysTrusted) zones.activeZones else emptyList()
-                    )
+                    candles.isNotEmpty() -> CandleChart(candles, if (overlaysTrusted) zones.activeZones else emptyList())
                     isLoading -> ChartPlaceholder("LOADING $timeframe DATA…")
                     else -> ChartPlaceholder(error ?: "CHART DATA UNAVAILABLE")
                 }
@@ -1441,6 +1427,11 @@ private fun LiveChartScreen(
                         color = Warning,
                         fontSize = 8.sp
                     )
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    MiniMetric("HIGH", candleHigh?.let { price(it) } ?: "—", Modifier.weight(1f))
+                    MiniMetric("LOW", candleLow?.let { price(it) } ?: "—", Modifier.weight(1f))
+                    MiniMetric("CANDLES", candles.size.toString(), Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1454,12 +1445,7 @@ private fun LiveChartScreen(
                     Spacer(Modifier.weight(1f))
                     Text("OHLC ONLY", color = Muted, fontSize = 7.sp)
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MiniMetric("HIGH", candleHigh?.let { price(it) } ?: "—", Modifier.weight(1f))
-                    MiniMetric("LOW", candleLow?.let { price(it) } ?: "—", Modifier.weight(1f))
-                    MiniMetric("CANDLES", candles.size.toString(), Modifier.weight(1f))
-                }
-                Text("Source: XAUS public chart API. Some intervals are proxy-based and may be delayed; this is not a broker execution chart.", color = Muted, fontSize = 8.sp)
+                Text("Source: XAUS public chart API. Some intervals may be proxy-based or delayed; this is not a broker execution chart.", color = Muted, fontSize = 7.sp)
             }
         }
         MarketFeedIntegrityCard(
@@ -1477,14 +1463,14 @@ private fun LiveChartScreen(
         MarketStructureCard(structure, dataQuality)
         PriceZonesCard(zones, dataQuality)
         CardSurface {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("PRICE ACTION CONTEXT", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("CHART ANALYSIS", color = White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     MiniMetric("STRUCTURE", context?.trend ?: "—", Modifier.weight(1f))
                     MiniMetric("MOMENTUM", context?.momentum ?: "—", Modifier.weight(1f))
                     MiniMetric("VOLATILITY", context?.volatility ?: "—", Modifier.weight(1f))
                 }
-                Text("No EMA, RSI or MACD. Chart overlays are contextual OHLC analysis, not trade execution instructions.", color = Muted, fontSize = 8.sp)
+                Text("Structure, FVG and order-block overlays are contextual OHLC analysis, not execution instructions.", color = Muted, fontSize = 7.sp)
             }
         }
     }
@@ -1510,12 +1496,13 @@ private fun QualifiedSignalCard(
             .format(Instant.ofEpochSecond(it))
     } ?: "Not available"
 
+
     CardSurface {
         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("QUALIFIED XAUUSD SIGNAL", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                    Text("M5 completed-candle decision engine", color = Muted, fontSize = 8.sp)
+                    Text("CURRENT SIGNAL", color = White, fontWeight = FontWeight.Black, fontSize = 13.sp, letterSpacing = 0.5.sp)
+                    Text("XAUUSD  •  COMPLETED M5 ANALYSIS", color = Muted, fontSize = 7.sp, letterSpacing = 0.7.sp)
                 }
                 StatusTag(
                     when {
@@ -1527,31 +1514,61 @@ private fun QualifiedSignalCard(
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(displayedDecision.label, color = signalColor, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("RULE-BASED SCORE", color = Muted, fontSize = 8.sp, letterSpacing = 0.45.sp)
-                    Text("${snapshot.scorePercent}/100", color = White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                Surface(
+                    color = signalColor.copy(alpha = 0.13f),
+                    shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.4.dp, signalColor)
+                ) {
+                    Text(
+                        displayedDecision.label,
+                        color = signalColor,
+                        fontSize = 31.sp,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
+                    )
+                }
+                Spacer(Modifier.width(13.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("RULE SCORE", color = Muted, fontSize = 8.sp, modifier = Modifier.weight(1f))
+                        Text("\${snapshot.scorePercent}/100", color = White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        repeat(10) { index ->
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .height(7.dp)
+                                    .background(
+                                        if (snapshot.scorePercent >= (index + 1) * 10) signalColor else Border,
+                                        RoundedCornerShape(4.dp)
+                                    )
+                            )
+                        }
+                    }
+                    Text("Rule evidence only • not win probability", color = Muted, fontSize = 7.sp)
                 }
             }
-            Box(Modifier.fillMaxWidth().height(7.dp).background(Border, RoundedCornerShape(8.dp))) {
-                Box(
-                    Modifier.fillMaxWidth(snapshot.scorePercent.coerceIn(0, 100) / 100f)
-                        .height(7.dp)
-                        .background(signalColor, RoundedCornerShape(8.dp))
-                )
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MiniMetric("REFERENCE", quote?.let { price(it.priceUsdPerTroyOunce) } ?: "—", Modifier.weight(1f))
-                MiniMetric("ENTRY", if (displayedDecision == QualifiedSignalSide.WAIT) "—" else snapshot.entryPrice?.let { price(it) } ?: "—", Modifier.weight(1f))
-                MiniMetric("R:R", if (displayedDecision == QualifiedSignalSide.WAIT) "—" else snapshot.riskReward?.let { String.format(Locale.US, "%.2f:1", it) } ?: "—", Modifier.weight(1f))
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MiniMetric("STOP LOSS", if (displayedDecision == QualifiedSignalSide.WAIT) "—" else snapshot.stopLoss?.let { price(it) } ?: "—", Modifier.weight(1f))
-                MiniMetric("TAKE PROFIT", if (displayedDecision == QualifiedSignalSide.WAIT) "—" else snapshot.takeProfit?.let { price(it) } ?: "—", Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                InsightTile("TREND", confluence.actionableBias.label.uppercase(), confluence.actionableBias == ConfluenceBias.BULLISH, Modifier.weight(1f))
+                InsightTile("MOMENTUM", "\${confluence.agreementPercent}% MTF", confluence.hasRecentCoreData && !confluence.conflictDetected, Modifier.weight(1f))
             }
             Text(if (consistency.isConsistent) snapshot.reason else consistency.detail, color = White, fontSize = 9.sp, fontWeight = FontWeight.Medium)
-            Text("Decision candle closed: ${asOf}", color = Muted, fontSize = 7.sp)
             HorizontalDivider(color = Border)
+            Text("RISK PLAN  •  ANALYSIS GUIDANCE ONLY", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 8.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                MiniMetric("ENTRY", if (displayedDecision == QualifiedSignalSide.WAIT) "—" else snapshot.entryPrice?.let { price(it) } ?: "—", Modifier.weight(1f))
+                MiniMetric("INVALIDATION", if (displayedDecision == QualifiedSignalSide.WAIT) "—" else snapshot.stopLoss?.let { price(it) } ?: "—", Modifier.weight(1f))
+                MiniMetric("TARGET", if (displayedDecision == QualifiedSignalSide.WAIT) "—" else snapshot.takeProfit?.let { price(it) } ?: "—", Modifier.weight(1f))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                MiniMetric("REFERENCE", quote?.let { price(it.priceUsdPerTroyOunce) } ?: "—", Modifier.weight(1f))
+                MiniMetric("R:R", if (displayedDecision == QualifiedSignalSide.WAIT) "—" else snapshot.riskReward?.let { String.format(Locale.US, "%.2f:1", it) } ?: "—", Modifier.weight(1f))
+            }
+            Text("Decision candle closed: $asOf", color = Muted, fontSize = 7.sp)
+            Text("Analysis only. Not a trading recommendation or guarantee. No broker orders are sent.", color = Muted, fontSize = 7.sp)
+            HorizontalDivider(color = Border)
+
             Text("SIGNAL GUARDRAILS", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 8.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 MiniMetric("H4 / H1 MACRO", snapshot.guardrails.macroAlignment.name.replace("_", " "), Modifier.weight(1f))
@@ -2257,8 +2274,8 @@ private fun CandleChart(candles: List<PriceCandle>, zones: List<PriceZone>) {
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
-            .height(220.dp)
-            .background(PanelAlt, RoundedCornerShape(12.dp))
+            .height(246.dp)
+            .background(Color(0xFF06131A), RoundedCornerShape(14.dp))
             .padding(8.dp)
     ) {
         val visible = candles.takeLast(75)
@@ -2384,7 +2401,7 @@ private fun ToolsScreen(
 ) {
     var activeTool by remember { mutableStateOf<String?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionHeading("Trading Tools", "Essential tools for precision Gold planning")
+        SectionHeading("Gold AI Toolkit", "Calculators  •  journal  •  feed diagnostics  •  paper research")
         if (activeTool == null) {
             AppVersionCard()
             FeedDiagnosticsDashboard(
@@ -2796,6 +2813,7 @@ private fun ExecutionProfileTool(
     }
 }
 
+
 @Composable
 private fun ToolTile(title: String, glyph: String, description: String, modifier: Modifier, onClick: () -> Unit) {
     Surface(
@@ -2804,14 +2822,26 @@ private fun ToolTile(title: String, glyph: String, description: String, modifier
         shape = RoundedCornerShape(19.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, Border.copy(alpha = 0.95f))
     ) {
-        Column(Modifier.padding(14.dp).height(112.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Column(
+            Modifier
+                .background(Brush.linearGradient(listOf(Color(0xFF102A32), PanelAlt, GoldPanel.copy(alpha = 0.55f))))
+                .padding(13.dp)
+                .height(112.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(imageVector = toolIcon(title), contentDescription = title, tint = GoldBright, modifier = Modifier.size(25.dp))
+                Surface(
+                    color = GoldPanel,
+                    shape = RoundedCornerShape(12.dp),
+                    border = androidx.compose.foundation.BorderStroke(0.8.dp, Gold.copy(alpha = 0.75f))
+                ) {
+                    Icon(imageVector = toolIcon(title), contentDescription = title, tint = GoldBright, modifier = Modifier.padding(8.dp).size(21.dp))
+                }
                 Spacer(Modifier.weight(1f))
                 Icon(Icons.Outlined.Timeline, contentDescription = null, tint = Teal, modifier = Modifier.size(16.dp))
             }
-            Text(title, color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-            Text(description, color = Muted, fontSize = 9.sp, lineHeight = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, color = White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+            Text(description, color = Muted, fontSize = 8.sp, lineHeight = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
