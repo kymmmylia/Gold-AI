@@ -4,11 +4,23 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.10.6` (versionCode 35) — Stage 4.19.2 candidate
+- Version: `0.10.7` (versionCode 36) — Stage 4.19.3 candidate
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current candidate — Stage 4.19.2 (v0.10.6, Build 35)
+## Current candidate — Stage 4.19.3 (v0.10.7, Build 36)
+
+- Separates raw weighted multi-timeframe context from actionable bias. A directional bias becomes actionable only when all five required core timeframes are ready, have RECENT completed candles and show no authoritative bullish/bearish conflict.
+- Makes conflict authoritative only when the full H4/H1/M30/M15/M5 core set is recent. Partial or delayed data is reported as incomplete/delayed context rather than a confirmed conflict.
+- Uses actionable MTF bias, not raw weighted context, when creating a BUY/SELL candidate. Incomplete, delayed or conflicting core context produces no directional candidate and retains WAIT.
+- Adds one shared decision-consistency policy for the dashboard, Signals card and decision trace. A mismatched final side, candidate, actionable MTF bias or WAIT-with-risk-levels is safely displayed as WAIT and reported as BLOCKED.
+- Replaces the Outlook screen's hardcoded WAIT with the actual validated final decision from the same signal snapshot used by the Signals screen.
+- Shows a passing score with a final WAIT as REVIEW, explaining that a rule score alone does not qualify a trade. WAIT cannot display entry, stop-loss, take-profit or R:R levels.
+- Adds regression coverage for conflict-free actionable bias, partial/delayed core data, conflict suppression, opposite-side mismatch, WAIT score interpretation and stale risk-level publication.
+- Preserves raw weighted context for research, existing score weights, 65% agreement and 75/100 qualification thresholds, market-structure and risk-planning rules, six screens, journal, package ID, release signing identity and analysis-only/no-broker-execution safeguards.
+
+## Previous candidate — Stage 4.19.2 (v0.10.6, Build 35)
+
 
 - Changes candle freshness to use the latest completed candle rather than allowing a recent still-forming provider bar to mask stale completed market data.
 - Retains the provider's latest raw candle timestamp separately from the latest completed-candle timestamp, so a forming bar can become the latest completed bar as time advances without requiring an incorrect freshness reset.
