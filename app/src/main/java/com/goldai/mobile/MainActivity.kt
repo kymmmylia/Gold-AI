@@ -2421,7 +2421,7 @@ private fun FeedDiagnosticsDashboard(
                         fontSize = 7.sp
                     )
                     Text(
-                        "Cycles ${diagnostics.attemptCount}  •  recovered ${diagnostics.successCount}  •  " +
+                        "Cycles ${diagnostics.attemptCount}  •  successful ${diagnostics.successCount}  •  " +
                             "provider failures ${diagnostics.providerFailureCount}  •  active ${diagnostics.inFlightCount}",
                         color = Muted,
                         fontSize = 7.sp
