@@ -169,7 +169,7 @@ class H1SourceAnomalySignalProtectionTest {
     fun limitedH1CloseJumpBaselineIsReportedAsReviewInsteadOfClear() {
         val market = buildMarketData(anomalyIndex = -1)
         val h4QualityWithLimitedBaseline = market.h4Quality.copy(
-            warnings = market.h4Quality.warnings + "Close-jump review has only 2 contiguous baseline move(s); at least 5 are required. Range review remains active."
+            sourceCloseJumpBaselineSamples = 2
         )
 
         val signal = SignalQualificationEngine.evaluate(
