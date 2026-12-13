@@ -43,6 +43,9 @@ internal data class CandleDataQuality(
     val duplicateSourceCandles: Int,
     val analysisCandles: Int,
     val potentialMissingCandles: Int,
+    val recentMissingCandles: Int = 0,
+    val conflictingDuplicateCandles: Int = 0,
+    val recentConflictingDuplicateCandles: Int = 0,
     val lastCandleAgeSeconds: Long?,
     val freshness: CandleFreshness,
     val hasMinimumHistory: Boolean,
@@ -107,6 +110,7 @@ internal object QuantDataPipeline {
     const val MINIMUM_HISTORY_CANDLES = 12
     private const val MAX_FUTURE_CLOCK_SKEW_SECONDS = 120L
     private const val FOUR_HOURS_SECONDS = 14_400L
+    private const val RECENT_GAP_LOOKBACK_INTERVALS = 6L
 
     fun prepare(
         rawCandles: List<PriceCandle>,
@@ -125,14 +129,19 @@ internal object QuantDataPipeline {
     ): CandleSeriesSnapshot {
         var rejected = 0
         var duplicates = 0
+        val conflictingDuplicateTimestamps = mutableSetOf<Long>()
         val byTimestamp = linkedMapOf<Long, PriceCandle>()
 
         rawCandles.forEach { candle ->
             if (!isValid(candle, nowEpochSeconds)) {
                 rejected += 1
             } else {
-                if (byTimestamp.containsKey(candle.timestampSeconds)) {
+                val previous = byTimestamp[candle.timestampSeconds]
+                if (previous != null) {
                     duplicates += 1
+                    if (!hasSameOhlc(previous, candle)) {
+                        conflictingDuplicateTimestamps += candle.timestampSeconds
+                    }
                 }
                 // The last valid record for a timestamp wins deterministically.
                 byTimestamp[candle.timestampSeconds] = candle
@@ -147,9 +156,18 @@ internal object QuantDataPipeline {
         val closeJumpBaselineSamples =
             CandleAnomalyPolicy.latestCloseMoveBaselineSampleCountOrdered(ordered, timeframe)
         val lastTimestamp = ordered.lastOrNull()?.timestampSeconds
-        val lastCompletedTimestamp = ordered.lastOrNull {
+        val completedCandles = ordered.filter {
             it.timestampSeconds <= nowEpochSeconds - timeframe.intervalSeconds
-        }?.timestampSeconds
+        }
+        val lastCompletedTimestamp = completedCandles.lastOrNull()?.timestampSeconds
+        val recentMissing = lastCompletedTimestamp?.let {
+            countRecentPotentialMissingCandles(completedCandles, timeframe, it)
+        } ?: 0
+        val recentConflictingDuplicates = lastCompletedTimestamp?.let { latest ->
+            val windowStart = latest -
+                timeframe.intervalSeconds * RECENT_GAP_LOOKBACK_INTERVALS
+            conflictingDuplicateTimestamps.count { it in windowStart..latest }
+        } ?: 0
         val latestAnomaly = anomalies.lastOrNull {
             it.timestampSeconds == lastCompletedTimestamp
         }
@@ -164,6 +182,12 @@ internal object QuantDataPipeline {
             if (rejected > 0) add("$rejected invalid source candle(s) were excluded.")
             if (duplicates > 0) add("$duplicates duplicate timestamp(s) were consolidated.")
             if (potentialGaps > 0) add("$potentialGaps potential missing candle interval(s) detected.")
+            if (recentMissing > 0) {
+                add("$recentMissing missing candle interval(s) detected in the recent completed-candle window; directional analysis is paused.")
+            }
+            if (recentConflictingDuplicates > 0) {
+                add("$recentConflictingDuplicates conflicting duplicate OHLC timestamp(s) detected in the recent completed-candle window; directional analysis is paused.")
+            }
             if (lastCompletedTimestamp == null && ordered.isNotEmpty()) {
                 add("No completed candle is currently available; the newest provider bar may still be forming or its timestamp may be ahead of the evaluation time.")
             }
@@ -196,6 +220,9 @@ internal object QuantDataPipeline {
             duplicateSourceCandles = duplicates,
             analysisCandles = ordered.size,
             potentialMissingCandles = potentialGaps,
+            recentMissingCandles = recentMissing,
+            conflictingDuplicateCandles = conflictingDuplicateTimestamps.size,
+            recentConflictingDuplicateCandles = recentConflictingDuplicates,
             lastCandleAgeSeconds = lastAge,
             freshness = freshness,
             hasMinimumHistory = ordered.size >= MINIMUM_HISTORY_CANDLES,
@@ -239,6 +266,35 @@ internal object QuantDataPipeline {
                     volume = ordered.sumOf { it.volume }
                 )
             }
+    }
+
+    private fun hasSameOhlc(left: PriceCandle, right: PriceCandle): Boolean =
+        left.open == right.open &&
+            left.high == right.high &&
+            left.low == right.low &&
+            left.close == right.close
+
+    private fun countRecentPotentialMissingCandles(
+        completedCandles: List<PriceCandle>,
+        timeframe: MarketTimeframe,
+        latestCompletedTimestamp: Long
+    ): Int {
+        if (completedCandles.size < 2) return 0
+        val windowStart = latestCompletedTimestamp -
+            timeframe.intervalSeconds * RECENT_GAP_LOOKBACK_INTERVALS
+        var missing = 0
+        completedCandles.zipWithNext().forEach { (previous, next) ->
+            val delta = next.timestampSeconds - previous.timestampSeconds
+            if (
+                next.timestampSeconds >= windowStart &&
+                delta > timeframe.intervalSeconds * 3L / 2L &&
+                delta <= timeframe.intervalSeconds * RECENT_GAP_LOOKBACK_INTERVALS
+            ) {
+                val intervals = delta / timeframe.intervalSeconds
+                missing += (intervals - 1L).coerceAtLeast(1L).toInt()
+            }
+        }
+        return missing
     }
 
     private fun isValid(candle: PriceCandle, nowEpochSeconds: Long): Boolean {
