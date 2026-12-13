@@ -68,7 +68,8 @@ class LiveSignalIntegrityPolicyTest {
         dataFreshness = CandleFreshness.RECENT,
         normalizedScore = 0.8,
         direction = ConfluenceBias.BULLISH,
-        isReady = true
+        isReady = true,
+        lastCompletedCandleTimestampSeconds = now - MarketTimeframe.fromCode(code)!!.intervalSeconds
     )
 
     private fun makeConfluence(
@@ -254,4 +255,32 @@ class LiveSignalIntegrityPolicyTest {
         assertEquals(LiveSignalIntegrityStatus.NOT_APPLICABLE, result.status)
         assertTrue(result.isValid)
     }
+
+    @Test
+    fun newlyCompletedRawM5BarInvalidatesOlderConfluenceEvidence() {
+        val oldDecisionTime = m5DecisionTime - MarketTimeframe.M5.intervalSeconds
+        val newerRawM5 = quality("M5").copy(
+            lastCandleTimestampSeconds = m5DecisionTime,
+            lastCompletedCandleTimestampSeconds = oldDecisionTime
+        )
+        val baseConfluence = makeConfluence()
+        val olderM5Confluence = baseConfluence.copy(
+            rows = baseConfluence.rows.map { row ->
+                if (row.timeframe == "M5") {
+                    row.copy(lastCompletedCandleTimestampSeconds = oldDecisionTime)
+                } else row
+            }
+        )
+
+        val result = assess(
+            signal = makeSignal(asOf = oldDecisionTime),
+            quality = qualities() + ("M5" to newerRawM5),
+            confluence = olderM5Confluence
+        )
+
+        assertEquals(LiveSignalIntegrityStatus.BLOCKED, result.status)
+        assertTrue(result.detail.contains("newly completed candle"))
+    }
+
+
 }
