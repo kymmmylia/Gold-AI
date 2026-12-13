@@ -3,7 +3,8 @@
     <application
         android:allowBackup="true"
         android:label="Gold AI"
-        android:icon="@drawable/ic_gold_ai"
+        android:icon="@mipmap/ic_gold_ai"
+        android:roundIcon="@mipmap/ic_gold_ai"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
