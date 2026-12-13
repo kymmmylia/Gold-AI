@@ -14,6 +14,11 @@ class FeedDiagnosticsRegistryTest {
     }
 
     @Test
+    fun successfulRefreshOutcomeUsesAccurateSuccessLabel() {
+        assertEquals("SUCCESS", FeedDiagnosticOutcome.SUCCESS.label)
+    }
+
+    @Test
     fun successUpdatesCountersAndLastSuccessWithoutRetainingAnActiveRequest() {
         FeedDiagnosticsRegistry.recordAttempt("candles:H1", 1_000L)
         FeedDiagnosticsRegistry.recordSuccess("candles:H1", "Validated H1 candles received.", 1_250L)
