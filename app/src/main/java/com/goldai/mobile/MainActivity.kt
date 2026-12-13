@@ -1671,6 +1671,17 @@ private fun DataQualityCard(quality: CandleDataQuality?, marketSession: MarketSe
             }
             if (quality == null) {
                 Text("Waiting for a validated candle snapshot.", color = Muted, fontSize = 9.sp)
+                Text(
+                    "ANOMALY EVIDENCE • WAITING FOR DATA",
+                    color = Warning,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "No validated OHLC snapshot is available yet, so the app cannot report whether any candle crossed the anomaly thresholds.",
+                    color = Muted,
+                    fontSize = 8.sp
+                )
             } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     MiniMetric("ANALYSIS BARS", quality.analysisCandles.toString(), Modifier.weight(1f))
