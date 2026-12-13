@@ -4,22 +4,21 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.11.2` (versionCode 41) — Stage 4.20.3 candidate
+- Version: `0.11.3` (versionCode 42) — Stage 4.20.4 audit candidate
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current candidate — Stage 4.20.3 (v0.11.2, Build 41)
+## Current candidate — Stage 4.20.4 (v0.11.3, Build 42)
 
-- Adds a live feed diagnostics dashboard inside the existing Tools screen; the six main navigation screens remain unchanged.
-- Displays the public spot feed and all six coordinated candle feeds (H4/H1/M30/M15/M5/M1) with completed-candle freshness, data age, validated candle counts, rejected candles, potential gaps and circuit-breaker state.
-- Shows circuit cooldown time remaining, half-open probe status, failure streaks, last successful refresh, last attempted refresh and active request count.
-- Records provider failures separately from circuit-open rejections and app-lifecycle cancellations. A successful later refresh is displayed as recovery while retaining the previous failure message for context.
-- Adds a bounded current-app-session recovery history with timestamps and event outcomes. History stores only feed keys, counters, timestamps and short messages; it does not retain prices, candle payloads, credentials or request bodies. History resets when the app process restarts.
-- Dashboard status snapshots refresh locally only while the existing Tools screen is visible; displaying diagnostics does not add network polling. The manual refresh action reuses the existing spot and six-timeframe refresh paths.
-- Estimated session windows are labelled as context only; the dashboard does not claim provider uptime or broker quote availability.
-- Adds registry regression tests for success/recovery, provider failure, circuit-open accounting, lifecycle cancellation, bounded event history and independent feed counters.
+- Completes the source/configuration audit of the Android application and the Stage 4.20.3 feed-recovery dashboard.
+- Corrects the recovery-history label so an ordinary successful refresh is shown as SUCCESS rather than incorrectly implying a previous failure was recovered.
+- Clarifies the per-feed success counter as successful refreshes.
+- Retains the bounded current-session event history and the separation between provider failures, circuit-open rejections and lifecycle cancellations.
+- Verifies the app identity, version increment, release signing continuity, HTTPS market-data transport, bounded response handling, request timeouts and retry limits.
+- Rechecks signal fail-closed controls for spot freshness, completed-candle freshness, required H4/H1/M30/M15/M5 evidence, MTF conflict, decision consistency and risk-plan validation.
 - Preserves existing BUY/SELL/WAIT strategy, scoring weights, 65% MTF agreement and 75/100 qualification thresholds, six main screens, journal, package ID, persistent release signing identity and analysis-only/no-broker-execution safeguards.
-- Physical Android device audit remains postponed until requested.
+- Automated CI tests and signed build are required before release. Physical Android installation, screen responsiveness, foreground resume and network-recovery checks remain pending user-side testing.
+- Important lifecycle scope: market polling intentionally runs only while the Activity is STARTED/foregrounded. It pauses when the app is backgrounded or closed; this release does not promise 24/7 background monitoring.
 
 ## Previous candidate — Stage 4.20.2 (v0.11.1, Build 40)
 
