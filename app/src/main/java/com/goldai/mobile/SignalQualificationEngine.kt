@@ -683,30 +683,34 @@ internal object SignalQualificationEngine {
             ?.value
             ?.takeIf { it.lastCandleTimestampSeconds == latestH4.timestampSeconds }
 
-        val sourceAnomalies: List<CandleAnomaly>
-        val sourceCloseJumpBaselineSamples: Int?
-        val validSourceCount: Int
-        if (suppliedH4Quality != null) {
-            sourceAnomalies = suppliedH4Quality.sourceAnomalies
-            sourceCloseJumpBaselineSamples = suppliedH4Quality.sourceCloseJumpBaselineSamples
-            validSourceCount = suppliedH4Quality.validSourceCandles
-        } else {
-            // Historical replay has candles but no live repository quality map.
-            // Rebuild the H1 source evidence from the time-truncated H1 history.
-            val rawH1 = candlesByTimeframe.entries
-                .firstOrNull { it.key.equals("H1", ignoreCase = true) }
-                ?.value.orEmpty()
-            if (rawH1.isEmpty()) {
-                return SourceAnomalyGuardSnapshot(
-                    status = SourceAnomalyGuardStatus.UNAVAILABLE,
-                    detail = "H1 source anomaly review is unavailable because H1 source candles are missing."
-                )
-            }
-            val sourceQuality = QuantDataPipeline.prepare(rawH1, MarketTimeframe.H1, nowEpochSeconds).quality
-            sourceAnomalies = sourceQuality.anomalies
-            sourceCloseJumpBaselineSamples = sourceQuality.closeJumpBaselineSamples
-            validSourceCount = sourceQuality.validSourceCandles
+        // Use only completed H1 source bars for both the anomaly fallback and
+        // the close-jump baseline. Live provider snapshots can also contain the
+        // still-forming H1 candle; replay correctly excludes that candle.
+        val rawH1 = candlesByTimeframe.entries
+            .firstOrNull { it.key.equals("H1", ignoreCase = true) }
+            ?.value.orEmpty()
+        val completedH1 = rawH1.filter {
+            it.timestampSeconds + MarketTimeframe.H1.intervalSeconds <= nowEpochSeconds
         }
+        val completedH1Quality = if (rawH1.isNotEmpty()) {
+            QuantDataPipeline.prepare(completedH1, MarketTimeframe.H1, nowEpochSeconds).quality
+        } else {
+            null
+        }
+        if (completedH1Quality == null && suppliedH4Quality == null) {
+            return SourceAnomalyGuardSnapshot(
+                status = SourceAnomalyGuardStatus.UNAVAILABLE,
+                detail = "H1 source anomaly review is unavailable because H1 source candles are missing."
+            )
+        }
+
+        val sourceAnomalies = suppliedH4Quality?.sourceAnomalies
+            ?: completedH1Quality?.anomalies.orEmpty()
+        val sourceCloseJumpBaselineSamples = completedH1Quality?.closeJumpBaselineSamples
+            ?: suppliedH4Quality?.sourceCloseJumpBaselineSamples
+        val validSourceCount = completedH1Quality?.validSourceCandles
+            ?: suppliedH4Quality?.validSourceCandles
+            ?: 0
 
         if (validSourceCount <= CandleAnomalyPolicy.BASELINE_CANDLES) {
             return SourceAnomalyGuardSnapshot(
@@ -719,7 +723,8 @@ internal object SignalQualificationEngine {
         val relevantAnomalies = sourceAnomalies.filter { anomaly ->
             anomaly.timeframe.equals("H1", ignoreCase = true) &&
                 anomaly.timestampSeconds >= latestH4.timestampSeconds &&
-                anomaly.timestampSeconds < latestH4End
+                anomaly.timestampSeconds < latestH4End &&
+                anomaly.timestampSeconds + MarketTimeframe.H1.intervalSeconds <= latestH4End
         }
         val latestAnomaly = relevantAnomalies.maxByOrNull { it.timestampSeconds }
         if (latestAnomaly != null) {
