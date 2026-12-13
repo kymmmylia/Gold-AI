@@ -316,7 +316,7 @@ private fun GoldAiApp() {
     suspend fun refreshMultiTimeframe() {
         val groupGeneration = refreshCoordinator.begin("multi-timeframe")
         multiTimeframeLoading = true
-        val codes = listOf("H4", "H1", "M30", "M15", "M5", "M1")
+        val codes = MarketFeedRecoveryPolicy.MULTI_TIMEFRAME_FEED_CODES
         val candleGenerations = codes.associateWith { code ->
             refreshCoordinator.begin("candles:$code")
         }
@@ -639,7 +639,11 @@ private fun GoldAiApp() {
     LaunchedEffect(spotRefreshIntervalMillis, marketPollingEnabled) {
         if (marketPollingEnabled) {
             while (isActive && marketPollingEnabled) {
-                delay(spotRefreshIntervalMillis)
+                val recoveryDelay = MarketFeedRecoveryPolicy.nextRefreshDelayMillis(
+                    normalIntervalMillis = spotRefreshIntervalMillis,
+                    circuitSnapshots = listOf(MarketDataRepository.circuitSnapshot("spot"))
+                )
+                delay(recoveryDelay)
                 if (marketPollingEnabled) refreshQuote()
             }
         }
@@ -656,16 +660,27 @@ private fun GoldAiApp() {
         ) refreshMultiTimeframe()
     }
 
-    val multiTimeframeRefreshIntervalMillis = MarketFeedRecoveryPolicy.refreshIntervalMillis(
-        feedKey = "candles:M5",
-        session = marketSession,
-        candleFreshness = m5Freshness
-    )
+    val multiTimeframeFreshnessByCode = MarketFeedRecoveryPolicy.MULTI_TIMEFRAME_FEED_CODES
+        .associateWith { code ->
+            qualityByTimeframe[code]?.freshnessAt(clockEpochSeconds) ?: CandleFreshness.NO_DATA
+        }
+    val multiTimeframeRefreshIntervalMillis =
+        MarketFeedRecoveryPolicy.multiTimeframeRefreshIntervalMillis(
+            session = marketSession,
+            freshnessByTimeframe = multiTimeframeFreshnessByCode
+        )
 
     LaunchedEffect(multiTimeframeRefreshIntervalMillis, marketPollingEnabled) {
         if (marketPollingEnabled) {
             while (isActive && marketPollingEnabled) {
-                delay(multiTimeframeRefreshIntervalMillis)
+                val circuitSnapshots = MarketFeedRecoveryPolicy.MULTI_TIMEFRAME_FEED_CODES.map { code ->
+                    MarketDataRepository.circuitSnapshot("candles:$code")
+                }
+                val recoveryDelay = MarketFeedRecoveryPolicy.nextRefreshDelayMillis(
+                    normalIntervalMillis = multiTimeframeRefreshIntervalMillis,
+                    circuitSnapshots = circuitSnapshots
+                )
+                delay(recoveryDelay)
                 if (marketPollingEnabled) refreshMultiTimeframe()
             }
         }
