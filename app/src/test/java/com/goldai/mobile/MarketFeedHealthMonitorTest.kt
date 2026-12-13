@@ -63,7 +63,7 @@ class MarketFeedHealthMonitorTest {
 
         assertEquals(MarketFeedHealthStatus.EXPECTED_SESSION_DATA_DELAY, result.status)
         assertEquals(true, result.message.contains("estimated weekend closure"))
-        assertEquals(true, result.message.contains("unconfirmed"))
+        assertEquals(true, result.message.contains("not confirmed"))
     }
 
     @Test
