@@ -44,6 +44,38 @@ class SignalQualificationEngineTest {
             }
         }
 
+
+    private fun hierarchicalFixture(
+        nowEpochSeconds: Long,
+        bullishTimeframes: Set<String>
+    ): Map<String, List<PriceCandle>> =
+        listOf("H4", "H1", "M30", "M15", "M5", "M1").associateWith { code ->
+            val timeframe = MarketTimeframe.fromCode(code)!!
+            val direction = if (code in bullishTimeframes) 1.0 else -1.0
+            (0 until 60).map { index ->
+                val wave = when (index % 8) {
+                    0 -> 0.0
+                    1 -> 0.8
+                    2 -> 1.4
+                    3 -> 0.8
+                    4 -> 0.0
+                    5 -> -0.8
+                    6 -> -1.4
+                    else -> -0.8
+                }
+                val base = (if (direction > 0.0) 2_300.0 else 2_600.0) +
+                    direction * index * 0.3 + wave
+                val close = base + direction * 0.15
+                candle(
+                    timestamp = nowEpochSeconds - (60L - index) * timeframe.intervalSeconds,
+                    open = base,
+                    high = maxOf(base, close) + 0.2,
+                    low = minOf(base, close) - 0.2,
+                    close = close
+                )
+            }
+        }
+
     @Test
     fun historicalInputsExcludeFormingAndFutureCandlesPerTimeframe() {
         val decisionTime = 10_000L
@@ -841,6 +873,51 @@ class SignalQualificationEngineTest {
         assertEquals(ConfluenceBias.NEUTRAL, result.confluence.actionableBias)
         assertTrue(result.signal.reason.contains("Market-data integrity gate"))
         assertTrue(result.signal.reason.contains("M5"))
+    }
+
+
+    @Test
+    fun historicalReplayAndLiveEvaluationBothWaitWhenM30M15Conflict() {
+        val now = 1_700_000_000L
+        // M15 is bearish while H4/H1, M30 and M5 are bullish.
+        // The weighted majority remains bullish, but the confirmation tier is split.
+        val candles = hierarchicalFixture(now, setOf("H4", "H1", "M30", "M5", "M1"))
+        val live = SignalQualificationEngine.evaluatePointInTime(
+            candlesByTimeframe = candles,
+            nowEpochSeconds = now
+        )
+        val replay = SignalQualificationEngine.evaluateHistoricalDecision(
+            candlesByTimeframe = candles,
+            decisionTimeEpochSeconds = now
+        )
+
+        assertEquals(live, replay)
+        assertTrue(live.confluence.conflictDetected)
+        assertTrue(live.confluence.hierarchy.conflictTypes.contains(MultiTimeframeConflictType.CONFIRMATION_SPLIT))
+        assertEquals(MultiTimeframeAlignmentStatus.CONFLICTED, live.confluence.hierarchy.alignmentStatus)
+        assertEquals(QualifiedSignalSide.WAIT, live.signal.side)
+        assertNull(live.signal.candidateSide)
+        assertEquals(0, live.signal.scorePercent)
+        assertNull(live.signal.entryPrice)
+        assertNull(live.signal.stopLoss)
+        assertNull(live.signal.takeProfit)
+        assertTrue(live.signal.reason.contains("conflict", ignoreCase = true))
+    }
+
+    @Test
+    fun historicalReplayAndLiveEvaluationBothWaitWhenM5SetupOpposesMacro() {
+        val now = 1_700_000_000L
+        // M5 is bearish while H4/H1 and M30/M15 are bullish.
+        val candles = hierarchicalFixture(now, setOf("H4", "H1", "M30", "M15", "M1"))
+        val live = SignalQualificationEngine.evaluatePointInTime(candles, now)
+        val replay = SignalQualificationEngine.evaluateHistoricalDecision(candles, now)
+
+        assertEquals(live, replay)
+        assertTrue(live.confluence.conflictDetected)
+        assertTrue(live.confluence.hierarchy.conflictTypes.contains(MultiTimeframeConflictType.SETUP_COUNTERTREND))
+        assertEquals(QualifiedSignalSide.WAIT, live.signal.side)
+        assertNull(live.signal.candidateSide)
+        assertTrue(live.signal.reason.contains("conflict", ignoreCase = true))
     }
 
 }
