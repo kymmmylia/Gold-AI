@@ -2,6 +2,7 @@ package com.goldai.mobile
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -156,9 +157,11 @@ class QuantDataPipelineTest {
             nowEpochSeconds = 1_000L
         )
 
-        assertEquals(0L, result.quality.ageAt(1_000L))
+        assertNull(result.quality.ageAt(1_000L))
+        assertNull(result.quality.ageAt(1_299L))
         assertEquals(300L, result.quality.ageAt(1_300L))
-        assertEquals(0L, result.quality.ageAt(900L))
+        assertEquals(600L, result.quality.ageAt(1_600L))
+        assertNull(result.quality.ageAt(900L))
     }
 
     @Test
@@ -169,6 +172,8 @@ class QuantDataPipelineTest {
             nowEpochSeconds = 1_000L
         )
 
+        assertEquals(CandleFreshness.NO_DATA, result.quality.freshnessAt(1_299L))
+        assertEquals(CandleFreshness.RECENT, result.quality.freshnessAt(1_300L))
         assertEquals(CandleFreshness.RECENT, result.quality.freshnessAt(1_800L))
         assertEquals(CandleFreshness.DELAYED, result.quality.freshnessAt(2_000L))
         assertEquals(CandleFreshness.STALE, result.quality.freshnessAt(4_000L))
@@ -184,4 +189,39 @@ class QuantDataPipelineTest {
         assertEquals(1, result.quality.analysisCandles)
         assertEquals(2_006.0, result.candles.single().close, 0.000001)
     }
+    @Test
+    fun recentFormingCandleCannotMaskStaleLatestCompletedCandle() {
+        val now = 10_000L
+        val completed = candle(timestamp = 6_000L)
+        val forming = candle(timestamp = 9_900L)
+
+        val result = QuantDataPipeline.prepare(
+            rawCandles = listOf(completed, forming),
+            timeframeCode = "M5",
+            nowEpochSeconds = now
+        )
+
+        assertEquals(9_900L, result.quality.lastCandleTimestampSeconds)
+        assertEquals(6_000L, result.quality.lastCompletedCandleTimestampSeconds)
+        assertEquals(100L, result.quality.lastCandleAgeSeconds)
+        assertEquals(4_000L, result.quality.ageAt(now))
+        assertEquals(CandleFreshness.STALE, result.quality.freshness)
+        assertEquals(CandleFreshness.STALE, result.quality.freshnessAt(now))
+    }
+
+    @Test
+    fun formingOnlySnapshotDoesNotClaimCompletedMarketData() {
+        val now = 10_000L
+        val result = QuantDataPipeline.prepare(
+            rawCandles = listOf(candle(timestamp = 9_940L)),
+            timeframeCode = "M5",
+            nowEpochSeconds = now
+        )
+
+        assertEquals(null, result.quality.lastCompletedCandleTimestampSeconds)
+        assertNull(result.quality.ageAt(now))
+        assertEquals(CandleFreshness.NO_DATA, result.quality.freshness)
+        assertEquals(CandleFreshness.NO_DATA, result.quality.freshnessAt(now))
+    }
+
 }
