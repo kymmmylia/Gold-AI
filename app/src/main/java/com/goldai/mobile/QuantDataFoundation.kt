@@ -50,7 +50,10 @@ internal data class CandleDataQuality(
     val measuredAtEpochSeconds: Long = System.currentTimeMillis() / 1_000L,
     val lastCandleTimestampSeconds: Long? = null,
     val suspectedAnomalyCandles: Int = 0,
-    val latestCandleAnomaly: CandleAnomaly? = null
+    val latestCandleAnomaly: CandleAnomaly? = null,
+    val anomalies: List<CandleAnomaly> = emptyList(),
+    val sourceAnomalies: List<CandleAnomaly> = emptyList(),
+    val closeJumpBaselineSamples: Int = 0
 ) {
     /** Returns the candle age as of now, not just when the snapshot was fetched. */
     fun ageAt(nowEpochSeconds: Long): Long? =
@@ -115,6 +118,7 @@ internal object QuantDataPipeline {
         val ordered = byTimestamp.values.sortedBy { it.timestampSeconds }
         val potentialGaps = countPotentialMissingCandles(ordered, timeframe)
         val anomalies = CandleAnomalyPolicy.detect(ordered, timeframe)
+        val closeJumpBaselineSamples = CandleAnomalyPolicy.latestCloseMoveBaselineSampleCount(ordered, timeframe)
         val lastTimestamp = ordered.lastOrNull()?.timestampSeconds
         val latestAnomaly = anomalies.lastOrNull()?.takeIf { it.timestampSeconds == lastTimestamp }
         val lastAge = ordered.lastOrNull()?.let {
@@ -130,6 +134,11 @@ internal object QuantDataPipeline {
             }
             if (anomalies.isNotEmpty()) {
                 add("${anomalies.size} suspected candle anomaly/anomalies detected in the analysis window.")
+            }
+            if (ordered.size > CandleAnomalyPolicy.BASELINE_CANDLES &&
+                closeJumpBaselineSamples < CandleAnomalyPolicy.MINIMUM_CLOSE_MOVE_SAMPLES
+            ) {
+                add("Close-jump review has only $closeJumpBaselineSamples contiguous baseline move(s); at least ${CandleAnomalyPolicy.MINIMUM_CLOSE_MOVE_SAMPLES} are required. Range review remains active.")
             }
             latestAnomaly?.let {
                 add("Latest candle is flagged for review: ${it.description}")
@@ -156,7 +165,9 @@ internal object QuantDataPipeline {
             measuredAtEpochSeconds = nowEpochSeconds,
             lastCandleTimestampSeconds = lastTimestamp,
             suspectedAnomalyCandles = anomalies.size,
-            latestCandleAnomaly = latestAnomaly
+            latestCandleAnomaly = latestAnomaly,
+            anomalies = anomalies,
+            closeJumpBaselineSamples = closeJumpBaselineSamples
         )
         return CandleSeriesSnapshot(ordered, quality)
     }
