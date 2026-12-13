@@ -1703,6 +1703,61 @@ private fun DataQualityCard(quality: CandleDataQuality?, marketSession: MarketSe
                     Text("Latest candle flagged: ${anomaly.description}", color = Warning, fontSize = 8.sp)
                 }
                 Text(
+                    "Close-jump baseline samples: ${quality.closeJumpBaselineSamples}/${CandleAnomalyPolicy.MINIMUM_CLOSE_MOVE_SAMPLES} contiguous",
+                    color = if (quality.closeJumpBaselineSamples >= CandleAnomalyPolicy.MINIMUM_CLOSE_MOVE_SAMPLES) Muted else Warning,
+                    fontSize = 8.sp
+                )
+                if (quality.sourceAnomalies.isNotEmpty()) {
+                    Text(
+                        "H1 source anomalies feeding H4: ${quality.sourceAnomalies.size}",
+                        color = Warning,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                val anomalyEvidence = (quality.anomalies + quality.sourceAnomalies)
+                    .sortedWith(compareBy<CandleAnomaly> { it.timestampSeconds }.thenBy { it.timeframe })
+                if (anomalyEvidence.isNotEmpty()) {
+                    Text(
+                        "ANOMALY EVIDENCE • LATEST ${minOf(5, anomalyEvidence.size)} OF ${anomalyEvidence.size}",
+                        color = Warning,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    anomalyEvidence.takeLast(5).asReversed().forEach { anomaly ->
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .background(PanelAlt, RoundedCornerShape(8.dp))
+                                .padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                "${anomaly.timeframe} • ${formatDate(anomaly.timestampSeconds * 1_000L)} • ${anomaly.type.label} • ${anomaly.severity.label}",
+                                color = White,
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                "O ${price(anomaly.candle.open)}  H ${price(anomaly.candle.high)}  L ${price(anomaly.candle.low)}  C ${price(anomaly.candle.close)}",
+                                color = Muted,
+                                fontSize = 8.sp
+                            )
+                            Text(
+                                "Observed ${price(anomaly.observedValue)} • baseline ${price(anomaly.baselineMedian)} • trigger ${price(anomaly.thresholdValue)}",
+                                color = Muted,
+                                fontSize = 8.sp
+                            )
+                            Text(
+                                "${String.format(Locale.US, "%.1f", anomaly.observedMultiple)}x baseline • ${anomaly.baselineSampleCount} samples" +
+                                    (anomaly.previousClose?.let { " • previous close ${price(it)}" } ?: ""),
+                                color = Muted,
+                                fontSize = 7.sp
+                            )
+                        }
+                    }
+                }
+                Text(
                     "Anomaly flags are review priorities, not proof of bad data. Original OHLC bars are retained; the live signal gate holds when a latest completed core candle is flagged.",
                     color = Muted,
                     fontSize = 7.sp
