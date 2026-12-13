@@ -49,6 +49,7 @@ internal data class CandleDataQuality(
     val warnings: List<String>,
     val measuredAtEpochSeconds: Long = System.currentTimeMillis() / 1_000L,
     val lastCandleTimestampSeconds: Long? = null,
+    val lastCompletedCandleTimestampSeconds: Long? = null,
     val suspectedAnomalyCandles: Int = 0,
     val latestCandleAnomaly: CandleAnomaly? = null,
     val anomalies: List<CandleAnomaly> = emptyList(),
@@ -56,9 +57,31 @@ internal data class CandleDataQuality(
     val closeJumpBaselineSamples: Int = 0,
     val sourceCloseJumpBaselineSamples: Int? = null
 ) {
-    /** Returns the candle age as of now, not just when the snapshot was fetched. */
-    fun ageAt(nowEpochSeconds: Long): Long? =
-        lastCandleAgeSeconds?.plus((nowEpochSeconds - measuredAtEpochSeconds).coerceAtLeast(0L))
+    /**
+     * Returns the age of the latest completed candle. A provider's newest
+     * candle is often still forming, so it is used only after its interval
+     * has elapsed. The result advances with the caller's clock without a
+     * refetch and falls back to the previous completed candle in the meantime.
+     *
+     * Snapshots created by older callers without candle timestamps retain
+     * the original measured-age behaviour for compatibility.
+     */
+    fun ageAt(nowEpochSeconds: Long): Long? {
+        val interval = MarketTimeframe.fromCode(timeframe)?.intervalSeconds
+        if (interval != null) {
+            val latestRawCandleCompleted = lastCandleTimestampSeconds
+                ?.takeIf { it <= nowEpochSeconds - interval }
+            val completedTimestamp = latestRawCandleCompleted ?: lastCompletedCandleTimestampSeconds
+            if (completedTimestamp != null) {
+                return (nowEpochSeconds - completedTimestamp).coerceAtLeast(0L)
+            }
+            if (lastCandleTimestampSeconds != null || lastCompletedCandleTimestampSeconds != null) {
+                return null
+            }
+        }
+        return lastCandleAgeSeconds
+            ?.plus((nowEpochSeconds - measuredAtEpochSeconds).coerceAtLeast(0L))
+    }
 
     fun freshnessAt(nowEpochSeconds: Long): CandleFreshness {
         val age = ageAt(nowEpochSeconds) ?: return CandleFreshness.NO_DATA
@@ -121,11 +144,18 @@ internal object QuantDataPipeline {
         val anomalies = CandleAnomalyPolicy.detect(ordered, timeframe)
         val closeJumpBaselineSamples = CandleAnomalyPolicy.latestCloseMoveBaselineSampleCount(ordered, timeframe)
         val lastTimestamp = ordered.lastOrNull()?.timestampSeconds
-        val latestAnomaly = anomalies.lastOrNull()?.takeIf { it.timestampSeconds == lastTimestamp }
+        val lastCompletedTimestamp = ordered.lastOrNull {
+            it.timestampSeconds <= nowEpochSeconds - timeframe.intervalSeconds
+        }?.timestampSeconds
+        val latestAnomaly = anomalies.lastOrNull()
+            ?.takeIf { it.timestampSeconds == lastCompletedTimestamp }
         val lastAge = ordered.lastOrNull()?.let {
             (nowEpochSeconds - it.timestampSeconds).coerceAtLeast(0L)
         }
-        val freshness = determineFreshness(lastAge, timeframe)
+        val lastCompletedAge = lastCompletedTimestamp?.let {
+            (nowEpochSeconds - it).coerceAtLeast(0L)
+        }
+        val freshness = determineFreshness(lastCompletedAge, timeframe)
         val warnings = buildList {
             if (rejected > 0) add("$rejected invalid source candle(s) were excluded.")
             if (duplicates > 0) add("$duplicates duplicate timestamp(s) were consolidated.")
@@ -145,9 +175,9 @@ internal object QuantDataPipeline {
                 add("Latest candle is flagged for review: ${it.description}")
             }
             if (freshness == CandleFreshness.DELAYED) {
-                add("The latest candle is older than the recent-data window.")
+                add("The latest completed candle is older than the recent-data window.")
             } else if (freshness == CandleFreshness.STALE) {
-                add("The latest candle is stale; a closed market can also cause an older timestamp.")
+                add("The latest completed candle is stale; a closed market can also cause an older timestamp.")
             }
         }
 
@@ -165,6 +195,7 @@ internal object QuantDataPipeline {
             warnings = warnings,
             measuredAtEpochSeconds = nowEpochSeconds,
             lastCandleTimestampSeconds = lastTimestamp,
+            lastCompletedCandleTimestampSeconds = lastCompletedTimestamp,
             suspectedAnomalyCandles = anomalies.size,
             latestCandleAnomaly = latestAnomaly,
             anomalies = anomalies,
