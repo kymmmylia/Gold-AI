@@ -299,4 +299,22 @@ class SignalDiagnosticsEngineTest {
         assertEquals(SignalDiagnosticStatus.BLOCKED, trace.checks.first { it.code == "risk_plan" }.status)
     }
 
+
+    @Test
+    fun mismatchedReportedRiskRewardCannotRemainDirectional() {
+        val trace = SignalDiagnosticsEngine.build(
+            signal(rr = 2.4),
+            confluence()
+        )
+
+        assertEquals(QualifiedSignalSide.WAIT, trace.decisionSide)
+        assertEquals(
+            SignalDiagnosticStatus.BLOCKED,
+            trace.checks.first { it.code == "decision_consistency" }.status
+        )
+        assertTrue(trace.checks.first { it.code == "decision_consistency" }.detail.contains("does not match"))
+        assertEquals(SignalDiagnosticStatus.BLOCKED, trace.checks.first { it.code == "risk_plan" }.status)
+    }
+
+
 }
