@@ -4,9 +4,20 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.11.4` (versionCode 43) — Stage 4.21 performance candidate
+- Version: `0.11.5` (versionCode 44) — Stage 4.22 market-data reliability candidate
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
+
+## Current candidate — Stage 4.22 (v0.11.5, Build 44)
+
+- Adds a recent-window candle integrity check for each timeframe. The trailing six completed-candle intervals are reviewed for short missing-bar gaps; older historical gaps remain visible in diagnostics but do not block an otherwise clean current setup.
+- Distinguishes identical duplicate timestamps from conflicting duplicate OHLC records. A duplicate is considered conflicting only when open, high, low or close differs; volume-only differences do not create a conflict.
+- Carries feed-integrity evidence into every multi-timeframe row. A recent gap or conflicting duplicate in any required H4/H1/M30/M15/M5 feed prevents that row from becoming ready and keeps the actionable multi-timeframe bias neutral.
+- Adds explicit feed-health statuses and messages for recent gaps, conflicting duplicate OHLC records and combined integrity faults.
+- Adds regression tests for recent versus historical gaps, identical versus conflicting duplicates, forming-candle duplicate handling, MTF fail-closed behaviour and final signal WAIT behaviour.
+- Does not fabricate, interpolate or backfill synthetic candles. The existing bounded HTTP retries, single-flight request coordination, latest-request gate and session-aware circuit-breaker recovery remain in place; a clean provider snapshot is required to clear a recent integrity fault.
+- Preserves the existing spot/OHLC consistency check, BUY/SELL/WAIT logic, score weights, 65% MTF agreement, 75/100 qualification threshold, structural risk validation, six screens, journal, package identity, persistent signing identity and analysis-only mode. Broker execution remains disabled.
+- Device-side network interruption, feed-gap recovery and screen responsiveness checks remain pending installation testing.
 
 ## Current candidate — Stage 4.21 (v0.11.4, Build 43)
 
