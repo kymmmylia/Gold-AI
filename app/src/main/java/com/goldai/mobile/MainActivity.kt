@@ -3140,6 +3140,7 @@ private fun TradeRow(trade: PaperTrade, onOutcome: ((Long, Boolean) -> Unit)?) {
     }
 }
 
+
 @Composable
 private fun StatsScreen(entries: List<PaperTrade>) {
     var period by remember { mutableStateOf("Last 30 Days") }
@@ -3161,62 +3162,135 @@ private fun StatsScreen(entries: List<PaperTrade>) {
     val netPips = closed.sumOf { it.resultPips ?: 0.0 }
     val winningPips = wins.sumOf { it.resultPips ?: 0.0 }
     val losingPips = abs(losses.sumOf { it.resultPips ?: 0.0 })
-    val profitFactor = if (losingPips > 0) winningPips / losingPips else null
-    val averageWin = if (wins.isNotEmpty()) winningPips / wins.size else 0.0
-    val averageLoss = if (losses.isNotEmpty()) losses.sumOf { it.resultPips ?: 0.0 } / losses.size else 0.0
+    val profitFactor = if (losingPips > 0.0) winningPips / losingPips else null
+    val buyCount = filtered.count { it.side == "BUY" }
+    val sellCount = filtered.count { it.side == "SELL" }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionHeading("Performance Analytics", "Transparent results from your local paper journal")
+    Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Analysis Journal — Stats", color = White, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                Text("PAPER TRADING  •  ACTUAL LOCAL RECORDS", color = Muted, fontSize = 7.sp, letterSpacing = 0.8.sp)
+            }
+            StatusTag("PAPER / DEMO", false)
+        }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("Total", "Today", "Yesterday", "Last 30 Days").forEach { TabPill(it, period == it) { period = it } }
         }
         CardSurface {
-            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("PAPER PERFORMANCE", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                        Text("${closed.size} closed  •  ${open} open", color = Muted, fontSize = 8.sp)
-                    }
-                    StatusTag(if (closed.isNotEmpty()) "RECORDED" else "NO DATA", closed.isNotEmpty())
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("PAPER JOURNAL SUMMARY", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 9.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    MiniMetric("TOTAL IDEAS", filtered.size.toString(), Modifier.weight(1f))
+                    MiniMetric("NET PIPS", if (closed.isNotEmpty()) String.format(Locale.US, "%+.1f", netPips) else "—", Modifier.weight(1f))
+                    MiniMetric("W / L", "\${wins.size}W / \${losses.size}L", Modifier.weight(1f))
                 }
+                HorizontalDivider(color = Border)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(128.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(108.dp), contentAlignment = Alignment.Center) {
                         WinRateDonut(winRate.toFloat(), closed.isNotEmpty())
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text(if (closed.isNotEmpty()) String.format(Locale.US, "%.0f%%", winRate * 100) else "—", color = White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("WIN RATE", color = Muted, fontSize = 8.sp, letterSpacing = 0.6.sp)
+                            Text(if (closed.isNotEmpty()) String.format(Locale.US, "%.0f%%", winRate * 100.0) else "—", color = White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                            Text("WIN RATE", color = Muted, fontSize = 7.sp, letterSpacing = 0.6.sp)
                         }
                     }
-                    Spacer(Modifier.width(15.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         LegendDot("Wins", wins.size, Teal)
                         LegendDot("Losses", losses.size, Red)
                         LegendDot("Open", open, Gold)
                         LegendDot("Closed", closed.size, Muted)
                     }
                 }
-                Text("Only trades manually marked WIN or LOSS contribute to win rate and profit factor.", color = Muted, fontSize = 8.sp)
+                Text("Only trades manually marked WIN or LOSS contribute to win rate and profit factor. No sample trades or assumed returns are included.", color = Muted, fontSize = 7.sp)
             }
         }
+        JournalPerformanceChart(closed)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatTile("NET PIPS", if (closed.isNotEmpty()) String.format(Locale.US, "%+.1f", netPips) else "—", Modifier.weight(1f))
             StatTile("PROFIT FACTOR", profitFactor?.let { String.format(Locale.US, "%.2f", it) } ?: "—", Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatTile("TRADES TRACKED", filtered.size.toString(), Modifier.weight(1f))
-            StatTile("AVG WIN / LOSS", if (wins.isNotEmpty() || losses.isNotEmpty()) {
-                String.format(Locale.US, "%+.1f / %+.1f", averageWin, averageLoss)
-            } else "—", Modifier.weight(1f))
+            StatTile("OPEN IDEAS", open.toString(), Modifier.weight(1f))
         }
         CardSurface {
-            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("PERFORMANCE DATA", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 9.sp)
-                Text("Statistics are calculated from this phone's recorded paper journal. No sample trades, assumed returns or promotional win-rate figures are included.", color = Muted, fontSize = 8.sp)
+            Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("IDEA DISTRIBUTION", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 9.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MiniMetric("BUY", buyCount.toString(), Modifier.weight(1f))
+                    MiniMetric("SELL", sellCount.toString(), Modifier.weight(1f))
+                    MiniMetric("TOTAL", filtered.size.toString(), Modifier.weight(1f))
+                }
+                Text("Distribution reflects saved BUY and SELL paper setups. WAIT decisions are not stored as trades in this journal.", color = Muted, fontSize = 7.sp)
             }
         }
-        SectionHeading("Recent Results", "Recorded paper trades")
-        if (filtered.isEmpty()) EmptyState("No journal data for this period", "Record paper setups in Tools → Trade Journal. Statistics will update automatically.")
-        else filtered.take(15).forEach { TradeRow(it, onOutcome = null) }
+        SectionHeading("Recent Journal Entries", "\${filtered.size} saved paper setups")
+        if (filtered.isEmpty()) {
+            EmptyState("No journal data for this period", "Record paper setups in Tools → Trade Journal. Statistics will update automatically.")
+        } else {
+            filtered.sortedByDescending { it.createdAt }.take(15).forEach { TradeRow(it, onOutcome = null) }
+        }
+        Text("This is a paper-trading / analysis journal for educational purposes only. It does not guarantee future results, returns or profitability.", color = Muted, fontSize = 7.sp)
+    }
+}
+
+@Composable
+private fun JournalPerformanceChart(entries: List<PaperTrade>) {
+    val cumulative = remember(entries) {
+        var running = 0.0
+        entries.sortedBy { it.createdAt }.mapNotNull { trade ->
+            trade.resultPips?.let {
+                running += it
+                running
+            }
+        }
+    }
+    CardSurface {
+        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("PERFORMANCE  •  PAPER JOURNAL", color = White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                    Text("CUMULATIVE PIPS FROM CLOSED RECORDS", color = Muted, fontSize = 7.sp, letterSpacing = 0.6.sp)
+                }
+                Text(
+                    cumulative.lastOrNull()?.let { String.format(Locale.US, "%+.1f", it) + " pips" } ?: "NO DATA",
+                    color = if ((cumulative.lastOrNull() ?: 0.0) >= 0.0) Teal else Red,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            if (cumulative.isEmpty()) {
+                Text("No closed results yet. Mark saved paper setups as WIN or LOSS to populate this chart. No example performance is shown.", color = Muted, fontSize = 8.sp)
+            } else {
+                Canvas(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(142.dp)
+                        .background(Color(0xFF07151C), RoundedCornerShape(12.dp))
+                        .padding(9.dp)
+                ) {
+                    val low = minOf(0.0, cumulative.minOrNull() ?: 0.0)
+                    val high = maxOf(0.0, cumulative.maxOrNull() ?: 0.0)
+                    val range = (high - low).coerceAtLeast(1.0)
+                    val xStep = if (cumulative.size > 1) size.width / (cumulative.size - 1) else 0f
+                    fun y(value: Double): Float = size.height - (((value - low) / range).toFloat() * size.height)
+                    for (i in 0..3) {
+                        val gy = size.height * i / 3f
+                        drawLine(Border.copy(alpha = 0.65f), Offset(0f, gy), Offset(size.width, gy), 0.8f)
+                    }
+                    if (cumulative.size == 1) {
+                        drawCircle(Teal, 4.5f, Offset(size.width / 2f, y(cumulative.first())))
+                    } else {
+                        for (i in 1 until cumulative.size) {
+                            drawLine(
+                                if (cumulative[i] >= cumulative[i - 1]) Teal else GoldBright,
+                                Offset(xStep * (i - 1), y(cumulative[i - 1])),
+                                Offset(xStep * i, y(cumulative[i])),
+                                2.3f
+                            )
+                        }
+                        drawCircle(Teal, 4.5f, Offset(xStep * (cumulative.size - 1), y(cumulative.last())))
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -3250,6 +3324,7 @@ private fun WinRateDonut(winRate: Float, hasClosed: Boolean) {
     }
 }
 
+
 @Composable
 private fun NewsScreen(
     events: List<CalendarEvent>,
@@ -3266,53 +3341,42 @@ private fun NewsScreen(
     val feedAgeLabel = when {
         feedAgeMillis == null -> "Not refreshed yet"
         feedAgeMillis < 60_000L -> "Updated just now"
-        feedAgeMillis < 60L * 60L * 1_000L -> "Updated ${feedAgeMillis / 60_000L} min ago"
-        else -> "Updated ${feedAgeMillis / (60L * 60L * 1_000L)} h ago"
+        feedAgeMillis < 60L * 60L * 1_000L -> "Updated \${feedAgeMillis / 60_000L} min ago"
+        else -> "Updated \${feedAgeMillis / (60L * 60L * 1_000L)} h ago"
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Market News", color = White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                Text("High-impact USD events relevant to XAUUSD", color = Muted, fontSize = 9.sp)
+                Text("Market News & Calendar", color = White, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                Text("USD economic events relevant to XAUUSD", color = Muted, fontSize = 8.sp)
             }
-            TextButton(onClick = onRefresh) { Text("↻ REFRESH", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+            TextButton(onClick = onRefresh) { Text("↻ REFRESH", color = GoldBright, fontSize = 8.sp, fontWeight = FontWeight.Bold) }
         }
         CardSurface {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("▦", color = GoldBright, fontSize = 19.sp)
+                    Icon(Icons.Outlined.CalendarToday, contentDescription = null, tint = GoldBright, modifier = Modifier.size(21.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("EVENT IMPACT SNAPSHOT", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                    Text("EVENT IMPACT SNAPSHOT", color = White, fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.weight(1f))
                     StatusTag("CALENDAR ONLY", false)
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     MiniMetric("HIGH IMPACT", highCount.toString(), Modifier.weight(1f))
                     MiniMetric("MEDIUM IMPACT", mediumCount.toString(), Modifier.weight(1f))
                     MiniMetric("USD EVENTS", events.size.toString(), Modifier.weight(1f))
                 }
-                Row(
-                    Modifier.fillMaxWidth().height(9.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    if (highCount > 0) {
-                        Box(Modifier.weight(highCount.toFloat()).fillMaxSize().background(Red, RoundedCornerShape(8.dp)))
+                Row(Modifier.fillMaxWidth().height(8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (highCount > 0) Box(Modifier.weight(highCount.toFloat()).fillMaxSize().background(Red, RoundedCornerShape(8.dp)))
+                    if (mediumCount > 0) Box(Modifier.weight(mediumCount.toFloat()).fillMaxSize().background(GoldBright, RoundedCornerShape(8.dp)))
+                    if (events.size - highCount - mediumCount > 0) {
+                        Box(Modifier.weight((events.size - highCount - mediumCount).toFloat()).fillMaxSize().background(Teal, RoundedCornerShape(8.dp)))
                     }
-                    if (mediumCount > 0) {
-                        Box(Modifier.weight(mediumCount.toFloat()).fillMaxSize().background(GoldBright, RoundedCornerShape(8.dp)))
-                    }
-                    if (events.isEmpty()) {
-                        Box(Modifier.fillMaxWidth().fillMaxSize().background(Border, RoundedCornerShape(8.dp)))
-                    }
+                    if (events.isEmpty()) Box(Modifier.fillMaxWidth().fillMaxSize().background(Border, RoundedCornerShape(8.dp)))
                 }
-                Text("This bar reflects calendar impact labels only. It is not bullish/bearish market sentiment or a price forecast.", color = Muted, fontSize = 8.sp)
+                Text("Impact mix describes calendar labels only. It is not bullish/bearish sentiment or a price forecast.", color = Muted, fontSize = 7.sp)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "LAST SUCCESSFUL REFRESH  •  $feedAgeLabel",
-                        color = if (feedFresh) Muted else Warning,
-                        fontSize = 8.sp,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Text("LAST SUCCESSFUL REFRESH  •  $feedAgeLabel", color = if (feedFresh) Muted else Warning, fontSize = 7.sp, modifier = Modifier.weight(1f))
                     StatusTag(
                         when {
                             fetchedAtEpochMillis == null -> "NO DATA"
@@ -3322,25 +3386,20 @@ private fun NewsScreen(
                         feedFresh
                     )
                 }
-                if (isLoading && events.isNotEmpty()) {
-                    Text("Refreshing calendar…", color = Teal, fontSize = 8.sp)
-                }
+                if (isLoading && events.isNotEmpty()) Text("Refreshing calendar…", color = Teal, fontSize = 8.sp)
                 if (error != null && events.isNotEmpty()) {
-                    Text(
-                        "Refresh failed. Showing the last successful snapshot: $error",
-                        color = Warning,
-                        fontSize = 8.sp
-                    )
+                    Text("Refresh failed. Showing the last successful snapshot: $error", color = Warning, fontSize = 8.sp)
                 }
             }
         }
+        SectionHeading("Upcoming USD Events", "\${events.size} events in the current verified feed")
         when {
             isLoading && events.isEmpty() -> EmptyState("Loading calendar", "Fetching this week's USD economic events.")
             events.isEmpty() && feedFresh && error == null -> EmptyState("No relevant scheduled events", "The verified weekly response contains no USD high- or medium-impact events in the supported time window.")
             events.isEmpty() -> EmptyState("Calendar unavailable", error ?: "No verified events are available. Refresh to try again.")
             else -> events.forEach { event -> CalendarEventCard(event) }
         }
-        Text("Source: public Forex Factory weekly JSON feed via Fair Economy. Event times are converted to your phone's local timezone. Verify important releases with the official issuing institution; schedules can change.", color = Muted, fontSize = 8.sp)
+        Text("Source: public Forex Factory weekly JSON feed via Fair Economy. Times use your phone's local timezone. Confirm important releases with the official issuer; schedules can change.", color = Muted, fontSize = 7.sp)
     }
 }
 
@@ -3415,27 +3474,35 @@ private fun MiniMetric(label: String, value: String, modifier: Modifier = Modifi
     }
 }
 
+
 @Composable
 private fun InsightTile(label: String, value: String, positive: Boolean, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
         color = PanelAlt,
-        shape = RoundedCornerShape(14.dp),
-        border = androidx.compose.foundation.BorderStroke(0.8.dp, Border)
+        shape = RoundedCornerShape(15.dp),
+        border = androidx.compose.foundation.BorderStroke(0.9.dp, Border.copy(alpha = 0.9f))
     ) {
-        Column(Modifier.padding(vertical = 12.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(
+            Modifier
+                .background(Brush.linearGradient(listOf(Color(0xFF102A31), PanelAlt)))
+                .padding(vertical = 11.dp, horizontal = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
             Icon(
                 imageVector = when (label) {
                     "TREND" -> Icons.Outlined.ShowChart
                     "MOMENTUM" -> Icons.Outlined.Timeline
-                    else -> Icons.Outlined.BarChart
+                    "HIGH (M5)", "LOW (M5)" -> Icons.Outlined.BarChart
+                    else -> Icons.Outlined.Security
                 },
                 contentDescription = label,
-                tint = if (positive) Teal else Gold,
-                modifier = Modifier.size(21.dp)
+                tint = if (positive) Teal else GoldBright,
+                modifier = Modifier.size(20.dp)
             )
-            Text(label, color = Muted, fontSize = 8.sp, letterSpacing = 0.3.sp)
-            Text(value, color = if (positive) Teal else White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+            Text(label, color = Muted, fontSize = 7.sp, letterSpacing = 0.25.sp, maxLines = 1)
+            Text(value, color = if (positive) Teal else White, fontWeight = FontWeight.ExtraBold, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -3470,13 +3537,18 @@ private fun StatusTag(label: String, positive: Boolean) {
     }
 }
 
+
 @Composable
 private fun SectionHeading(title: String, subtitle: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Surface(modifier = Modifier.width(3.dp).height(31.dp), color = Gold, shape = RoundedCornerShape(4.dp)) {}
+        Surface(
+            modifier = Modifier.width(4.dp).height(35.dp),
+            color = GoldBright,
+            shape = RoundedCornerShape(5.dp)
+        ) {}
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, color = White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.1.sp)
-            Text(subtitle, color = Muted, fontSize = 10.sp)
+            Text(title, color = White, fontSize = 17.sp, fontWeight = FontWeight.Black, letterSpacing = 0.05.sp)
+            Text(subtitle, color = Muted, fontSize = 8.sp, letterSpacing = 0.35.sp)
         }
     }
 }
@@ -3496,16 +3568,24 @@ private fun EmptyState(title: String, body: String) {
     }
 }
 
+
 @Composable
 private fun GoldButton(label: String, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(48.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color(0xFF17130A)),
-        elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 0.dp)
+    Surface(
+        modifier = Modifier.fillMaxWidth().height(50.dp).clickable(onClick = onClick),
+        shape = RoundedCornerShape(17.dp),
+        color = GoldBright,
+        border = androidx.compose.foundation.BorderStroke(1.dp, GoldBright),
+        shadowElevation = 4.dp
     ) {
-        Text(label, color = Color(0xFF17130A), fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, letterSpacing = 0.35.sp)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Brush.horizontalGradient(listOf(Color(0xFFFFE18A), Color(0xFFE7B94F), Color(0xFFFFD978)))),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(label, color = Color(0xFF17130A), fontWeight = FontWeight.Black, fontSize = 11.sp, letterSpacing = 0.35.sp)
+        }
     }
 }
 
@@ -3555,21 +3635,24 @@ private fun FeatureStrip() {
     }
 }
 
+
 @Composable
 private fun CardSurface(content: @Composable () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Panel),
-        shape = RoundedCornerShape(23.dp),
+        shape = RoundedCornerShape(22.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, Border.copy(alpha = 0.95f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
     ) {
         Box(
-            Modifier.fillMaxWidth().background(
-                Brush.linearGradient(
-                    listOf(Color(0xFF102630), Panel, Color(0xFF081720))
+            Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF102832), Panel, Color(0xFF07151D), Color(0xFF0B1D24))
+                    )
                 )
-            )
         ) {
             content()
         }
