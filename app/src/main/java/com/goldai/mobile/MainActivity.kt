@@ -426,14 +426,9 @@ private fun GoldAiApp() {
                     chartLoading = false
                     chartError = multiTimeframeError
                 }
-                qualifiedSignal = qualifiedSignal.copy(
-                    side = QualifiedSignalSide.WAIT,
-                    entryPrice = null,
-                    stopLoss = null,
-                    takeProfit = null,
-                    riskReward = null,
-                    targetMethod = null,
-                    reason = "The latest multi-timeframe refresh failed. The previous directional setup has been invalidated until all required reference candles are refreshed."
+                qualifiedSignal = SignalQualificationEngine.invalidateDirectionalSignal(
+                    qualifiedSignal,
+                    "The latest multi-timeframe refresh failed. The previous directional setup has been invalidated until all required reference candles are refreshed."
                 )
             }
         } finally {
