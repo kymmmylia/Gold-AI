@@ -757,6 +757,39 @@ internal object SignalQualificationEngine {
     }
 
     /**
+     * Removes all directional and score evidence when its source data can no
+     * longer be trusted. The decision timestamp and non-directional warning
+     * context remain available for diagnostics.
+     */
+    internal fun invalidateDirectionalSignal(
+        snapshot: QualifiedSignalSnapshot,
+        reason: String
+    ): QualifiedSignalSnapshot = snapshot.copy(
+        side = QualifiedSignalSide.WAIT,
+        candidateSide = null,
+        scorePercent = 0,
+        components = snapshot.components.map { component ->
+            component.copy(points = 0, evidence = "Suppressed: $reason")
+        },
+        entryPrice = null,
+        stopLoss = null,
+        takeProfit = null,
+        riskReward = null,
+        targetMethod = null,
+        reason = reason,
+        guardrails = snapshot.guardrails.copy(
+            macroAlignment = MacroAlignmentStatus.UNAVAILABLE,
+            midTimeframeConfirmations = 0,
+            volatilityExpansionRatio = null,
+            volatilityExpansionBlocked = false,
+            entryExtensionDistance = null,
+            entryExtensionLimit = null,
+            entryOverextended = false,
+            marketRegime = MarketRegimeSnapshot()
+        )
+    )
+
+    /**
      * Prevents an old qualified setup from remaining actionable after its
      * completed M5 decision candle leaves the recent-data window.
      */
@@ -776,30 +809,7 @@ internal object SignalQualificationEngine {
                 "Signal expired: its completed M5 candle is no longer recent. Refresh market data before evaluating another setup."
             else -> return snapshot
         }
-        return snapshot.copy(
-            side = QualifiedSignalSide.WAIT,
-            candidateSide = null,
-            scorePercent = 0,
-            components = snapshot.components.map { component ->
-                component.copy(points = 0, evidence = "Suppressed: $reason")
-            },
-            entryPrice = null,
-            stopLoss = null,
-            takeProfit = null,
-            riskReward = null,
-            targetMethod = null,
-            reason = reason,
-            guardrails = snapshot.guardrails.copy(
-                macroAlignment = MacroAlignmentStatus.UNAVAILABLE,
-                midTimeframeConfirmations = 0,
-                volatilityExpansionRatio = null,
-                volatilityExpansionBlocked = false,
-                entryExtensionDistance = null,
-                entryExtensionLimit = null,
-                entryOverextended = false,
-                marketRegime = MarketRegimeSnapshot()
-            )
-        )
+        return invalidateDirectionalSignal(snapshot, reason)
     }
 
     fun replayHistorical(
