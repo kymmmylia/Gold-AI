@@ -188,6 +188,17 @@ private fun GoldAiApp() {
     var qualityByTimeframe by remember { mutableStateOf<Map<String, CandleDataQuality>>(emptyMap()) }
     var multiTimeframeLoading by remember { mutableStateOf(false) }
     var multiTimeframeError by remember { mutableStateOf<String?>(null) }
+    val diagnosticFeedKeys = remember {
+        listOf("spot") + MarketFeedRecoveryPolicy.MULTI_TIMEFRAME_FEED_CODES.map { "candles:$it" }
+    }
+    var feedCircuitSnapshots by remember {
+        mutableStateOf<Map<String, FeedCircuitSnapshot>>(emptyMap())
+    }
+    var feedDiagnosticsSnapshots by remember {
+        mutableStateOf<Map<String, FeedDiagnosticsSnapshot>>(emptyMap())
+    }
+    var feedDiagnosticEvents by remember { mutableStateOf<List<FeedDiagnosticEvent>>(emptyList()) }
+    var feedDiagnosticsNowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     val initialSignalEvaluation = remember {
         SignalQualificationEngine.evaluatePointInTime(
             candlesByTimeframe = emptyMap(),
@@ -686,6 +697,25 @@ private fun GoldAiApp() {
         }
     }
 
+    // Read-only diagnostics snapshots refresh only while the existing Tools screen
+    // is visible. This is a local state read and does not add network polling.
+    LaunchedEffect(selectedTab, marketPollingEnabled, diagnosticFeedKeys) {
+        if (selectedTab == "Tools" && marketPollingEnabled) {
+            while (isActive && selectedTab == "Tools" && marketPollingEnabled) {
+                val nowMillis = System.currentTimeMillis()
+                feedCircuitSnapshots = diagnosticFeedKeys.associateWith {
+                    MarketDataRepository.circuitSnapshot(it)
+                }
+                feedDiagnosticsSnapshots = diagnosticFeedKeys.associateWith {
+                    FeedDiagnosticsRegistry.snapshot(it)
+                }
+                feedDiagnosticEvents = FeedDiagnosticsRegistry.recentEvents(8)
+                feedDiagnosticsNowMillis = nowMillis
+                delay(1_000L)
+            }
+        }
+    }
+
     Surface(modifier = Modifier.fillMaxSize(), color = Background) {
         Column(
             modifier = Modifier
@@ -776,6 +806,20 @@ private fun GoldAiApp() {
                         onExecutionProfileChanged = { updated ->
                             executionProfile = updated
                             ExecutionCostProfileRepository.save(context, updated)
+                        },
+                        quote = quote,
+                        qualityByTimeframe = qualityByTimeframe,
+                        circuitSnapshots = feedCircuitSnapshots,
+                        diagnosticsSnapshots = feedDiagnosticsSnapshots,
+                        diagnosticEvents = feedDiagnosticEvents,
+                        diagnosticsNowMillis = feedDiagnosticsNowMillis,
+                        marketSession = marketSession,
+                        isFeedRefreshing = quoteLoading || multiTimeframeLoading,
+                        onRefreshFeeds = {
+                            scope.launch {
+                                refreshQuote()
+                                refreshMultiTimeframe()
+                            }
                         },
                         onOpenNews = { selectedTab = "News" }
                     )
@@ -2170,6 +2214,15 @@ private fun ToolsScreen(
     onJournalChanged: (List<PaperTrade>) -> Unit,
     executionProfile: ExecutionCostProfile,
     onExecutionProfileChanged: (ExecutionCostProfile) -> Unit,
+    quote: SpotQuote?,
+    qualityByTimeframe: Map<String, CandleDataQuality>,
+    circuitSnapshots: Map<String, FeedCircuitSnapshot>,
+    diagnosticsSnapshots: Map<String, FeedDiagnosticsSnapshot>,
+    diagnosticEvents: List<FeedDiagnosticEvent>,
+    diagnosticsNowMillis: Long,
+    marketSession: MarketSessionSnapshot,
+    isFeedRefreshing: Boolean,
+    onRefreshFeeds: () -> Unit,
     onOpenNews: () -> Unit
 ) {
     var activeTool by remember { mutableStateOf<String?>(null) }
@@ -2177,6 +2230,17 @@ private fun ToolsScreen(
         SectionHeading("Trading Tools", "Essential tools for precision Gold planning")
         if (activeTool == null) {
             AppVersionCard()
+            FeedDiagnosticsDashboard(
+                quote = quote,
+                qualityByTimeframe = qualityByTimeframe,
+                circuitSnapshots = circuitSnapshots,
+                diagnosticsSnapshots = diagnosticsSnapshots,
+                diagnosticEvents = diagnosticEvents,
+                nowEpochMillis = diagnosticsNowMillis,
+                marketSession = marketSession,
+                isRefreshing = isFeedRefreshing,
+                onRefresh = onRefreshFeeds
+            )
             CardSurface {
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Surface(
@@ -2235,6 +2299,237 @@ private fun ToolsScreen(
     }
 }
 
+
+
+@Composable
+private fun FeedDiagnosticsDashboard(
+    quote: SpotQuote?,
+    qualityByTimeframe: Map<String, CandleDataQuality>,
+    circuitSnapshots: Map<String, FeedCircuitSnapshot>,
+    diagnosticsSnapshots: Map<String, FeedDiagnosticsSnapshot>,
+    diagnosticEvents: List<FeedDiagnosticEvent>,
+    nowEpochMillis: Long,
+    marketSession: MarketSessionSnapshot,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit
+) {
+    val nowEpochSeconds = nowEpochMillis / 1_000L
+    val feedKeys = listOf("spot") + MarketFeedRecoveryPolicy.MULTI_TIMEFRAME_FEED_CODES.map { "candles:$it" }
+
+    fun freshnessFor(feedKey: String): CandleFreshness {
+        if (feedKey == "spot") {
+            val age = quote?.ageAt(nowEpochSeconds)
+            return when {
+                quote == null -> CandleFreshness.NO_DATA
+                quote.isFreshAt(nowEpochSeconds) -> CandleFreshness.RECENT
+                age == null -> CandleFreshness.NO_DATA
+                age <= 180L -> CandleFreshness.DELAYED
+                else -> CandleFreshness.STALE
+            }
+        }
+        return qualityByTimeframe[feedKey.removePrefix("candles:")]
+            ?.freshnessAt(nowEpochSeconds)
+            ?: CandleFreshness.NO_DATA
+    }
+
+    val freshnessByKey = feedKeys.associateWith(::freshnessFor)
+    val recentCount = freshnessByKey.values.count { it == CandleFreshness.RECENT }
+    val attentionCount = feedKeys.size - recentCount
+    val openCircuitCount = feedKeys.count {
+        circuitSnapshots[it]?.state == FeedCircuitState.OPEN
+    }
+    val providerFailureCount = diagnosticsSnapshots.values.sumOf { it.providerFailureCount }
+
+    CardSurface {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("LIVE FEED DIAGNOSTICS", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text("Public XAUUSD reference feed • local recovery monitor", color = Muted, fontSize = 8.sp)
+                }
+                FeedDiagnosticTag(
+                    if (isRefreshing) "SYNCING" else "MONITORING",
+                    if (isRefreshing) Warning else Teal
+                )
+            }
+            Text(
+                "Estimated session: \${marketSession.state.name.replace("_", " ")} • snapshot \${formatEventTime(nowEpochMillis)} local time",
+                color = Muted,
+                fontSize = 7.sp
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                MiniMetric("RECENT", "$recentCount/\${feedKeys.size}", Modifier.weight(1f))
+                MiniMetric("NEEDS REVIEW", attentionCount.toString(), Modifier.weight(1f))
+                MiniMetric("CIRCUITS OPEN", openCircuitCount.toString(), Modifier.weight(1f))
+                MiniMetric("PROVIDER FAILURES", providerFailureCount.toString(), Modifier.weight(1f))
+            }
+            HorizontalDivider(color = Border)
+            Text("FEED STATUS • SPOT + SIX TIMEFRAMES", color = GoldBright, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            feedKeys.forEachIndexed { index, feedKey ->
+                val timeframe = feedKey.removePrefix("candles:")
+                val label = if (feedKey == "spot") "GOLD SPOT" else timeframe
+                val freshness = freshnessByKey.getValue(feedKey)
+                val quality = qualityByTimeframe[timeframe]
+                val circuit = circuitSnapshots[feedKey]
+                    ?: FeedCircuitSnapshot(FeedCircuitState.CLOSED, 0, 0L, null)
+                val diagnostics = diagnosticsSnapshots[feedKey] ?: FeedDiagnosticsSnapshot()
+                val dataAge = if (feedKey == "spot") {
+                    quote?.ageAt(nowEpochSeconds)
+                } else {
+                    quality?.ageAt(nowEpochSeconds)
+                }
+                val freshnessColor = when (freshness) {
+                    CandleFreshness.RECENT -> Green
+                    CandleFreshness.DELAYED -> Warning
+                    CandleFreshness.STALE -> Red
+                    CandleFreshness.NO_DATA -> Muted
+                }
+                val circuitLabel = when (circuit.state) {
+                    FeedCircuitState.CLOSED -> "CIRCUIT CLOSED"
+                    FeedCircuitState.OPEN -> "CIRCUIT OPEN"
+                    FeedCircuitState.HALF_OPEN ->
+                        if (circuit.probeInFlight) "PROBE RUNNING" else "RETRY ELIGIBLE"
+                }
+                val circuitColor = when (circuit.state) {
+                    FeedCircuitState.CLOSED -> Teal
+                    FeedCircuitState.OPEN -> Red
+                    FeedCircuitState.HALF_OPEN -> Warning
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, color = White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.weight(1f))
+                        FeedDiagnosticTag(freshness.name.replace("_", " "), freshnessColor)
+                        Spacer(Modifier.width(4.dp))
+                        FeedDiagnosticTag(circuitLabel, circuitColor)
+                    }
+                    val candleDetails = if (feedKey == "spot") {
+                        "Source: \${quote?.source ?: "not yet verified"}"
+                    } else {
+                        "\${quality?.analysisCandles ?: 0} validated candles • \${quality?.rejectedSourceCandles ?: 0} rejected • \${quality?.potentialMissingCandles ?: 0} potential gaps"
+                    }
+                    Text(
+                        "Data age \${formatAge(dataAge)} • $candleDetails",
+                        color = Muted,
+                        fontSize = 7.sp
+                    )
+                    Text(
+                        "Last success \${diagnostics.lastSuccessAtEpochMillis?.let(::formatEventTime) ?: "—"}  •  " +
+                            "last attempt \${diagnostics.lastAttemptAtEpochMillis?.let(::formatEventTime) ?: "—"}",
+                        color = Muted,
+                        fontSize = 7.sp
+                    )
+                    Text(
+                        "Cycles \${diagnostics.attemptCount}  •  recovered \${diagnostics.successCount}  •  " +
+                            "provider failures \${diagnostics.providerFailureCount}  •  active \${diagnostics.inFlightCount}",
+                        color = Muted,
+                        fontSize = 7.sp
+                    )
+                    if (circuit.state == FeedCircuitState.OPEN) {
+                        val retrySeconds = ((circuit.retryAfterMillis + 999L) / 1_000L).coerceAtLeast(1L)
+                        Text(
+                            "Circuit probe eligible in \${formatCountdown(retrySeconds)} • automatic foreground recovery",
+                            color = Warning,
+                            fontSize = 7.sp
+                        )
+                    } else if (circuit.state == FeedCircuitState.HALF_OPEN) {
+                        Text(
+                            if (circuit.probeInFlight) "A single recovery probe is currently running."
+                            else "Cooldown elapsed; the next scheduled refresh can test recovery.",
+                            color = Warning,
+                            fontSize = 7.sp
+                        )
+                    } else if (circuit.consecutiveFailures > 0) {
+                        Text(
+                            "Failure streak \${circuit.consecutiveFailures} before circuit threshold.",
+                            color = Warning,
+                            fontSize = 7.sp
+                        )
+                    }
+                    diagnostics.lastFailureMessage?.let { message ->
+                        val recovered = diagnostics.lastSuccessAtEpochMillis
+                            ?.let { success -> diagnostics.lastFailureAtEpochMillis?.let { success > it } }
+                            == true
+                        Text(
+                            "\${if (recovered) "Last issue (recovered)" else "Last provider issue"}: $message",
+                            color = if (recovered) Muted else Warning,
+                            fontSize = 7.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (index < feedKeys.lastIndex) HorizontalDivider(color = Border.copy(alpha = 0.65f))
+                }
+            }
+            HorizontalDivider(color = Border)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("RECOVERY HISTORY", color = GoldBright, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Text("THIS APP SESSION", color = Muted, fontSize = 7.sp)
+            }
+            if (diagnosticEvents.isEmpty()) {
+                Text(
+                    "No completed refresh events recorded yet. The first successful or failed feed refresh will appear here.",
+                    color = Muted,
+                    fontSize = 8.sp
+                )
+            } else {
+                diagnosticEvents.take(6).forEach { event ->
+                    val eventColor = when (event.outcome) {
+                        FeedDiagnosticOutcome.SUCCESS -> Teal
+                        FeedDiagnosticOutcome.PROVIDER_FAILURE, FeedDiagnosticOutcome.CIRCUIT_OPEN -> Red
+                        FeedDiagnosticOutcome.CANCELLED -> Muted
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (event.feedKey == "spot") "SPOT" else event.feedKey.removePrefix("candles:"),
+                            color = White,
+                            fontSize = 7.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.width(40.dp)
+                        )
+                        Text(event.outcome.label, color = eventColor, fontSize = 7.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text(formatEventTime(event.occurredAtEpochMillis), color = Muted, fontSize = 7.sp)
+                    }
+                    Text(event.message, color = Muted, fontSize = 7.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Text(
+                "Session history resets when the app process restarts. Session windows are estimates, not provider or broker availability confirmation. Dashboard status does not change signal qualification.",
+                color = Muted,
+                fontSize = 7.sp
+            )
+            TextButton(onClick = onRefresh, modifier = Modifier.align(Alignment.End)) {
+                Text(if (isRefreshing) "REFRESHING…" else "↻ REFRESH ALL FEEDS", color = Gold, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeedDiagnosticTag(label: String, tint: Color) {
+    Surface(
+        color = tint.copy(alpha = 0.13f),
+        shape = RoundedCornerShape(14.dp),
+        border = androidx.compose.foundation.BorderStroke(0.7.dp, tint.copy(alpha = 0.8f))
+    ) {
+        Text(
+            label,
+            color = tint,
+            fontSize = 6.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+            maxLines = 1
+        )
+    }
+}
+
+private fun formatCountdown(totalSeconds: Long): String = when {
+    totalSeconds >= 3_600L -> "\${totalSeconds / 3_600L}h \${(totalSeconds % 3_600L) / 60L}m"
+    totalSeconds >= 60L -> "\${totalSeconds / 60L}m \${totalSeconds % 60L}s"
+    else -> "\${totalSeconds}s"
+}
 
 @Composable
 private fun AppVersionCard() {
