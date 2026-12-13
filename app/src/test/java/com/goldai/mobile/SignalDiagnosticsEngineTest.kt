@@ -299,4 +299,45 @@ class SignalDiagnosticsEngineTest {
         assertEquals(SignalDiagnosticStatus.BLOCKED, trace.checks.first { it.code == "risk_plan" }.status)
     }
 
+
+    @Test
+    fun mismatchedReportedRiskRewardCannotRemainDirectional() {
+        val trace = SignalDiagnosticsEngine.build(
+            signal(rr = 2.4),
+            confluence()
+        )
+
+        assertEquals(QualifiedSignalSide.WAIT, trace.decisionSide)
+        assertEquals(
+            SignalDiagnosticStatus.BLOCKED,
+            trace.checks.first { it.code == "decision_consistency" }.status
+        )
+        assertTrue(trace.checks.first { it.code == "decision_consistency" }.detail.contains("does not match"))
+        assertEquals(SignalDiagnosticStatus.BLOCKED, trace.checks.first { it.code == "risk_plan" }.status)
+    }
+
+
+
+    @Test
+    fun rejectedRiskPlanRemainsVisibleAsBlockedWhileWaitPublishesNoLevels() {
+        val rejectedRisk = RiskPlanValidationSnapshot(
+            status = RiskPlanValidationStatus.INVALID,
+            riskDistance = 2.0,
+            rewardDistance = 2.9,
+            calculatedRiskReward = 1.45,
+            detail = "Calculated R:R is 1.45:1, below the minimum 1.50:1."
+        )
+        val waitingSignal = signal(
+            side = QualifiedSignalSide.WAIT,
+            reason = "Structural risk plan rejected."
+        ).copy(riskPlanValidation = rejectedRisk)
+
+        val trace = SignalDiagnosticsEngine.build(waitingSignal, confluence())
+
+        assertEquals(QualifiedSignalSide.WAIT, trace.decisionSide)
+        assertEquals(SignalDiagnosticStatus.BLOCKED, trace.checks.first { it.code == "risk_plan" }.status)
+        assertTrue(trace.checks.first { it.code == "risk_plan" }.detail.contains("below the minimum"))
+    }
+
+
 }

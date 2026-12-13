@@ -8,7 +8,17 @@ Android-first XAUUSD market-analysis and paper-research app.
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current candidate — Stage 4.19.3 (v0.10.7, Build 36)
+## Current candidate — Stage 4.19.4 (v0.10.8, Build 37)
+
+- Adds an independent structural risk-plan validator for BUY, SELL and WAIT snapshots.
+- Verifies finite positive entry, stop-loss, take-profit and reported R:R values; enforces side-correct price ordering and a minimum 0.05 USD/oz stop distance.
+- Recalculates reward/risk from the actual prices, requires at least 1.5:1 and rejects a reported R:R that differs from the independently calculated ratio beyond a small rounding tolerance.
+- Gates signal qualification, execution-cost analysis and publication of directional risk levels on the validated plan. Invalid or incomplete plans remain WAIT.
+- Reuses the same validation policy in decision consistency and Signals diagnostics, with explicit reasons for missing, malformed, misordered or mismatched risk plans.
+- Adds regression tests for valid BUY/SELL geometry, wrong-side stops/targets, insufficient R:R, reported-ratio mismatch, incomplete data, non-finite/non-positive values, too-small stops and WAIT risk-level leakage.
+- Preserves the existing score weights, 65% MTF agreement and 75/100 qualification thresholds, structure and regime rules, execution/news filters, six screens, journal, package identity, release signing identity and analysis-only/no-broker-execution safeguards.
+
+## Previous candidate — Stage 4.19.3 (v0.10.7, Build 36)
 
 - Separates raw weighted multi-timeframe context from actionable bias. A directional bias becomes actionable only when all five required core timeframes are ready, have RECENT completed candles and show no authoritative bullish/bearish conflict.
 - Makes conflict authoritative only when the full H4/H1/M30/M15/M5 core set is recent. Partial or delayed data is reported as incomplete/delayed context rather than a confirmed conflict.

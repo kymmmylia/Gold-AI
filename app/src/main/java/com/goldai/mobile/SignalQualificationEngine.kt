@@ -70,7 +70,11 @@ internal data class QualifiedSignalSnapshot(
     val reason: String,
     val warning: String,
     val guardrails: SignalGuardrailSnapshot = SignalGuardrailSnapshot(),
-    val sourceAnomalyGuard: SourceAnomalyGuardSnapshot = SourceAnomalyGuardSnapshot()
+    val sourceAnomalyGuard: SourceAnomalyGuardSnapshot = SourceAnomalyGuardSnapshot(),
+    val riskPlanValidation: RiskPlanValidationSnapshot = RiskPlanValidationSnapshot(
+        status = RiskPlanValidationStatus.UNAVAILABLE,
+        detail = "Risk-plan validation has not been evaluated."
+    )
 ) {
     val isQualified: Boolean
         get() = side != QualifiedSignalSide.WAIT
@@ -533,9 +537,18 @@ internal object SignalQualificationEngine {
             )
         )
         val score = components.sumOf { it.points }.coerceIn(0, 100)
-        val riskPlan = if (entry != null && candidateSide != null && structure.isReady) {
+        val proposedRiskPlan = if (entry != null && candidateSide != null && structure.isReady) {
             buildRiskPlan(candidateSide, entry, structure, recentAverageRange)
         } else null
+        val riskPlanValidation = RiskPlanValidationPolicy.assess(
+            side = candidateSide ?: QualifiedSignalSide.WAIT,
+            entry = proposedRiskPlan?.entry,
+            stopLoss = proposedRiskPlan?.stop,
+            takeProfit = proposedRiskPlan?.target,
+            reportedRiskReward = proposedRiskPlan?.riskReward
+        )
+        // Only independently validated risk geometry may reach cost analysis or the UI.
+        val riskPlan = proposedRiskPlan?.takeIf { riskPlanValidation.isValid }
         val executionCost = ExecutionRiskEngine.assessCosts(
             profile = executionProfile,
             entry = riskPlan?.entry,
@@ -599,7 +612,11 @@ internal object SignalQualificationEngine {
             entryOverextended ->
                 "Entry is extended ${String.format(java.util.Locale.US, "%.2f", entryExtensionDistance)} beyond the latest aligned displacement. Wait for a pullback or new setup."
             riskPlan == null ->
-                "No valid structural stop-loss level is available."
+                if (riskPlanValidation.status == RiskPlanValidationStatus.INVALID) {
+                    "Structural risk plan rejected: ${riskPlanValidation.detail}"
+                } else {
+                    "No valid structural stop-loss level is available."
+                }
             marketRegime.regime == MarketRegime.INSUFFICIENT_DATA ->
                 marketRegime.reason
             marketRegime.regime == MarketRegime.HIGH_VOLATILITY ->
@@ -646,7 +663,8 @@ internal object SignalQualificationEngine {
             reason = blockReason ?: "All qualification gates passed using completed M5 candles, aligned H4/H1 macro context, validated multi-timeframe confirmation and a " + marketRegime.regime.name.lowercase().replace("_", " ") + " regime.",
             warning = "Research and paper-analysis only. Prices are public-feed references, not Market4You bid/ask quotes or executable orders. A score is not a win probability.",
             guardrails = qualifiedGuardrails,
-            sourceAnomalyGuard = sourceAnomalyGuard
+            sourceAnomalyGuard = sourceAnomalyGuard,
+            riskPlanValidation = riskPlanValidation
         )
     }
 
@@ -777,6 +795,10 @@ internal object SignalQualificationEngine {
         riskReward = null,
         targetMethod = null,
         reason = reason,
+        riskPlanValidation = RiskPlanValidationSnapshot(
+            status = RiskPlanValidationStatus.UNAVAILABLE,
+            detail = "Risk-plan validation was cleared because the signal was invalidated: $reason"
+        ),
         guardrails = snapshot.guardrails.copy(
             macroAlignment = MacroAlignmentStatus.UNAVAILABLE,
             midTimeframeConfirmations = 0,

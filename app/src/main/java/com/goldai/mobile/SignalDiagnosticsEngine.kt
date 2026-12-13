@@ -67,19 +67,15 @@ internal object SignalDecisionConsistencyPolicy {
         }
         val hasPublishedRiskLevels = signal.entryPrice != null || signal.stopLoss != null ||
             signal.takeProfit != null || signal.riskReward != null || signal.targetMethod != null
-        val directionalRiskGeometryValid = when (signal.side) {
-            QualifiedSignalSide.BUY -> signal.entryPrice != null && signal.entryPrice.isFinite() &&
-                signal.stopLoss != null && signal.stopLoss.isFinite() &&
-                signal.takeProfit != null && signal.takeProfit.isFinite() &&
-                signal.riskReward != null && signal.riskReward.isFinite() &&
-                signal.entryPrice > signal.stopLoss && signal.takeProfit > signal.entryPrice && signal.riskReward > 0.0
-            QualifiedSignalSide.SELL -> signal.entryPrice != null && signal.entryPrice.isFinite() &&
-                signal.stopLoss != null && signal.stopLoss.isFinite() &&
-                signal.takeProfit != null && signal.takeProfit.isFinite() &&
-                signal.riskReward != null && signal.riskReward.isFinite() &&
-                signal.entryPrice < signal.stopLoss && signal.takeProfit < signal.entryPrice && signal.riskReward > 0.0
-            QualifiedSignalSide.WAIT -> false
-        }
+        val directionalRiskValidation = RiskPlanValidationPolicy.assess(
+            side = signal.side,
+            entry = signal.entryPrice,
+            stopLoss = signal.stopLoss,
+            takeProfit = signal.takeProfit,
+            reportedRiskReward = signal.riskReward
+        )
+        val directionalRiskGeometryValid =
+            signal.side != QualifiedSignalSide.WAIT && directionalRiskValidation.isValid
         val problem = when {
             signal.side != QualifiedSignalSide.WAIT && !confluence.isReady ->
                 "A directional ${signal.side.label} decision cannot be published while required core timeframes are incomplete."
@@ -92,7 +88,7 @@ internal object SignalDecisionConsistencyPolicy {
             signal.side != QualifiedSignalSide.WAIT && signal.scorePercent < SignalQualificationEngine.QUALIFICATION_THRESHOLD ->
                 "A directional decision is published below the existing ${SignalQualificationEngine.QUALIFICATION_THRESHOLD}/100 qualification threshold."
             signal.side != QualifiedSignalSide.WAIT && !directionalRiskGeometryValid ->
-                "A directional decision is missing a correctly ordered entry, stop-loss, take-profit and positive risk/reward plan."
+                "A directional decision has an invalid structural risk plan: ${directionalRiskValidation.detail}"
             signal.side == QualifiedSignalSide.WAIT && hasPublishedRiskLevels ->
                 "WAIT must not publish entry, stop-loss, take-profit or risk/reward levels."
             candidateBias != null && candidateBias != confluence.actionableBias ->
@@ -330,29 +326,37 @@ internal object SignalDiagnosticsEngine {
                 "${signal.scorePercent}/100; existing minimum is ${SignalQualificationEngine.QUALIFICATION_THRESHOLD}/100. This is a rule score, not win probability."
             }
         )
-        val riskValid = when (consistency.displaySide) {
-            QualifiedSignalSide.BUY -> signal.entryPrice != null && signal.stopLoss != null && signal.takeProfit != null &&
-                signal.entryPrice > signal.stopLoss && signal.takeProfit > signal.entryPrice && (signal.riskReward ?: 0.0) > 0.0
-            QualifiedSignalSide.SELL -> signal.entryPrice != null && signal.stopLoss != null && signal.takeProfit != null &&
-                signal.entryPrice < signal.stopLoss && signal.takeProfit < signal.entryPrice && (signal.riskReward ?: 0.0) > 0.0
-            QualifiedSignalSide.WAIT -> false
-        }
+        val computedRiskValidation = RiskPlanValidationPolicy.assess(
+            side = signal.side,
+            entry = signal.entryPrice,
+            stopLoss = signal.stopLoss,
+            takeProfit = signal.takeProfit,
+            reportedRiskReward = signal.riskReward
+        )
+        // A rejected plan is retained in the WAIT snapshot so diagnostics can explain the block.
+        val riskValidation = signal.riskPlanValidation.takeIf {
+            it.status == RiskPlanValidationStatus.INVALID
+        } ?: computedRiskValidation
+        val riskValid = consistency.displaySide != QualifiedSignalSide.WAIT && riskValidation.isValid
         checks += SignalDiagnosticCheck(
             "risk_plan", "Structural entry / SL / TP plan",
             when {
                 consistency.displaySide == QualifiedSignalSide.WAIT && hasPublishedRiskLevels -> SignalDiagnosticStatus.BLOCKED
+                consistency.displaySide == QualifiedSignalSide.WAIT && riskValidation.status == RiskPlanValidationStatus.INVALID -> SignalDiagnosticStatus.BLOCKED
                 consistency.displaySide == QualifiedSignalSide.WAIT -> SignalDiagnosticStatus.INFO
                 riskValid -> SignalDiagnosticStatus.PASS
                 else -> SignalDiagnosticStatus.BLOCKED
             },
             if (consistency.displaySide == QualifiedSignalSide.WAIT && hasPublishedRiskLevels) {
-                "WAIT is inconsistent because one or more directional risk levels remain published."
+                "WAIT is inconsistent because one or more directional risk levels remain published. ${riskValidation.detail}"
+            } else if (consistency.displaySide == QualifiedSignalSide.WAIT && riskValidation.status == RiskPlanValidationStatus.INVALID) {
+                "Directional risk plan was rejected; final decision remains WAIT. ${riskValidation.detail}"
             } else if (consistency.displaySide == QualifiedSignalSide.WAIT) {
                 "No entry, stop-loss or take-profit levels are published while the final decision is WAIT."
             } else if (riskValid) {
                 "Entry, stop-loss, take-profit and positive risk/reward geometry are present."
             } else {
-                "Qualified decision is missing valid structural entry/stop/target geometry."
+                "Qualified decision has an invalid structural entry/stop/target plan: ${riskValidation.detail}"
             }
         )
 
