@@ -186,4 +186,25 @@ class H1SourceAnomalySignalProtectionTest {
         assertTrue(signal.sourceAnomalyGuard.detail.contains("Close-jump review has only 2"))
     }
 
+    @Test
+    fun mismatchedH4QualitySnapshotIsNotTrustedAndH1EvidenceIsRebuilt() {
+        val market = buildMarketData(anomalyIndex = 77)
+        val mismatchedQuality = market.h4Quality.copy(
+            lastCandleTimestampSeconds = market.latestH4Start - MarketTimeframe.H4.intervalSeconds
+        )
+
+        val signal = SignalQualificationEngine.evaluate(
+            candlesByTimeframe = market.candlesByTimeframe,
+            confluence = MultiTimeframeConfluenceEngine.analyze(
+                market.candlesByTimeframe,
+                market.nowEpochSeconds
+            ),
+            nowEpochSeconds = market.nowEpochSeconds,
+            dataQualityByTimeframe = mapOf("H4" to mismatchedQuality)
+        )
+
+        assertEquals(QualifiedSignalSide.WAIT, signal.side)
+        assertEquals(SourceAnomalyGuardStatus.BLOCKED, signal.sourceAnomalyGuard.status)
+    }
+
 }
