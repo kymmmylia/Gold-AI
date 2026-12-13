@@ -3,14 +3,25 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.10.1 (Stage 4.18.1.1 candidate)
-- Version code: 30
-- Previous candidate: 0.10.0 (versionCode 29)
+- Version: 0.10.2 (Stage 4.18.2 candidate)
+- Version code: 31
+- Previous candidate: 0.10.1 (versionCode 30)
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
 
-## Stage 4.18.1.1 — Anomaly evidence empty-state visibility (v0.10.1, Build 30 candidate)
+## Stage 4.18.2 — Session-aware feed recovery (v0.10.2, Build 31 candidate)
+
+- Spot polling cadence: 60 seconds during an estimated open session, 3 minutes during possible daily maintenance, and 10 minutes during estimated weekend closure.
+- Multi-timeframe OHLC polling cadence: 60 seconds for stale/missing data, 90 seconds for delayed data, and 5 minutes for recent data during an estimated open session; 5 minutes during possible daily maintenance; 15 minutes during estimated weekend closure.
+- Bounded transient retries scale by session: unchanged during a possible open session, 2x during possible daily maintenance, and 4x during estimated weekend closure.
+- Spot and candle circuit cooldowns: standard 90/180/300 seconds, maintenance 180/360/600 seconds, weekend 900/1800/3600 seconds.
+- Economic calendar polling and circuit cooldowns remain independent of gold-market session hours.
+- Data Quality displays the estimated spot/OHLC recovery cadence.
+- Existing circuit isolation, half-open probe protection, OHLC validation/anomaly evidence, signal qualification thresholds, six screens, local journal, package/signing identity and analysis-only safeguards are preserved.
+- Session windows are approximate UTC context, not provider/broker confirmation. Foreground refresh remains; no 24/7 background service is added.
+
+## Previous candidate — Stage 4.18.1.1 — Anomaly evidence empty-state visibility (v0.10.1, Build 30)
 
 - The Data Quality card always renders the ANOMALY EVIDENCE heading.
 - When the current analysis window has no flagged records, the card explicitly states that no candle crossed the configured anomaly thresholds.
