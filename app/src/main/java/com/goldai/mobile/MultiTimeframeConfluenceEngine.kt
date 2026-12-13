@@ -44,7 +44,7 @@ internal data class MultiTimeframeConfluenceSnapshot(
      * conflict is detected.
      */
     val hasRecentCoreData: Boolean
-        get() = REQUIRED_TIMEFRAMES.all { code ->
+        get() = isReady && REQUIRED_TIMEFRAMES.all { code ->
             rows.any { it.timeframe == code && it.isReady && it.dataFreshness == CandleFreshness.RECENT }
         }
 
