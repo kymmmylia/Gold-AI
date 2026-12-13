@@ -53,5 +53,5 @@ A second presentation risk existed when a previously qualified signal expired: t
 
 ## Build and acceptance
 - Candidate: v0.10.6, versionCode 35, Stage 4.19.2.
-- Automated unit tests, debug APK build, signed release APK build, APK package/signature verification and complete source ZIP packaging must pass.
+- Automated unit tests, debug APK build, signed release APK build, APK package/signature verification and complete source ZIP packaging passed in main-branch GitHub Actions run #318.
 - Physical Android device installation and acceptance remain pending; do not mark the candidate device-verified until the user installs and checks it.
