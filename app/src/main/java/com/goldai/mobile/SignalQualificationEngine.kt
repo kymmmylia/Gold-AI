@@ -45,6 +45,7 @@ internal data class SignalGuardrailSnapshot(
 
 internal enum class SourceAnomalyGuardStatus {
     CLEAR,
+    REVIEW,
     BLOCKED,
     UNAVAILABLE
 }
@@ -624,9 +625,11 @@ internal object SignalQualificationEngine {
             ?.takeIf { it.lastCandleTimestampSeconds == latestH4.timestampSeconds }
 
         val sourceAnomalies: List<CandleAnomaly>
+        val sourceWarnings: List<String>
         val validSourceCount: Int
         if (suppliedH4Quality != null) {
             sourceAnomalies = suppliedH4Quality.sourceAnomalies
+            sourceWarnings = suppliedH4Quality.warnings
             validSourceCount = suppliedH4Quality.validSourceCandles
         } else {
             // Historical replay has candles but no live repository quality map.
@@ -642,6 +645,7 @@ internal object SignalQualificationEngine {
             }
             val sourceQuality = QuantDataPipeline.prepare(rawH1, MarketTimeframe.H1, nowEpochSeconds).quality
             sourceAnomalies = sourceQuality.anomalies
+            sourceWarnings = sourceQuality.warnings
             validSourceCount = sourceQuality.validSourceCandles
         }
 
@@ -665,6 +669,16 @@ internal object SignalQualificationEngine {
                 status = SourceAnomalyGuardStatus.BLOCKED,
                 detail = "${relevantAnomalies.size} suspected H1 source-candle anomaly record(s) were detected inside the latest completed H4 candle. Latest: ${latestAnomaly.type.label} (${latestAnomaly.severity.label}) at $timestamp. Maintain WAIT until a clean completed H4 source bucket is available.",
                 anomaly = latestAnomaly
+            )
+        }
+
+        val limitedCloseJumpReview = sourceWarnings.firstOrNull {
+            it.contains("Close-jump review has only", ignoreCase = true)
+        }
+        if (limitedCloseJumpReview != null) {
+            return SourceAnomalyGuardSnapshot(
+                status = SourceAnomalyGuardStatus.REVIEW,
+                detail = "No H1 source anomaly was flagged inside the latest completed H4 candle by the available checks. However, $limitedCloseJumpReview"
             )
         }
 
