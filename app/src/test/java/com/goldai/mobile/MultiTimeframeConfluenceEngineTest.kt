@@ -116,4 +116,31 @@ class MultiTimeframeConfluenceEngineTest {
         assertEquals("Macro context", result.rows.first().role)
         assertEquals("Entry refinement", result.rows.last().role)
     }
+    @Test
+    fun recentFormingBarsCannotMakeStaleCompletedCoreTimeframesReady() {
+        val source = market(setOf("H4", "H1", "M30", "M15", "M5", "M1"))
+        val withRecentFormingBars = source.mapValues { (code, original) ->
+            val timeframe = MarketTimeframe.fromCode(code)!!
+            val oldBars = original.map {
+                it.copy(timestampSeconds = it.timestampSeconds - timeframe.recentAfterSeconds * 4L)
+            }
+            val last = oldBars.last()
+            val formingBar = last.copy(
+                timestampSeconds = now - timeframe.intervalSeconds / 2L
+            )
+            oldBars + formingBar
+        }
+
+        val result = MultiTimeframeConfluenceEngine.analyze(withRecentFormingBars, now)
+        val coreRows = result.rows.filter {
+            it.timeframe in MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES
+        }
+
+        assertEquals(5, coreRows.size)
+        assertTrue(coreRows.all { it.dataFreshness == CandleFreshness.STALE })
+        assertTrue(coreRows.none { it.isReady })
+        assertFalse(result.isReady)
+        assertTrue(result.message.contains("Waiting for completed"))
+    }
+
 }

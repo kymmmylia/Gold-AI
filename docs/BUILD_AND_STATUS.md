@@ -3,14 +3,27 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.10.5 (Stage 4.19.1 candidate)
-- Version code: 34
-- Previous candidate: 0.10.4 (versionCode 33, Stage 4.18.4)
+- Version: 0.10.6 (Stage 4.19.2 candidate)
+- Version code: 35
+- Previous candidate: 0.10.5 (versionCode 34, Stage 4.19.1)
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
 
-## Stage 4.19.1 — Live/replay point-in-time evaluation consistency (v0.10.5, Build 34 candidate)
+## Stage 4.19.2 — Completed-candle freshness and stale-signal protection (v0.10.6, Build 35 candidate)
+
+- `CandleDataQuality` retains the latest raw candle timestamp and a separate latest completed-candle timestamp.
+- Freshness/age calculations use the newest completed candle. If the newest raw provider candle is still forming, the prior completed candle remains the freshness reference until the new bar closes.
+- A provider snapshot containing only a forming candle reports NO DATA for completed-bar analysis; it cannot create an artificial RECENT state.
+- Multi-timeframe rows use completed-candle freshness when calculating readiness and directional confluence.
+- M5 signal evidence uses completed-candle freshness. A recent forming M5 bar cannot hide stale completed M5 data or allow a qualified signal.
+- Feed-health age/freshness and chart/data-quality status inherit the same completed-candle calculation through `CandleDataQuality.ageAt` and `freshnessAt`.
+- Expired qualified signals are fully invalidated: side becomes WAIT; candidate direction, score and component points are cleared; old entry/SL/TP/R:R levels are removed; candidate-dependent guardrails are marked unavailable.
+- Regression coverage includes dynamic completion without refetch, forming-only NO DATA, forming candle masking stale completed data, stale MTF core readiness, M5 signal suppression and full expired-signal invalidation.
+- Existing freshness thresholds, BUY/SELL/WAIT score weights, qualification thresholds, market-structure rules, risk planning, execution-cost/news filters, six screens, journal, package identity, release signing identity and analysis-only safeguards remain unchanged.
+- Candidate build, signing/package verification and device acceptance are pending automated verification.
+
+## Previous candidate — Stage 4.19.1 — Live/replay point-in-time evaluation consistency (v0.10.5, Build 34)
 
 - Introduces `SignalQualificationEngine.evaluatePointInTime` as the canonical live decision entry point. It calculates confluence and final signal qualification from the same candle map and explicit epoch-second timestamp.
 - Live chart refresh, coordinated multi-timeframe refresh, state-change reevaluation and periodic news-filter reevaluation now use the shared entry point.
