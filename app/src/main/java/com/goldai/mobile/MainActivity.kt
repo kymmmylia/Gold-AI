@@ -665,6 +665,8 @@ private fun GoldAiApp() {
                         candles = m5Candles,
                         quality = m5Quality,
                         marketSession = marketSession,
+                        qualifiedSignal = qualifiedSignal,
+                        confluence = confluence,
                         onRefresh = { scope.launch { refreshQuote(); refreshMultiTimeframe() } },
                         onSignals = { selectedTab = "Signals" }
                     )
@@ -817,6 +819,8 @@ private fun OutlookScreen(
     candles: List<PriceCandle>,
     quality: CandleDataQuality?,
     marketSession: MarketSessionSnapshot,
+    qualifiedSignal: QualifiedSignalSnapshot,
+    confluence: MultiTimeframeConfluenceSnapshot,
     onRefresh: () -> Unit,
     onSignals: () -> Unit
 ) {
@@ -924,17 +928,37 @@ private fun OutlookScreen(
 
     DataQualityCard(quality, marketSession)
 
+    val decisionConsistency = SignalDecisionConsistencyPolicy.assess(qualifiedSignal, confluence)
+    val displayedDecision = decisionConsistency.displaySide
+    val decisionColor = when (displayedDecision) {
+        QualifiedSignalSide.BUY -> Teal
+        QualifiedSignalSide.SELL -> Red
+        QualifiedSignalSide.WAIT -> GoldBright
+    }
     CardSurface {
         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("SIGNAL STATUS", color = White, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.weight(1f))
                 StatusTag("ANALYSIS ONLY", false)
+                StatusTag(if (displayedDecision == QualifiedSignalSide.WAIT) "WAIT" else "QUALIFIED", displayedDecision != QualifiedSignalSide.WAIT)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("WAIT", color = GoldBright, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                Text("NO UNVALIDATED SETUP", color = Warning, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                Text(displayedDecision.label, color = decisionColor, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("RULE SCORE", color = Muted, fontSize = 7.sp)
+                    Text("${qualifiedSignal.scorePercent}/100", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
             }
-            Text("BUY or SELL appears only after the price-action and data-quality gates pass. Historical replay is a separate diagnostic, not a forecast.", color = Muted, fontSize = 10.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                MiniMetric("ACTIONABLE MTF", confluence.actionableBias.label.uppercase(), Modifier.weight(1f))
+                MiniMetric("CANDIDATE", qualifiedSignal.candidateSide?.label ?: "NEUTRAL", Modifier.weight(1f))
+            }
+            Text(
+                if (decisionConsistency.isConsistent) qualifiedSignal.reason else decisionConsistency.detail,
+                color = White,
+                fontSize = 9.sp
+            )
+            Text("The final decision is shared with the Signals screen. Score is rule evidence, not win probability; this app is analysis and paper research only.", color = Muted, fontSize = 8.sp)
             GoldButton("VIEW LATEST SIGNALS  →", onSignals)
         }
     }
@@ -969,7 +993,7 @@ private fun SignalsScreen(
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Timeframes.forEach { TabPill(it, timeframe == it) { onTimeframe(it) } }
         }
-        QualifiedSignalCard(qualifiedSignal, quote, confluenceLoading)
+        QualifiedSignalCard(qualifiedSignal, quote, confluence, confluenceLoading)
         val signalDiagnostics = remember(qualifiedSignal, confluence) {
             SignalDiagnosticsEngine.build(qualifiedSignal, confluence)
         }
@@ -1213,9 +1237,12 @@ private fun LiveChartScreen(
 private fun QualifiedSignalCard(
     snapshot: QualifiedSignalSnapshot,
     quote: SpotQuote?,
+    confluence: MultiTimeframeConfluenceSnapshot,
     isLoading: Boolean
 ) {
-    val signalColor = when (snapshot.side) {
+    val consistency = SignalDecisionConsistencyPolicy.assess(snapshot, confluence)
+    val displayedDecision = consistency.displaySide
+    val signalColor = when (displayedDecision) {
         QualifiedSignalSide.BUY -> Teal
         QualifiedSignalSide.SELL -> Red
         QualifiedSignalSide.WAIT -> GoldBright
@@ -1236,14 +1263,14 @@ private fun QualifiedSignalCard(
                 StatusTag(
                     when {
                         isLoading -> "ANALYSING"
-                        snapshot.isQualified -> "QUALIFIED"
+                        displayedDecision != QualifiedSignalSide.WAIT -> "QUALIFIED"
                         else -> "WAIT"
                     },
-                    snapshot.isQualified && !isLoading
+                    displayedDecision != QualifiedSignalSide.WAIT && !isLoading
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(snapshot.side.label, color = signalColor, fontSize = 31.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                Text(displayedDecision.label, color = signalColor, fontSize = 31.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("PRICE-ACTION SCORE", color = Muted, fontSize = 7.sp)
                     Text("${snapshot.scorePercent}/100", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
@@ -1251,14 +1278,14 @@ private fun QualifiedSignalCard(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MiniMetric("REFERENCE", quote?.let { price(it.priceUsdPerTroyOunce) } ?: "—", Modifier.weight(1f))
-                MiniMetric("ENTRY", snapshot.entryPrice?.let { price(it) } ?: "—", Modifier.weight(1f))
-                MiniMetric("R:R", snapshot.riskReward?.let { String.format(Locale.US, "%.2f:1", it) } ?: "—", Modifier.weight(1f))
+                MiniMetric("ENTRY", if (displayedDecision == QualifiedSignalSide.WAIT) "—" else snapshot.entryPrice?.let { price(it) } ?: "—", Modifier.weight(1f))
+                MiniMetric("R:R", if (displayedDecision == QualifiedSignalSide.WAIT) "—" else snapshot.riskReward?.let { String.format(Locale.US, "%.2f:1", it) } ?: "—", Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MiniMetric("STOP LOSS", snapshot.stopLoss?.let { price(it) } ?: "—", Modifier.weight(1f))
-                MiniMetric("TAKE PROFIT", snapshot.takeProfit?.let { price(it) } ?: "—", Modifier.weight(1f))
+                MiniMetric("STOP LOSS", if (displayedDecision == QualifiedSignalSide.WAIT) "—" else snapshot.stopLoss?.let { price(it) } ?: "—", Modifier.weight(1f))
+                MiniMetric("TAKE PROFIT", if (displayedDecision == QualifiedSignalSide.WAIT) "—" else snapshot.takeProfit?.let { price(it) } ?: "—", Modifier.weight(1f))
             }
-            Text(snapshot.reason, color = White, fontSize = 9.sp, fontWeight = FontWeight.Medium)
+            Text(if (consistency.isConsistent) snapshot.reason else consistency.detail, color = White, fontSize = 9.sp, fontWeight = FontWeight.Medium)
             Text("Decision candle closed: ${asOf}", color = Muted, fontSize = 7.sp)
             HorizontalDivider(color = Border)
             Text("SIGNAL GUARDRAILS", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 8.sp)
@@ -1456,11 +1483,18 @@ private fun MultiTimeframeConfluenceCard(
                 )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MiniMetric("BIAS", snapshot.bias.label.uppercase(), Modifier.weight(1f))
+                MiniMetric("ACTIONABLE BIAS", snapshot.actionableBias.label.uppercase(), Modifier.weight(1f))
                 MiniMetric("AGREEMENT", if (snapshot.isReady) "${snapshot.agreementPercent}%" else "—", Modifier.weight(1f))
                 MiniMetric("READY TF", "${snapshot.readyTimeframeCount}/6", Modifier.weight(1f))
             }
             Text(snapshot.message, color = White, fontSize = 9.sp, fontWeight = FontWeight.Medium)
+            if (!snapshot.isReady || snapshot.conflictDetected) {
+                Text(
+                    "Weighted context: ${snapshot.bias.label} (non-actionable). ${if (snapshot.conflictDetected) "Opposing timeframe evidence requires WAIT." else "Required core timeframes are incomplete; wait for full confirmation."}",
+                    color = Warning,
+                    fontSize = 8.sp
+                )
+            }
             HorizontalDivider(color = Border)
             snapshot.rows.forEach { row ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
