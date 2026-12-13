@@ -164,7 +164,8 @@ class SignalDiagnosticsEngineTest {
             signal(side = QualifiedSignalSide.WAIT, candidate = null, score = 0, reason = "No dominant direction."),
             confluence().copy(bias = ConfluenceBias.NEUTRAL)
         )
-        assertEquals(SignalDiagnosticStatus.BLOCKED, trace.checks.first { it.code == "candidate" }.status)
+        assertEquals(SignalDiagnosticStatus.INFO, trace.checks.first { it.code == "candidate" }.status)
+        assertEquals(SignalDiagnosticStatus.PASS, trace.checks.first { it.code == "decision_consistency" }.status)
         assertEquals("NEUTRAL", trace.candidateLabel)
         assertFalse(trace.decisionSide == QualifiedSignalSide.BUY || trace.decisionSide == QualifiedSignalSide.SELL)
     }
@@ -228,6 +229,59 @@ class SignalDiagnosticsEngineTest {
             SignalDiagnosticStatus.REVIEW,
             trace.checks.first { it.code == "h1_source_anomaly" }.status
         )
+    }
+
+    @Test
+    fun waitWithPassingScoreIsExplainedAsProvisionalNotQualified() {
+        val trace = SignalDiagnosticsEngine.build(
+            signal(side = QualifiedSignalSide.WAIT, reason = "M5 structure has not confirmed."),
+            confluence()
+        )
+
+        assertEquals(QualifiedSignalSide.WAIT, trace.decisionSide)
+        assertEquals(SignalDiagnosticStatus.PASS, trace.checks.first { it.code == "decision_consistency" }.status)
+        assertEquals(SignalDiagnosticStatus.REVIEW, trace.checks.first { it.code == "score" }.status)
+        assertTrue(trace.checks.first { it.code == "score" }.detail.contains("score alone"))
+        assertTrue(trace.checks.first { it.code == "decision_consistency" }.detail.contains("provisional"))
+    }
+
+    @Test
+    fun conflictingDirectionalSnapshotIsDisplayedAsWaitAndBlocked() {
+        val trace = SignalDiagnosticsEngine.build(
+            signal(),
+            confluence(conflict = true)
+        )
+
+        assertEquals(QualifiedSignalSide.WAIT, trace.decisionSide)
+        assertEquals(SignalDiagnosticStatus.BLOCKED, trace.checks.first { it.code == "decision_consistency" }.status)
+        assertEquals(SignalDiagnosticStatus.BLOCKED, trace.checks.first { it.code == "risk_plan" }.status)
+    }
+
+    @Test
+    fun waitCannotRetainEntryStopTargetOrRiskRewardLevels() {
+        val invalidWait = signal(side = QualifiedSignalSide.WAIT).copy(
+            entryPrice = 2_350.0,
+            stopLoss = 2_345.0,
+            takeProfit = 2_359.0,
+            riskReward = 1.8,
+            targetMethod = "Structural target"
+        )
+        val trace = SignalDiagnosticsEngine.build(invalidWait, confluence())
+
+        assertEquals(QualifiedSignalSide.WAIT, trace.decisionSide)
+        assertEquals(SignalDiagnosticStatus.BLOCKED, trace.checks.first { it.code == "decision_consistency" }.status)
+        assertEquals(SignalDiagnosticStatus.BLOCKED, trace.checks.first { it.code == "risk_plan" }.status)
+    }
+
+    @Test
+    fun finalSellCannotBeDisplayedWhenActionableMtfBiasIsBullish() {
+        val trace = SignalDiagnosticsEngine.build(
+            signal(side = QualifiedSignalSide.SELL, candidate = QualifiedSignalSide.SELL),
+            confluence()
+        )
+
+        assertEquals(QualifiedSignalSide.WAIT, trace.decisionSide)
+        assertEquals(SignalDiagnosticStatus.BLOCKED, trace.checks.first { it.code == "decision_consistency" }.status)
     }
 
 }
