@@ -1717,13 +1717,47 @@ private fun DataQualityCard(quality: CandleDataQuality?, marketSession: MarketSe
                 }
                 val anomalyEvidence = (quality.anomalies + quality.sourceAnomalies)
                     .sortedWith(compareBy<CandleAnomaly> { it.timestampSeconds }.thenBy { it.timeframe })
-                if (anomalyEvidence.isNotEmpty()) {
-                    Text(
-                        "ANOMALY EVIDENCE • LATEST ${minOf(5, anomalyEvidence.size)} OF ${anomalyEvidence.size}",
-                        color = Warning,
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                Text(
+                    if (anomalyEvidence.isEmpty()) {
+                        "ANOMALY EVIDENCE • NO FLAGS"
+                    } else {
+                        "ANOMALY EVIDENCE • LATEST ${minOf(5, anomalyEvidence.size)} OF ${anomalyEvidence.size}"
+                    },
+                    color = if (anomalyEvidence.isEmpty()) Teal else Warning,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                if (anomalyEvidence.isEmpty()) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(PanelAlt, RoundedCornerShape(8.dp))
+                            .padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            "No candles crossed the configured anomaly thresholds in this analysis window.",
+                            color = Teal,
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            "${quality.analysisCandles} ${quality.timeframe} analysis bars checked • ${quality.validSourceCandles} validated source bars.",
+                            color = Muted,
+                            fontSize = 7.sp
+                        )
+                        Text(
+                            "Range review compares each bar with the preceding 20-bar median and timeframe floor. Close-jump review requires at least ${CandleAnomalyPolicy.MINIMUM_CLOSE_MOVE_SAMPLES} contiguous baseline moves.",
+                            color = Muted,
+                            fontSize = 7.sp
+                        )
+                        Text(
+                            "No flags does not certify every provider value; it means no checked bar crossed these review thresholds.",
+                            color = Muted,
+                            fontSize = 7.sp
+                        )
+                    }
+                } else {
                     anomalyEvidence.takeLast(5).asReversed().forEach { anomaly ->
                         Column(
                             Modifier
