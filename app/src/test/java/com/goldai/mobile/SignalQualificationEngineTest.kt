@@ -543,7 +543,20 @@ class SignalQualificationEngineTest {
         candles["H4"] = candles.getValue("H4").map {
             it.copy(timestampSeconds = it.timestampSeconds - delay)
         }
-        val delayed = MultiTimeframeConfluenceEngine.analyze(candles, now)
+        val raw = MultiTimeframeConfluenceEngine.analyze(candles, now)
+        // Isolate the signal gate with a complete, structurally-ready MTF
+        // snapshot whose H4 row is delayed but whose other rows are recent.
+        val delayed = raw.copy(
+            rows = raw.rows.map { row ->
+                row.copy(
+                    isReady = true,
+                    dataFreshness = if (row.timeframe == "H4") CandleFreshness.DELAYED else CandleFreshness.RECENT
+                )
+            },
+            isReady = true,
+            conflictDetected = false,
+            bias = ConfluenceBias.BULLISH
+        )
 
         val result = SignalQualificationEngine.evaluate(
             candlesByTimeframe = candles,
