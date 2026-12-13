@@ -4,11 +4,28 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.10.2` (versionCode 31) — Stage 4.18.2 candidate
+- Version: `0.10.4` (versionCode 33) — Stage 4.18.4 candidate
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current candidate — Stage 4.18.2 (v0.10.2, Build 31)
+## Current candidate — Stage 4.18.4 (v0.10.4, Build 33)
+
+- Adds a final signal-protection gate for suspected H1 source-candle anomalies inside the latest completed H4 candle.
+- Uses the exact H1 source anomaly evidence retained by the H4 provider snapshot when it matches the current H4 candle; historical evaluation rebuilds the evidence from time-truncated H1 candles.
+- Forces the final decision to WAIT and withholds entry/SL/TP when an H1 source anomaly is contained in the latest completed H4 bucket, even when later H1 candles are clean and the aggregated H4 range does not cross the H4 anomaly threshold.
+- Ignores older H1 source anomalies outside the latest completed H4 bucket, avoiding indefinite blocking from historical review records.
+- Adds an explicit H1 source-anomaly PASS/BLOCKED/REVIEW/UNAVAILABLE check to the Signals qualification diagnostics; limited close-jump samples are shown as REVIEW while range checks remain active.
+- Preserves anomaly thresholds, existing score weights and qualification thresholds, multi-timeframe logic, six screens, paper journal, package/signing identity and analysis-only/no-broker-execution safeguards.
+- Anomaly flags remain conservative review triggers, not proof of provider error or a guaranteed trading outcome.
+
+## Previous candidate — Stage 4.18.3 (v0.10.3, Build 32)
+
+- Adds M5 historical replay input-quality counters for received, rejected, duplicate and potential missing intervals.
+- Excludes replay outcomes as DATA GAP when invalid OHLC, duplicate/out-of-order timestamps or short missing M5 intervals interrupt the forward outcome window.
+- Excludes DATA GAP cases from wins, losses, resolved-trade counts and historical hit-rate calculations; displays the counts overall and by market regime.
+- Preserves outcomes already resolved before a later gap and preserves existing BUY/SELL/WAIT rules, package/signing identity and analysis-only safeguards.
+
+## Previous candidate — Stage 4.18.2 (v0.10.2, Build 31)
 
 - Adds session-aware polling for the public spot and OHLC feeds: slower during estimated daily maintenance and weekend closure, faster when a session may be open and OHLC data is stale or missing.
 - Scales bounded transient retry delays and per-feed circuit cooldowns by the estimated gold-market session.
@@ -33,7 +50,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 - Keeps H1 source-candle anomaly evidence separate when H1 candles are aggregated into H4 analysis bars.
 - Calculates close-jump baselines from contiguous candle pairs only, so session/data gaps do not inflate the reference movement; requires at least five contiguous samples and reports when the baseline is insufficient.
 - Preserves original OHLC records, existing anomaly thresholds, BUY/SELL/WAIT qualification thresholds, the six screens, local journal, persistent release signing and analysis-only/no-broker-execution safeguards.
-- This substage improves anomaly evidence and review. Propagating source-H1 anomalies into the final signal gate remains part of the later Stage 4.18.4 signal-protection work.
+- This substage improves anomaly evidence and review. Stage 4.18.4 subsequently consumes the retained H1 source-anomaly records in the final signal gate.
 
 ## Previous candidate — Stage 4.17 (v0.9.9, Build 28)
 

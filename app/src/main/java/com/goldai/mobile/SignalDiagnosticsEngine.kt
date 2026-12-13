@@ -76,6 +76,16 @@ internal object SignalDiagnosticsEngine {
             }
         )
         checks += SignalDiagnosticCheck(
+            "h1_source_anomaly", "H1 source anomaly protection",
+            when (signal.sourceAnomalyGuard.status) {
+                SourceAnomalyGuardStatus.CLEAR -> SignalDiagnosticStatus.PASS
+                SourceAnomalyGuardStatus.REVIEW -> SignalDiagnosticStatus.REVIEW
+                SourceAnomalyGuardStatus.BLOCKED -> SignalDiagnosticStatus.BLOCKED
+                SourceAnomalyGuardStatus.UNAVAILABLE -> SignalDiagnosticStatus.UNAVAILABLE
+            },
+            signal.sourceAnomalyGuard.detail
+        )
+        checks += SignalDiagnosticCheck(
             "mtf_conflict", "Multi-timeframe conflict",
             when {
                 confluence.conflictDetected -> SignalDiagnosticStatus.BLOCKED

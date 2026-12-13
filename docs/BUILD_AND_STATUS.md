@@ -3,14 +3,26 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.10.3 (Stage 4.18.3 candidate)
-- Version code: 32
-- Previous verified build: 0.10.2 (versionCode 31, Stage 4.18.2)
+- Version: 0.10.4 (Stage 4.18.4 candidate)
+- Version code: 33
+- Previous candidate: 0.10.3 (versionCode 32, Stage 4.18.3)
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
 
-## Stage 4.18.3 — Historical replay data integrity (v0.10.3, Build 32 candidate)
+## Stage 4.18.4 — H1 source anomaly signal protection (v0.10.4, Build 33 candidate)
+
+- Propagates the H1 source anomaly evidence retained by the H4 provider snapshot into final signal qualification.
+- Matches source evidence to the exact latest completed H4 candle using its H4 timestamp; stale/mismatched quality snapshots are not silently trusted.
+- If a suspected H1 source anomaly lies inside the latest completed H4 bucket, the signal is forced to WAIT and entry, stop-loss and take-profit levels are withheld.
+- This catches an H1 anomaly that occurs earlier within the current H4 bucket even when later H1 candles are clean and the aggregated H4 range does not independently cross the H4 anomaly threshold.
+- Historical evaluations without a live quality snapshot rebuild H1 anomaly evidence from the time-truncated H1 candles, preserving look-ahead protection.
+- Source anomalies outside the latest completed H4 bucket do not block the current signal indefinitely.
+- Signals diagnostics now exposes the H1 source-anomaly guard as PASS, BLOCKED, REVIEW or UNAVAILABLE with an explicit explanation; insufficient contiguous H1 close-jump samples are marked REVIEW while range checks remain active.
+- Existing anomaly thresholds, BUY/SELL/WAIT scoring weights, qualification thresholds, multi-timeframe rules, risk planning, six screens, local paper journal, package ID, release signing identity and analysis-only/no-broker-execution safeguards are preserved.
+- Anomaly records are conservative review flags, not proof of a provider error. Physical-device acceptance remains pending.
+
+## Previous candidate — Stage 4.18.3 — Historical replay data integrity (v0.10.3, Build 32)
 
 - Historical replay retains the M5 source-input audit: source bars received, invalid bars rejected, duplicate timestamps consolidated, and potential missing intervals detected.
 - Forward outcome resolution checks each M5 bar for valid OHLC values and chronological timestamps. A duplicate/out-of-order bar or a short missing interval before a stop/target outcome is classified as DATA GAP.
@@ -19,7 +31,6 @@
 - Short gaps use the existing candle-gap boundary: more than 1.5 and up to 6 M5 intervals. Larger gaps remain possible market-session closures under the existing OHLC policy rather than being automatically labelled missing data.
 - The validation card now displays replay-input quality counters and has its own loading state, so a previous replay is not presented as the newly calculated result while replay is updating.
 - Existing BUY/SELL/WAIT qualification, score weights, thresholds, market-structure rules, execution-cost model, news filter, paper-only mode, package ID and signing identity are preserved.
-- This is a build candidate only. The device installation and on-device replay audit remain pending.
 
 ## Previous verified build — Stage 4.18.2 — Session-aware feed recovery (v0.10.2, Build 31)
 
@@ -49,7 +60,7 @@
 - Keeps H1 source anomalies separately visible when validated H1 bars are aggregated into H4 candles; H4 analysis anomaly counts remain distinct from H1 source anomaly counts.
 - Uses contiguous candle pairs only for close-jump baselines and requires at least five valid contiguous samples. If fewer are available, the app explains that close-jump review is limited while range checks remain active.
 - Does not change anomaly threshold constants, signal score weights, BUY/SELL/WAIT qualification thresholds, journal storage, package identity or broker-execution safeguards.
-- Source-H1 anomaly propagation into final signal qualification is reserved for Stage 4.18.4; this substage exposes the evidence without silently changing the signal engine.
+- Stage 4.18.4 subsequently propagates the retained H1 source-anomaly records into the final signal gate; this earlier substage exposed the evidence without changing signal qualification.
 
 ## Previous candidate — Stage 4.17 — Advanced signal diagnostics (v0.9.9, Build 28)
 

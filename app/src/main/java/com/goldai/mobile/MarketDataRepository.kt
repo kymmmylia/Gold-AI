@@ -34,7 +34,7 @@ internal data class PriceCandle(
 
 internal object MarketDataRepository {
     private const val BASE_URL = "https://xaus.com"
-    private const val USER_AGENT = "GoldAI-Android/0.10.2"
+    private const val USER_AGENT = "GoldAI-Android/0.10.4"
     private val quoteRequests = SingleFlightRequestCoordinator<String, SpotQuote>()
     private val candleRequests = SingleFlightRequestCoordinator<String, CandleSeriesSnapshot>()
     private val jsonRequests = SingleFlightRequestCoordinator<String, JSONObject>()
@@ -189,7 +189,8 @@ internal object MarketDataRepository {
                 rejectedSourceCandles = sourceSnapshot.quality.rejectedSourceCandles,
                 duplicateSourceCandles = sourceSnapshot.quality.duplicateSourceCandles,
                 warnings = (sourceSnapshot.quality.warnings + analysis.quality.warnings).distinct(),
-                sourceAnomalies = sourceSnapshot.quality.anomalies
+                sourceAnomalies = sourceSnapshot.quality.anomalies,
+                sourceCloseJumpBaselineSamples = sourceSnapshot.quality.closeJumpBaselineSamples
             ))
         } else sourceSnapshot
         val retained = snapshot.candles.takeLast(1_500)

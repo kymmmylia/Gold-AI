@@ -168,4 +168,66 @@ class SignalDiagnosticsEngineTest {
         assertEquals("NEUTRAL", trace.candidateLabel)
         assertFalse(trace.decisionSide == QualifiedSignalSide.BUY || trace.decisionSide == QualifiedSignalSide.SELL)
     }
+    @Test
+    fun h1SourceAnomalyProtectionIsShownAsBlockedDiagnostic() {
+        val guard = SourceAnomalyGuardSnapshot(
+            status = SourceAnomalyGuardStatus.BLOCKED,
+            detail = "A suspected H1 source-candle anomaly was detected inside the latest completed H4 candle."
+        )
+
+        val trace = SignalDiagnosticsEngine.build(
+            signal().copy(sourceAnomalyGuard = guard),
+            confluence()
+        )
+        val check = trace.checks.first { it.code == "h1_source_anomaly" }
+
+        assertEquals(SignalDiagnosticStatus.BLOCKED, check.status)
+        assertTrue(check.detail.contains("H1 source-candle anomaly"))
+    }
+
+    @Test
+    fun clearH1SourceAnomalyProtectionIsShownAsPassingDiagnostic() {
+        val guard = SourceAnomalyGuardSnapshot(
+            status = SourceAnomalyGuardStatus.CLEAR,
+            detail = "No suspected H1 source-candle anomalies were detected inside the latest completed H4 candle."
+        )
+
+        val trace = SignalDiagnosticsEngine.build(
+            signal().copy(sourceAnomalyGuard = guard),
+            confluence()
+        )
+
+        assertEquals(
+            SignalDiagnosticStatus.PASS,
+            trace.checks.first { it.code == "h1_source_anomaly" }.status
+        )
+    }
+
+    @Test
+    fun unavailableH1SourceAnomalyReviewIsNotMisreportedAsClear() {
+        val trace = SignalDiagnosticsEngine.build(signal(), confluence())
+
+        assertEquals(
+            SignalDiagnosticStatus.UNAVAILABLE,
+            trace.checks.first { it.code == "h1_source_anomaly" }.status
+        )
+    }
+
+    @Test
+    fun limitedH1SourceCloseJumpReviewIsShownAsReviewNotClear() {
+        val guard = SourceAnomalyGuardSnapshot(
+            status = SourceAnomalyGuardStatus.REVIEW,
+            detail = "No H1 source anomaly was flagged, but close-jump review has only 2 contiguous samples."
+        )
+        val trace = SignalDiagnosticsEngine.build(
+            signal().copy(sourceAnomalyGuard = guard),
+            confluence()
+        )
+
+        assertEquals(
+            SignalDiagnosticStatus.REVIEW,
+            trace.checks.first { it.code == "h1_source_anomaly" }.status
+        )
+    }
+
 }

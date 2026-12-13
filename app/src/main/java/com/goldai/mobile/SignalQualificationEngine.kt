@@ -4,6 +4,7 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
+import java.time.Instant
 
 internal enum class QualifiedSignalSide(val label: String) {
     BUY("BUY"),
@@ -42,6 +43,19 @@ internal data class SignalGuardrailSnapshot(
     val marketRegime: MarketRegimeSnapshot = MarketRegimeSnapshot()
 )
 
+internal enum class SourceAnomalyGuardStatus {
+    CLEAR,
+    REVIEW,
+    BLOCKED,
+    UNAVAILABLE
+}
+
+internal data class SourceAnomalyGuardSnapshot(
+    val status: SourceAnomalyGuardStatus = SourceAnomalyGuardStatus.UNAVAILABLE,
+    val detail: String = "H1 source anomaly review is unavailable until a recent completed H4 candle and sufficient H1 source history are available.",
+    val anomaly: CandleAnomaly? = null
+)
+
 internal data class QualifiedSignalSnapshot(
     val side: QualifiedSignalSide,
     val candidateSide: QualifiedSignalSide?,
@@ -55,7 +69,8 @@ internal data class QualifiedSignalSnapshot(
     val asOfEpochSeconds: Long?,
     val reason: String,
     val warning: String,
-    val guardrails: SignalGuardrailSnapshot = SignalGuardrailSnapshot()
+    val guardrails: SignalGuardrailSnapshot = SignalGuardrailSnapshot(),
+    val sourceAnomalyGuard: SourceAnomalyGuardSnapshot = SourceAnomalyGuardSnapshot()
 ) {
     val isQualified: Boolean
         get() = side != QualifiedSignalSide.WAIT
@@ -246,7 +261,8 @@ internal object SignalQualificationEngine {
         executionProfile: ExecutionCostProfile = ExecutionCostProfile(),
         calendarEvents: List<CalendarEvent> = emptyList(),
         calendarFetchedAtEpochMillis: Long? = null,
-        priceConsistency: SpotOhlcConsistencySnapshot? = null
+        priceConsistency: SpotOhlcConsistencySnapshot? = null,
+        dataQualityByTimeframe: Map<String, CandleDataQuality> = emptyMap()
     ): QualifiedSignalSnapshot {
         val m5 = candlesByTimeframe.entries
             .firstOrNull { it.key.equals("M5", ignoreCase = true) }
@@ -300,6 +316,11 @@ internal object SignalQualificationEngine {
                 quality.freshness == CandleFreshness.RECENT && quality.latestCandleAnomaly != null
             }
         }
+        val sourceAnomalyGuard = assessH1SourceAnomalyGuard(
+            candlesByTimeframe = candlesByTimeframe,
+            dataQualityByTimeframe = dataQualityByTimeframe,
+            nowEpochSeconds = nowEpochSeconds
+        )
         val macroAlignment = assessMacroAlignment(requiredRows, candidateSide)
         val midTimeframeConfirmations = countMidTimeframeConfirmations(requiredRows, candidateSide)
 
@@ -482,6 +503,8 @@ internal object SignalQualificationEngine {
                 "Waiting for at least ${MINIMUM_M5_HISTORY} completed M5 candles."
             anomalousCoreTimeframes.isNotEmpty() ->
                 "A suspected extreme OHLC candle was detected on ${anomalousCoreTimeframes.joinToString(", ")}. Maintain WAIT until the provider data is reviewed and a clean completed candle arrives."
+            sourceAnomalyGuard.status == SourceAnomalyGuardStatus.BLOCKED ->
+                sourceAnomalyGuard.detail
             priceConsistency != null && priceConsistency.status != SpotOhlcConsistencyStatus.CONSISTENT ->
                 priceConsistency.message
             !m5IsRecent && confluence.conflictDetected ->
@@ -563,7 +586,109 @@ internal object SignalQualificationEngine {
             asOfEpochSeconds = latest?.let { it.timestampSeconds + MarketTimeframe.M5.intervalSeconds },
             reason = blockReason ?: "All qualification gates passed using completed M5 candles, aligned H4/H1 macro context, validated multi-timeframe confirmation and a " + marketRegime.regime.name.lowercase().replace("_", " ") + " regime.",
             warning = "Research and paper-analysis only. Prices are public-feed references, not Market4You bid/ask quotes or executable orders. A score is not a win probability.",
-            guardrails = qualifiedGuardrails
+            guardrails = qualifiedGuardrails,
+            sourceAnomalyGuard = sourceAnomalyGuard
+        )
+    }
+
+    /**
+     * Checks H1 source bars that were aggregated into the latest completed H4
+     * candle. A source anomaly can be hidden by the wider H4 range threshold
+     * and by later clean H1 bars, so it must be reviewed independently.
+     */
+    private fun assessH1SourceAnomalyGuard(
+        candlesByTimeframe: Map<String, List<PriceCandle>>,
+        dataQualityByTimeframe: Map<String, CandleDataQuality>,
+        nowEpochSeconds: Long
+    ): SourceAnomalyGuardSnapshot {
+        val rawH4 = candlesByTimeframe.entries
+            .firstOrNull { it.key.equals("H4", ignoreCase = true) }
+            ?.value.orEmpty()
+        val preparedH4 = QuantDataPipeline.prepare(rawH4, MarketTimeframe.H4, nowEpochSeconds)
+        val latestH4 = preparedH4.candles.lastOrNull {
+            it.timestampSeconds + MarketTimeframe.H4.intervalSeconds <= nowEpochSeconds
+        } ?: return SourceAnomalyGuardSnapshot(
+            status = SourceAnomalyGuardStatus.UNAVAILABLE,
+            detail = "H1 source anomaly review is unavailable because no completed H4 candle is available."
+        )
+
+        if (preparedH4.quality.freshness != CandleFreshness.RECENT) {
+            return SourceAnomalyGuardSnapshot(
+                status = SourceAnomalyGuardStatus.UNAVAILABLE,
+                detail = "H1 source anomaly review is unavailable because the latest completed H4 candle is not recent."
+            )
+        }
+
+        val suppliedH4Quality = dataQualityByTimeframe.entries
+            .firstOrNull { it.key.equals("H4", ignoreCase = true) }
+            ?.value
+            ?.takeIf { it.lastCandleTimestampSeconds == latestH4.timestampSeconds }
+
+        val sourceAnomalies: List<CandleAnomaly>
+        val sourceCloseJumpBaselineSamples: Int?
+        val validSourceCount: Int
+        if (suppliedH4Quality != null) {
+            sourceAnomalies = suppliedH4Quality.sourceAnomalies
+            sourceCloseJumpBaselineSamples = suppliedH4Quality.sourceCloseJumpBaselineSamples
+            validSourceCount = suppliedH4Quality.validSourceCandles
+        } else {
+            // Historical replay has candles but no live repository quality map.
+            // Rebuild the H1 source evidence from the time-truncated H1 history.
+            val rawH1 = candlesByTimeframe.entries
+                .firstOrNull { it.key.equals("H1", ignoreCase = true) }
+                ?.value.orEmpty()
+            if (rawH1.isEmpty()) {
+                return SourceAnomalyGuardSnapshot(
+                    status = SourceAnomalyGuardStatus.UNAVAILABLE,
+                    detail = "H1 source anomaly review is unavailable because H1 source candles are missing."
+                )
+            }
+            val sourceQuality = QuantDataPipeline.prepare(rawH1, MarketTimeframe.H1, nowEpochSeconds).quality
+            sourceAnomalies = sourceQuality.anomalies
+            sourceCloseJumpBaselineSamples = sourceQuality.closeJumpBaselineSamples
+            validSourceCount = sourceQuality.validSourceCandles
+        }
+
+        if (validSourceCount <= CandleAnomalyPolicy.BASELINE_CANDLES) {
+            return SourceAnomalyGuardSnapshot(
+                status = SourceAnomalyGuardStatus.UNAVAILABLE,
+                detail = "H1 source anomaly review has only $validSourceCount valid source candles; at least ${CandleAnomalyPolicy.BASELINE_CANDLES + 1} are required."
+            )
+        }
+
+        val latestH4End = latestH4.timestampSeconds + MarketTimeframe.H4.intervalSeconds
+        val relevantAnomalies = sourceAnomalies.filter { anomaly ->
+            anomaly.timeframe.equals("H1", ignoreCase = true) &&
+                anomaly.timestampSeconds >= latestH4.timestampSeconds &&
+                anomaly.timestampSeconds < latestH4End
+        }
+        val latestAnomaly = relevantAnomalies.maxByOrNull { it.timestampSeconds }
+        if (latestAnomaly != null) {
+            val timestamp = Instant.ofEpochSecond(latestAnomaly.timestampSeconds).toString()
+            return SourceAnomalyGuardSnapshot(
+                status = SourceAnomalyGuardStatus.BLOCKED,
+                detail = "${relevantAnomalies.size} suspected H1 source-candle anomaly record(s) were detected inside the latest completed H4 candle. Latest: ${latestAnomaly.type.label} (${latestAnomaly.severity.label}) at $timestamp. Maintain WAIT until a clean completed H4 source bucket is available.",
+                anomaly = latestAnomaly
+            )
+        }
+
+        val limitedCloseJumpReview = when {
+            sourceCloseJumpBaselineSamples == null ->
+                "H1 source close-jump baseline sample count is unavailable; range review remains active."
+            sourceCloseJumpBaselineSamples < CandleAnomalyPolicy.MINIMUM_CLOSE_MOVE_SAMPLES ->
+                "H1 source close-jump review has only $sourceCloseJumpBaselineSamples contiguous baseline move(s); at least ${CandleAnomalyPolicy.MINIMUM_CLOSE_MOVE_SAMPLES} are required. Range review remains active."
+            else -> null
+        }
+        if (limitedCloseJumpReview != null) {
+            return SourceAnomalyGuardSnapshot(
+                status = SourceAnomalyGuardStatus.REVIEW,
+                detail = "No H1 source anomaly was flagged inside the latest completed H4 candle by the available checks. $limitedCloseJumpReview"
+            )
+        }
+
+        return SourceAnomalyGuardSnapshot(
+            status = SourceAnomalyGuardStatus.CLEAR,
+            detail = "No suspected H1 source-candle anomalies were detected inside the latest completed H4 candle."
         )
     }
 
