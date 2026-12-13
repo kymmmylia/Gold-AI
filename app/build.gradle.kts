@@ -16,8 +16,8 @@ android {
         applicationId = "com.goldai.mobile"
         minSdk = 26
         targetSdk = 35
-        versionCode = 29
-        versionName = "0.10.0"
+        versionCode = 30
+        versionName = "0.10.1"
         buildConfigField("String", "RELEASE_STAGE", "\"Stage 4.18.1\"")
     }
 
