@@ -50,12 +50,13 @@ class MarketDataRepositoryTest {
                     volume = 10.0
                 )
             } else {
+                val close = if (index > 20) 2_029.8 + (index - 20) * 0.02 else 2_000.02
                 PriceCandle(
                     timestampSeconds = timestamp,
-                    open = 2_000.0,
-                    high = 2_000.15,
-                    low = 1_999.85,
-                    close = 2_000.02,
+                    open = close - 0.01,
+                    high = close + 0.15,
+                    low = close - 0.15,
+                    close = close,
                     volume = 10.0
                 )
             }
