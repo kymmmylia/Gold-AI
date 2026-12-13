@@ -8,6 +8,33 @@ internal enum class ConfluenceBias(val label: String) {
     NEUTRAL("Neutral")
 }
 
+internal enum class MultiTimeframeAlignmentStatus {
+    CONFIRMED,
+    UNCONFIRMED,
+    CONFLICTED,
+    UNAVAILABLE
+}
+
+internal enum class MultiTimeframeConflictType(val label: String) {
+    WEIGHTED_DIVERGENCE("weighted directional divergence"),
+    MACRO_SPLIT("H4/H1 macro split"),
+    CONFIRMATION_SPLIT("M30/M15 confirmation split"),
+    MACRO_CONFIRMATION_OPPOSITION("macro and confirmation layers oppose"),
+    SETUP_COUNTERTREND("M5 setup opposes the macro direction"),
+    STRUCTURE_DIRECTION_MISMATCH("structure and composite direction disagree")
+}
+
+internal data class MultiTimeframeHierarchySnapshot(
+    val macroBias: ConfluenceBias = ConfluenceBias.NEUTRAL,
+    val confirmationBias: ConfluenceBias = ConfluenceBias.NEUTRAL,
+    val setupBias: ConfluenceBias = ConfluenceBias.NEUTRAL,
+    val alignmentStatus: MultiTimeframeAlignmentStatus = MultiTimeframeAlignmentStatus.UNAVAILABLE,
+    val conflictTypes: List<MultiTimeframeConflictType> = emptyList(),
+    val conflictTimeframes: List<String> = emptyList(),
+    val isFullyAligned: Boolean = false,
+    val detail: String = "Multi-timeframe hierarchy is unavailable until all five core timeframes have recent completed candles."
+)
+
 internal data class TimeframeConfluenceRow(
     val timeframe: String,
     val role: String,
@@ -42,7 +69,8 @@ internal data class MultiTimeframeConfluenceSnapshot(
     val conflictDetected: Boolean,
     val isReady: Boolean,
     val message: String,
-    val warning: String
+    val warning: String,
+    val hierarchy: MultiTimeframeHierarchySnapshot = MultiTimeframeHierarchySnapshot()
 ) {
     /**
      * Weighted context remains available for research, but it is actionable
@@ -55,7 +83,10 @@ internal data class MultiTimeframeConfluenceSnapshot(
         }
 
     val actionableBias: ConfluenceBias
-        get() = if (hasRecentCoreData && !conflictDetected) bias else ConfluenceBias.NEUTRAL
+        get() = if (hasRecentCoreData && !conflictDetected && hierarchy.isFullyAligned) bias else ConfluenceBias.NEUTRAL
+
+    val readyRequiredTimeframeCount: Int
+        get() = rows.count { it.timeframe in REQUIRED_TIMEFRAMES && it.isReady }
 
     val missingRequiredTimeframes: List<String>
         get() = rows.filter { it.timeframe in REQUIRED_TIMEFRAMES && !it.isReady }
@@ -204,11 +235,140 @@ internal object MultiTimeframeConfluenceEngine {
             requiredRows.all { it.isReady }
         val allCoreRecent = allRequiredReady &&
             requiredRows.all { it.dataFreshness == CandleFreshness.RECENT }
-        // Conflict is authoritative only after every core timeframe has
-        // recent completed data. Partial or delayed rows are provisional.
-        val conflict = allCoreRecent && totalWeight > 0.0 &&
+        // The five core timeframes are evaluated as a hierarchy:
+        // H4/H1 macro -> M30/M15 confirmation -> M5 setup.
+        // M1 remains optional and cannot repair or overrule a core-layer conflict.
+        val rowsByTimeframe = requiredRows.associateBy { it.timeframe }
+        val h4 = rowsByTimeframe["H4"]
+        val h1 = rowsByTimeframe["H1"]
+        val m30 = rowsByTimeframe["M30"]
+        val m15 = rowsByTimeframe["M15"]
+        val m5 = rowsByTimeframe["M5"]
+
+        fun sameDirectionalBias(first: TimeframeConfluenceRow?, second: TimeframeConfluenceRow?): ConfluenceBias {
+            if (first?.isReady != true || second?.isReady != true) return ConfluenceBias.NEUTRAL
+            return if (
+                first.direction != ConfluenceBias.NEUTRAL &&
+                first.direction == second.direction
+            ) first.direction else ConfluenceBias.NEUTRAL
+        }
+
+        val macroBias = sameDirectionalBias(h4, h1)
+        val confirmationBias = sameDirectionalBias(m30, m15)
+        val setupBias = m5?.takeIf { it.isReady }?.direction ?: ConfluenceBias.NEUTRAL
+
+        // Preserve the original weighted-divergence veto and add explicit
+        // hierarchy/structure conflict detection. These become authoritative
+        // only when all five core feeds are recent and fully validated.
+        val weightedConflict = allCoreRecent && totalWeight > 0.0 &&
             bullishWeight >= totalWeight * CONFLICT_SHARE_THRESHOLD &&
             bearishWeight >= totalWeight * CONFLICT_SHARE_THRESHOLD
+        val conflictTypes = mutableListOf<MultiTimeframeConflictType>()
+        val conflictTimeframes = linkedSetOf<String>()
+        if (allCoreRecent) {
+            val macroSplit = h4?.direction in setOf(ConfluenceBias.BULLISH, ConfluenceBias.BEARISH) &&
+                h1?.direction in setOf(ConfluenceBias.BULLISH, ConfluenceBias.BEARISH) &&
+                h4?.direction != h1?.direction
+            if (macroSplit) {
+                conflictTypes += MultiTimeframeConflictType.MACRO_SPLIT
+                conflictTimeframes += listOf("H4", "H1")
+            }
+
+            val confirmationSplit = m30?.direction in setOf(ConfluenceBias.BULLISH, ConfluenceBias.BEARISH) &&
+                m15?.direction in setOf(ConfluenceBias.BULLISH, ConfluenceBias.BEARISH) &&
+                m30?.direction != m15?.direction
+            if (confirmationSplit) {
+                conflictTypes += MultiTimeframeConflictType.CONFIRMATION_SPLIT
+                conflictTimeframes += listOf("M30", "M15")
+            }
+
+            if (
+                macroBias != ConfluenceBias.NEUTRAL &&
+                confirmationBias != ConfluenceBias.NEUTRAL &&
+                macroBias != confirmationBias
+            ) {
+                conflictTypes += MultiTimeframeConflictType.MACRO_CONFIRMATION_OPPOSITION
+                conflictTimeframes += listOf("H4", "H1", "M30", "M15")
+            }
+
+            if (
+                macroBias != ConfluenceBias.NEUTRAL &&
+                setupBias != ConfluenceBias.NEUTRAL &&
+                setupBias != macroBias
+            ) {
+                conflictTypes += MultiTimeframeConflictType.SETUP_COUNTERTREND
+                conflictTimeframes += listOf("H4", "H1", "M5")
+            }
+
+            val structureMismatches = requiredRows.filter { row ->
+                val structureDirection = when (row.structureBias) {
+                    StructureBias.BULLISH -> ConfluenceBias.BULLISH
+                    StructureBias.BEARISH -> ConfluenceBias.BEARISH
+                    StructureBias.NEUTRAL -> ConfluenceBias.NEUTRAL
+                }
+                structureDirection != ConfluenceBias.NEUTRAL &&
+                    row.direction != ConfluenceBias.NEUTRAL &&
+                    structureDirection != row.direction
+            }
+            if (structureMismatches.isNotEmpty()) {
+                conflictTypes += MultiTimeframeConflictType.STRUCTURE_DIRECTION_MISMATCH
+                conflictTimeframes += structureMismatches.map { it.timeframe }
+            }
+
+            if (weightedConflict) {
+                conflictTypes += MultiTimeframeConflictType.WEIGHTED_DIVERGENCE
+                conflictTimeframes += requiredRows
+                    .filter { it.direction == ConfluenceBias.BULLISH || it.direction == ConfluenceBias.BEARISH }
+                    .map { it.timeframe }
+            }
+        }
+
+        val hierarchyConflict = allCoreRecent && conflictTypes.isNotEmpty()
+        val hierarchyFullyAligned = allCoreRecent &&
+            macroBias != ConfluenceBias.NEUTRAL &&
+            confirmationBias == macroBias &&
+            setupBias == macroBias &&
+            bias == macroBias &&
+            !hierarchyConflict
+        val hierarchyStatus = when {
+            !allCoreRecent -> MultiTimeframeAlignmentStatus.UNAVAILABLE
+            hierarchyConflict -> MultiTimeframeAlignmentStatus.CONFLICTED
+            hierarchyFullyAligned -> MultiTimeframeAlignmentStatus.CONFIRMED
+            else -> MultiTimeframeAlignmentStatus.UNCONFIRMED
+        }
+        val hierarchyDetail = when {
+            !allCoreRecent ->
+                "MTF hierarchy unavailable: all five core timeframes must have recent, completed and validated candles."
+            hierarchyConflict -> {
+                val labels = conflictTypes.distinct().joinToString(", ") { it.label }
+                val frames = conflictTimeframes.joinToString("/")
+                "MTF conflict: $labels" + if (frames.isNotBlank()) " ($frames)." else "." +
+                    " Directional confirmation is invalidated; maintain WAIT until the five core timeframes realign."
+            }
+            macroBias == ConfluenceBias.NEUTRAL ->
+                "H4/H1 macro layer is not aligned. Both higher timeframes must confirm the same directional bias."
+            confirmationBias == ConfluenceBias.NEUTRAL ->
+                "M30/M15 confirmation layer is incomplete. Both middle timeframes must confirm the macro direction."
+            setupBias == ConfluenceBias.NEUTRAL ->
+                "M5 setup layer is neutral. Wait for a completed M5 direction that confirms the macro and confirmation layers."
+            setupBias != macroBias ->
+                "M5 setup direction does not confirm the H4/H1 macro direction. Maintain WAIT."
+            bias != macroBias ->
+                "Weighted multi-timeframe bias does not match the H4/H1, M30/M15 and M5 hierarchy. Maintain WAIT."
+            else ->
+                "H4/H1 macro, M30/M15 confirmation and M5 setup are aligned."
+        }
+        val hierarchy = MultiTimeframeHierarchySnapshot(
+            macroBias = macroBias,
+            confirmationBias = confirmationBias,
+            setupBias = setupBias,
+            alignmentStatus = hierarchyStatus,
+            conflictTypes = conflictTypes.distinct(),
+            conflictTimeframes = conflictTimeframes.toList(),
+            isFullyAligned = hierarchyFullyAligned,
+            detail = hierarchyDetail
+        )
+        val conflict = hierarchyConflict
         val integrityProblems = rows.filter { row ->
             row.timeframe in MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES &&
                 row.feedIntegrity?.let {
@@ -227,7 +387,8 @@ internal object MultiTimeframeConfluenceEngine {
                 val missing = requiredRows.filter { !it.isReady }.joinToString(", ") { it.timeframe }
                 "Waiting for completed, validated candles on: $missing."
             }
-            conflict -> "Timeframe conflict detected. Higher- and lower-timeframe price-action evidence is not aligned; maintain WAIT."
+            conflict -> hierarchy.detail
+            !hierarchy.isFullyAligned -> hierarchy.detail
             bias == ConfluenceBias.NEUTRAL -> "No dominant multi-timeframe direction. Price-action evidence is mixed or sideways; maintain WAIT."
             readyRows.any { it.dataFreshness == CandleFreshness.DELAYED } ->
                 "${bias.label} context across ${readyRows.size} timeframes, but some reference candles are delayed. This is not a trade signal."
@@ -245,7 +406,8 @@ internal object MultiTimeframeConfluenceEngine {
             conflictDetected = conflict,
             isReady = allRequiredReady,
             message = message,
-            warning = "Weighted scores summarize completed OHLC structure, raw price movement, active FVG/OB zones and sweep context. Recent candle gaps and conflicting duplicate OHLC timestamps fail closed; historical gaps remain diagnostic. Agreement is not confidence, win probability or a BUY/SELL trigger."
+            warning = "Weighted scores summarize completed OHLC structure, raw price movement, active FVG/OB zones and sweep context. BUY/SELL requires aligned H4/H1 macro, both M30/M15 confirmations and M5 setup. Recent candle gaps, conflicting duplicates and cross-layer structure conflicts fail closed. Agreement is not confidence, win probability or a BUY/SELL trigger.",
+            hierarchy = hierarchy
         )
     }
 }
