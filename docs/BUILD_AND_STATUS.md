@@ -21,7 +21,8 @@
 - Expired qualified signals are fully invalidated: side becomes WAIT; candidate direction, score and component points are cleared; old entry/SL/TP/R:R levels are removed; candidate-dependent guardrails are marked unavailable.
 - Regression coverage includes dynamic completion without refetch, forming-only NO DATA, forming candle masking stale completed data, stale MTF core readiness, M5 signal suppression and full expired-signal invalidation.
 - Existing freshness thresholds, BUY/SELL/WAIT score weights, qualification thresholds, market-structure rules, risk planning, execution-cost/news filters, six screens, journal, package identity, release signing identity and analysis-only safeguards remain unchanged.
-- Candidate build, signing/package verification and device acceptance are pending automated verification.
+- Main-branch GitHub Actions run #318 passed the complete unit-test suite, debug APK build, signed release APK build, APK signature/package identity verification and full source ZIP packaging.
+- Physical Android device acceptance remains pending until the user installs and checks v0.10.6.
 
 ## Previous candidate — Stage 4.19.1 — Live/replay point-in-time evaluation consistency (v0.10.5, Build 34)
 
