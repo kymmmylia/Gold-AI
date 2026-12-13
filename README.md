@@ -4,11 +4,23 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.10.5` (versionCode 34) — Stage 4.19.1 candidate
+- Version: `0.10.6` (versionCode 35) — Stage 4.19.2 candidate
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current candidate — Stage 4.19.1 (v0.10.5, Build 34)
+## Current candidate — Stage 4.19.2 (v0.10.6, Build 35)
+
+- Changes candle freshness to use the latest completed candle rather than allowing a recent still-forming provider bar to mask stale completed market data.
+- Retains the provider's latest raw candle timestamp separately from the latest completed-candle timestamp, so a forming bar can become the latest completed bar as time advances without requiring an incorrect freshness reset.
+- Updates freshness and candle-age diagnostics to advance from the latest completed bar; snapshots containing only a forming bar report NO DATA for completed-bar analysis.
+- Routes multi-timeframe readiness, M5 signal scoring, feed-health diagnostics and chart/data-quality freshness through the completed-candle age calculation.
+- A recent forming candle cannot make a stale H4/H1/M30/M15/M5 core timeframe ready or permit a directional signal from stale completed M5 candles.
+- When a previously qualified signal expires, the app now clears its candidate direction, score contributions and entry/SL/TP levels; the decision trace no longer presents old directional evidence as current.
+- Adds regression tests for forming-only snapshots, forming-bar masking of stale completed bars, MTF readiness, M5 signal suppression and expired-signal evidence clearing.
+- Preserves the existing freshness thresholds, BUY/SELL/WAIT scoring weights, qualification thresholds, structure rules, risk planning, execution-cost/news filters, six screens, paper journal, package identity, release signing identity and analysis-only/no-broker-execution safeguards.
+- This stage changes how completed-bar freshness is measured and displayed; it does not change trading strategy thresholds or claim that the public feed is executable broker pricing.
+
+## Previous candidate — Stage 4.19.1 (v0.10.5, Build 34)
 
 - Adds one canonical point-in-time signal evaluator that calculates multi-timeframe confluence and final qualification from the same candle map and the same explicit decision timestamp.
 - Routes live chart refresh, coordinated multi-timeframe refresh, state-change reevaluation and periodic news-filter reevaluation through that shared evaluator. Periodic reevaluation no longer reuses an older confluence snapshot.
