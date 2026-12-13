@@ -14,6 +14,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 - Scales bounded transient retry delays and per-feed circuit cooldowns by the estimated gold-market session.
 - Keeps the economic calendar independent of gold-market session hours and retains its existing refresh/circuit policy.
 - Shows the current estimated spot/OHLC recovery cadence in Data Quality.
+- Live Feed Integrity distinguishes stale data during expected maintenance/weekend windows from possible provider delays during a session that may be open.
 - Preserves Stage 4.16 circuit isolation, Stage 4.18.1 anomaly evidence, existing BUY/SELL/WAIT rules, the six screens, paper journal, package/signing identity and analysis-only/no-broker-execution safeguards.
 - Session hours remain approximate UTC context, not provider/broker confirmation. Foreground refresh only; no 24/7 background guarantee is added.
 
