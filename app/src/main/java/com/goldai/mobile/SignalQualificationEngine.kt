@@ -335,10 +335,12 @@ internal object SignalQualificationEngine {
             .filter { it.timestampSeconds + MarketTimeframe.M5.intervalSeconds <= nowEpochSeconds }
             .takeLast(240)
         val latest = completed.lastOrNull()
-        val structure = MarketStructureEngine.analyze(completed, "M5", nowEpochSeconds)
-        val zones = PriceZoneEngine.analyze(completed, "M5", nowEpochSeconds)
+        // The M5 series above is already validated, sorted and completed. Reuse it
+        // across downstream engines instead of repeating OHLC/anomaly scans.
+        val structure = MarketStructureEngine.analyzeValidatedCompleted(completed, "M5")
+        val zones = PriceZoneEngine.analyzeValidatedCompleted(completed, "M5")
         val context = PriceActionContextEngine.summarize(completed)
-        val marketRegime = MarketRegimeEngine.analyze(completed)
+        val marketRegime = MarketRegimeEngine.analyzeValidatedCompleted(completed)
 
         val candidateSide = when (confluence.actionableBias) {
             ConfluenceBias.BULLISH -> QualifiedSignalSide.BUY
@@ -366,17 +368,35 @@ internal object SignalQualificationEngine {
         }
         val allCoreRecent = requiredRows.size == MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES.size &&
             requiredRows.all { it.isReady && it.dataFreshness == CandleFreshness.RECENT }
-        val anomalousCoreTimeframes = MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES.mapNotNull { code ->
-            val timeframe = MarketTimeframe.fromCode(code) ?: return@mapNotNull null
-            val raw = candlesByTimeframe.entries
-                .firstOrNull { it.key.equals(code, ignoreCase = true) }
-                ?.value.orEmpty()
-            val completedBars = raw.filter {
-                it.timestampSeconds + timeframe.intervalSeconds <= nowEpochSeconds
+        val confluenceRowsByTimeframe = confluence.rows.associateBy { it.timeframe.trim().uppercase() }
+        val confluenceHasCompleteAnomalyReview =
+            MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES.all { code ->
+                confluenceRowsByTimeframe[code]?.anomalyReviewAvailable == true
             }
-            val quality = QuantDataPipeline.prepare(completedBars, timeframe, nowEpochSeconds).quality
-            code.takeIf {
-                quality.freshnessAt(nowEpochSeconds) == CandleFreshness.RECENT && quality.latestCandleAnomaly != null
+        val anomalousCoreTimeframes = if (confluenceHasCompleteAnomalyReview) {
+            // MTF already prepared each core feed at this exact decision timestamp.
+            // Reuse its latest-completed-candle anomaly result and avoid five more
+            // full normalization, sorting and anomaly-detection passes.
+            MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES.filter { code ->
+                val row = confluenceRowsByTimeframe[code]
+                row?.dataFreshness == CandleFreshness.RECENT &&
+                    row.latestCompletedAnomaly != null
+            }
+        } else {
+            // Compatibility fallback for manually constructed or older snapshots.
+            MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES.mapNotNull { code ->
+                val timeframe = MarketTimeframe.fromCode(code) ?: return@mapNotNull null
+                val raw = candlesByTimeframe.entries
+                    .firstOrNull { it.key.equals(code, ignoreCase = true) }
+                    ?.value.orEmpty()
+                val completedBars = raw.filter {
+                    it.timestampSeconds + timeframe.intervalSeconds <= nowEpochSeconds
+                }
+                val quality = QuantDataPipeline.prepare(completedBars, timeframe, nowEpochSeconds).quality
+                code.takeIf {
+                    quality.freshnessAt(nowEpochSeconds) == CandleFreshness.RECENT &&
+                        quality.latestCandleAnomaly != null
+                }
             }
         }
         val sourceAnomalyGuard = assessH1SourceAnomalyGuard(
