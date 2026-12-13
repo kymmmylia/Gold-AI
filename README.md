@@ -13,7 +13,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 - Adds lifecycle-aware foreground polling. Public spot, OHLC, calendar and periodic signal-revalidation loops pause when the app Activity enters STOPPED/background state and resume only while the app is STARTED/visible.
 - On foreground resume, refreshes the spot quote and all six coordinated timeframe feeds immediately in parallel; the existing single-flight request coordination and latest-generation guards remain active.
 - Runs an immediate signal-age and live-integrity check on foreground entry before waiting for the next five-second check. A stale or inconsistent directional snapshot is invalidated through the existing fail-closed path.
-- Cancels in-flight Compose-owned refresh work when the Activity stops; cancellation is propagated and loading flags remain protected by existing generation checks and finally blocks.
+- Cancels lifecycle-bound polling jobs when the Activity stops; manual UI actions retain their existing behavior, while request-generation checks prevent older responses from overwriting newer data.
 - Keeps historical replay and periodic news-filter reevaluation off the background polling path to reduce unnecessary CPU and network use.
 - Does not add a foreground service, background worker, 24/7 operation guarantee or broker execution. Gold AI remains a foreground analysis/paper-research app.
 - Preserves existing BUY/SELL/WAIT strategy, scoring weights, 65% MTF agreement and 75/100 qualification thresholds, six screens, journal, package ID, persistent release signing identity and user data.
