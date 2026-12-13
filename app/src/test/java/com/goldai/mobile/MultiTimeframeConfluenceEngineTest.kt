@@ -72,6 +72,7 @@ class MultiTimeframeConfluenceEngineTest {
 
         assertTrue(result.isReady)
         assertTrue(result.conflictDetected)
+        assertEquals(ConfluenceBias.NEUTRAL, result.actionableBias)
         assertTrue(result.message.contains("conflict", ignoreCase = true))
     }
 
@@ -141,6 +142,33 @@ class MultiTimeframeConfluenceEngineTest {
         assertTrue(coreRows.none { it.isReady })
         assertFalse(result.isReady)
         assertTrue(result.message.contains("Waiting for completed"))
+    }
+
+    @Test
+    fun partialCoreContextCannotPublishActionableBiasOrAuthoritativeConflict() {
+        val data = market(setOf("H4", "H1", "M30")) - "H4"
+        val result = MultiTimeframeConfluenceEngine.analyze(data, nowFor(data))
+
+        assertFalse(result.isReady)
+        assertFalse(result.conflictDetected)
+        assertEquals(ConfluenceBias.NEUTRAL, result.actionableBias)
+        assertTrue(result.message.contains("H4"))
+    }
+
+    @Test
+    fun delayedCoreContextCannotPublishActionableBias() {
+        val data = market(setOf("H4", "H1", "M30", "M15", "M5", "M1")).toMutableMap()
+        val h4 = data.getValue("H4")
+        val delay = MarketTimeframe.H4.recentAfterSeconds * 2L
+        data["H4"] = h4.map { it.copy(timestampSeconds = it.timestampSeconds - delay) }
+
+        val result = MultiTimeframeConfluenceEngine.analyze(data, now)
+        val h4Row = result.rows.first { it.timeframe == "H4" }
+
+        assertTrue(result.isReady)
+        assertEquals(CandleFreshness.DELAYED, h4Row.dataFreshness)
+        assertFalse(result.hasRecentCoreData)
+        assertEquals(ConfluenceBias.NEUTRAL, result.actionableBias)
     }
 
 }

@@ -3,14 +3,28 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.10.6 (Stage 4.19.2 candidate)
-- Version code: 35
-- Previous candidate: 0.10.5 (versionCode 34, Stage 4.19.1)
+- Version: 0.10.7 (Stage 4.19.3 candidate)
+- Version code: 36
+- Previous candidate: 0.10.6 (versionCode 35, Stage 4.19.2)
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
 
-## Stage 4.19.2 — Completed-candle freshness and stale-signal protection (v0.10.6, Build 35 candidate)
+## Stage 4.19.3 — BUY/SELL/WAIT decision consistency (v0.10.7, Build 36 candidate)
+
+- Separates the raw weighted multi-timeframe bias from the actionable bias. Raw context remains available for research; actionable bias is NEUTRAL unless H4, H1, M30, M15 and M5 are all ready with RECENT completed candles and no confirmed conflict.
+- Multi-timeframe conflict is authoritative only when the complete required core set is recent. Partial or delayed reference data cannot be presented as a confirmed directional conflict.
+- The signal engine derives BUY/SELL candidates only from actionable bias. Conflicting, incomplete or delayed core context yields no directional candidate and retains WAIT.
+- Adds shared `SignalDecisionConsistencyPolicy` used by the Outlook screen, Qualified Signal card and decision trace. Directional output must match the candidate and actionable MTF bias, have ready core data and satisfy the existing score threshold.
+- Inconsistent directional snapshots are safely displayed as WAIT. WAIT snapshots with entry/SL/TP/R:R/target levels are flagged as inconsistent and the UI withholds those levels.
+- The Outlook screen now reads the same final qualified signal as the Signals screen instead of hardcoding WAIT.
+- A score above 75 while the final decision is WAIT is displayed as REVIEW, with an explanation that score alone does not qualify a setup.
+- Regression tests cover conflict suppression, partial core data, delayed core data, opposite-side mismatch, WAIT with a passing score and WAIT carrying risk levels.
+- Existing BUY/SELL/WAIT score weights, 65% agreement threshold, 75/100 qualification threshold, structure rules, risk planning, quote/news/execution-cost filters, six screens, journal, package/signing identity and analysis-only safeguards are preserved.
+- Automated build, signing/package verification and Android device acceptance are pending.
+
+## Previous candidate — Stage 4.19.2 — Completed-candle freshness and stale-signal protection (v0.10.6, Build 35 candidate)
+
 
 - `CandleDataQuality` retains the latest raw candle timestamp and a separate latest completed-candle timestamp.
 - Freshness/age calculations use the newest completed candle. If the newest raw provider candle is still forming, the prior completed candle remains the freshness reference until the new bar closes.

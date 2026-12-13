@@ -38,6 +38,19 @@ internal data class MultiTimeframeConfluenceSnapshot(
     val message: String,
     val warning: String
 ) {
+    /**
+     * Weighted context remains available for research, but it is actionable
+     * only when every required core timeframe is ready and no directional
+     * conflict is detected.
+     */
+    val hasRecentCoreData: Boolean
+        get() = isReady && REQUIRED_TIMEFRAMES.all { code ->
+            rows.any { it.timeframe == code && it.isReady && it.dataFreshness == CandleFreshness.RECENT }
+        }
+
+    val actionableBias: ConfluenceBias
+        get() = if (hasRecentCoreData && !conflictDetected) bias else ConfluenceBias.NEUTRAL
+
     val missingRequiredTimeframes: List<String>
         get() = rows.filter { it.timeframe in REQUIRED_TIMEFRAMES && !it.isReady }
             .map { it.timeframe }
@@ -174,12 +187,16 @@ internal object MultiTimeframeConfluenceEngine {
         val agreement = if (totalWeight > 0.0) {
             (maxOf(bullishWeight, bearishWeight) / totalWeight * 100.0).roundToInt().coerceIn(0, 100)
         } else 0
-        val conflict = totalWeight > 0.0 &&
-            bullishWeight >= totalWeight * CONFLICT_SHARE_THRESHOLD &&
-            bearishWeight >= totalWeight * CONFLICT_SHARE_THRESHOLD
         val requiredRows = rows.filter { it.timeframe in MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES }
         val allRequiredReady = requiredRows.size == MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES.size &&
             requiredRows.all { it.isReady }
+        val allCoreRecent = allRequiredReady &&
+            requiredRows.all { it.dataFreshness == CandleFreshness.RECENT }
+        // Conflict is authoritative only after every core timeframe has
+        // recent completed data. Partial or delayed rows are provisional.
+        val conflict = allCoreRecent && totalWeight > 0.0 &&
+            bullishWeight >= totalWeight * CONFLICT_SHARE_THRESHOLD &&
+            bearishWeight >= totalWeight * CONFLICT_SHARE_THRESHOLD
 
         val message = when {
             !allRequiredReady -> {

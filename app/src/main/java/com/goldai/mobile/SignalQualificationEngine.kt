@@ -336,7 +336,7 @@ internal object SignalQualificationEngine {
         val context = PriceActionContextEngine.summarize(completed)
         val marketRegime = MarketRegimeEngine.analyze(completed)
 
-        val candidateSide = when (confluence.bias) {
+        val candidateSide = when (confluence.actionableBias) {
             ConfluenceBias.BULLISH -> QualifiedSignalSide.BUY
             ConfluenceBias.BEARISH -> QualifiedSignalSide.SELL
             ConfluenceBias.NEUTRAL -> null

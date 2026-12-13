@@ -43,6 +43,81 @@ internal data class SignalDiagnosticsSnapshot(
     val warning: String
 )
 
+internal data class SignalDecisionConsistencySnapshot(
+    val isConsistent: Boolean,
+    val displaySide: QualifiedSignalSide,
+    val detail: String
+)
+
+/**
+ * Shared presentation/diagnostic guard for the final decision.
+ * It does not change the strategy or create a signal; it prevents a
+ * contradictory snapshot from being displayed as actionable BUY/SELL.
+ */
+internal object SignalDecisionConsistencyPolicy {
+    fun assess(
+        signal: QualifiedSignalSnapshot,
+        confluence: MultiTimeframeConfluenceSnapshot
+    ): SignalDecisionConsistencySnapshot {
+        val candidate = signal.candidateSide?.takeIf { it != QualifiedSignalSide.WAIT }
+        val candidateBias = when (candidate) {
+            QualifiedSignalSide.BUY -> ConfluenceBias.BULLISH
+            QualifiedSignalSide.SELL -> ConfluenceBias.BEARISH
+            else -> null
+        }
+        val hasPublishedRiskLevels = signal.entryPrice != null || signal.stopLoss != null ||
+            signal.takeProfit != null || signal.riskReward != null || signal.targetMethod != null
+        val directionalRiskGeometryValid = when (signal.side) {
+            QualifiedSignalSide.BUY -> signal.entryPrice != null && signal.entryPrice.isFinite() &&
+                signal.stopLoss != null && signal.stopLoss.isFinite() &&
+                signal.takeProfit != null && signal.takeProfit.isFinite() &&
+                signal.riskReward != null && signal.riskReward.isFinite() &&
+                signal.entryPrice > signal.stopLoss && signal.takeProfit > signal.entryPrice && signal.riskReward > 0.0
+            QualifiedSignalSide.SELL -> signal.entryPrice != null && signal.entryPrice.isFinite() &&
+                signal.stopLoss != null && signal.stopLoss.isFinite() &&
+                signal.takeProfit != null && signal.takeProfit.isFinite() &&
+                signal.riskReward != null && signal.riskReward.isFinite() &&
+                signal.entryPrice < signal.stopLoss && signal.takeProfit < signal.entryPrice && signal.riskReward > 0.0
+            QualifiedSignalSide.WAIT -> false
+        }
+        val problem = when {
+            signal.side != QualifiedSignalSide.WAIT && !confluence.isReady ->
+                "A directional ${signal.side.label} decision cannot be published while required core timeframes are incomplete."
+            signal.side != QualifiedSignalSide.WAIT && confluence.conflictDetected ->
+                "A directional ${signal.side.label} decision cannot be published while multi-timeframe conflict is active."
+            signal.side != QualifiedSignalSide.WAIT && candidate != signal.side ->
+                "Final ${signal.side.label} does not match the directional candidate ${candidate?.label ?: "NEUTRAL"}."
+            signal.side != QualifiedSignalSide.WAIT && candidateBias != confluence.actionableBias ->
+                "Final ${signal.side.label} does not match the actionable multi-timeframe bias ${confluence.actionableBias.label}."
+            signal.side != QualifiedSignalSide.WAIT && signal.scorePercent < SignalQualificationEngine.QUALIFICATION_THRESHOLD ->
+                "A directional decision is published below the existing ${SignalQualificationEngine.QUALIFICATION_THRESHOLD}/100 qualification threshold."
+            signal.side != QualifiedSignalSide.WAIT && !directionalRiskGeometryValid ->
+                "A directional decision is missing a correctly ordered entry, stop-loss, take-profit and positive risk/reward plan."
+            signal.side == QualifiedSignalSide.WAIT && hasPublishedRiskLevels ->
+                "WAIT must not publish entry, stop-loss, take-profit or risk/reward levels."
+            candidateBias != null && candidateBias != confluence.actionableBias ->
+                "The provisional ${candidate!!.label} candidate does not match the actionable multi-timeframe bias ${confluence.actionableBias.label}."
+            candidateBias == null && confluence.actionableBias != ConfluenceBias.NEUTRAL ->
+                "The actionable multi-timeframe bias is ${confluence.actionableBias.label}, but no matching directional candidate is recorded."
+            else -> null
+        }
+        val detail = problem ?: if (signal.side == QualifiedSignalSide.WAIT) {
+            if (candidate != null) {
+                "Final decision is WAIT. ${candidate.label} is provisional context only; another qualification gate remains blocked: ${signal.reason} No risk levels are published."
+            } else {
+                "Final WAIT is consistent with the absence of a complete, conflict-free actionable direction. ${signal.reason}"
+            }
+        } else {
+            "Final ${signal.side.label}, candidate ${candidate!!.label}, actionable MTF bias ${confluence.actionableBias.label} and the existing score threshold are aligned."
+        }
+        return SignalDecisionConsistencySnapshot(
+            isConsistent = problem == null,
+            displaySide = if (problem == null) signal.side else QualifiedSignalSide.WAIT,
+            detail = detail
+        )
+    }
+}
+
 /** Explains existing outputs without recalculating or changing signal qualification. */
 internal object SignalDiagnosticsEngine {
     private val timeframeOrder = listOf("H4", "H1", "M30", "M15", "M5", "M1")
@@ -98,10 +173,22 @@ internal object SignalDiagnosticsEngine {
                 else -> "No weighted bullish/bearish conflict is detected."
             }
         )
+        val hasPublishedRiskLevels = signal.entryPrice != null || signal.stopLoss != null ||
+            signal.takeProfit != null || signal.riskReward != null || signal.targetMethod != null
+        val consistency = SignalDecisionConsistencyPolicy.assess(signal, confluence)
+        checks += SignalDiagnosticCheck(
+            "decision_consistency", "BUY / SELL / WAIT consistency",
+            if (consistency.isConsistent) SignalDiagnosticStatus.PASS else SignalDiagnosticStatus.BLOCKED,
+            consistency.detail
+        )
         checks += SignalDiagnosticCheck(
             "candidate", "Directional candidate",
-            if (expectedBias == null) SignalDiagnosticStatus.BLOCKED else SignalDiagnosticStatus.PASS,
-            if (expectedBias == null) "No dominant bullish or bearish candidate is available."
+            when {
+                expectedBias != null -> SignalDiagnosticStatus.PASS
+                signal.side == QualifiedSignalSide.WAIT && confluence.actionableBias == ConfluenceBias.NEUTRAL -> SignalDiagnosticStatus.INFO
+                else -> SignalDiagnosticStatus.BLOCKED
+            },
+            if (expectedBias == null) "No actionable bullish or bearish candidate is available; the final WAIT state is expected."
             else "Candidate is ${candidate!!.label}; the final decision can still be WAIT if another gate blocks it."
         )
         checks += SignalDiagnosticCheck(
@@ -229,10 +316,21 @@ internal object SignalDiagnosticsEngine {
         )
         checks += SignalDiagnosticCheck(
             "score", "Price-action evidence score",
-            if (signal.scorePercent >= SignalQualificationEngine.QUALIFICATION_THRESHOLD) SignalDiagnosticStatus.PASS else SignalDiagnosticStatus.BLOCKED,
-            "${signal.scorePercent}/100; existing minimum is ${SignalQualificationEngine.QUALIFICATION_THRESHOLD}/100. This is a rule score, not win probability."
+            when {
+                signal.scorePercent >= SignalQualificationEngine.QUALIFICATION_THRESHOLD &&
+                    consistency.displaySide == QualifiedSignalSide.WAIT -> SignalDiagnosticStatus.REVIEW
+                signal.scorePercent >= SignalQualificationEngine.QUALIFICATION_THRESHOLD -> SignalDiagnosticStatus.PASS
+                else -> SignalDiagnosticStatus.BLOCKED
+            },
+            if (consistency.displaySide == QualifiedSignalSide.WAIT &&
+                signal.scorePercent >= SignalQualificationEngine.QUALIFICATION_THRESHOLD
+            ) {
+                "${signal.scorePercent}/100 reaches the score threshold, but score alone does not qualify a trade. Final decision remains WAIT: ${signal.reason}"
+            } else {
+                "${signal.scorePercent}/100; existing minimum is ${SignalQualificationEngine.QUALIFICATION_THRESHOLD}/100. This is a rule score, not win probability."
+            }
         )
-        val riskValid = when (signal.side) {
+        val riskValid = when (consistency.displaySide) {
             QualifiedSignalSide.BUY -> signal.entryPrice != null && signal.stopLoss != null && signal.takeProfit != null &&
                 signal.entryPrice > signal.stopLoss && signal.takeProfit > signal.entryPrice && (signal.riskReward ?: 0.0) > 0.0
             QualifiedSignalSide.SELL -> signal.entryPrice != null && signal.stopLoss != null && signal.takeProfit != null &&
@@ -242,13 +340,20 @@ internal object SignalDiagnosticsEngine {
         checks += SignalDiagnosticCheck(
             "risk_plan", "Structural entry / SL / TP plan",
             when {
-                signal.side == QualifiedSignalSide.WAIT -> SignalDiagnosticStatus.INFO
+                consistency.displaySide == QualifiedSignalSide.WAIT && hasPublishedRiskLevels -> SignalDiagnosticStatus.BLOCKED
+                consistency.displaySide == QualifiedSignalSide.WAIT -> SignalDiagnosticStatus.INFO
                 riskValid -> SignalDiagnosticStatus.PASS
                 else -> SignalDiagnosticStatus.BLOCKED
             },
-            if (signal.side == QualifiedSignalSide.WAIT) "No entry, stop-loss or take-profit levels are published while the final decision is WAIT."
-            else if (riskValid) "Entry, stop-loss, take-profit and positive risk/reward geometry are present."
-            else "Qualified decision is missing valid structural entry/stop/target geometry."
+            if (consistency.displaySide == QualifiedSignalSide.WAIT && hasPublishedRiskLevels) {
+                "WAIT is inconsistent because one or more directional risk levels remain published."
+            } else if (consistency.displaySide == QualifiedSignalSide.WAIT) {
+                "No entry, stop-loss or take-profit levels are published while the final decision is WAIT."
+            } else if (riskValid) {
+                "Entry, stop-loss, take-profit and positive risk/reward geometry are present."
+            } else {
+                "Qualified decision is missing valid structural entry/stop/target geometry."
+            }
         )
 
         val timeframeDiagnostics = confluence.rows.sortedBy { row ->
@@ -278,8 +383,9 @@ internal object SignalDiagnosticsEngine {
                 .withZone(ZoneId.systemDefault()).format(Instant.ofEpochSecond(it))
         } ?: "Unavailable"
         return SignalDiagnosticsSnapshot(
-            decisionSide = signal.side, candidateSide = candidate, candidateLabel = candidate?.label ?: "NEUTRAL",
-            scorePercent = signal.scorePercent, decisionTimeLabel = timeLabel, primaryReason = signal.reason,
+            decisionSide = consistency.displaySide, candidateSide = candidate, candidateLabel = candidate?.label ?: "NEUTRAL",
+            scorePercent = signal.scorePercent, decisionTimeLabel = timeLabel,
+            primaryReason = if (consistency.isConsistent) signal.reason else consistency.detail,
             checks = checks, timeframes = timeframeDiagnostics, evidence = signal.components,
             warning = "${signal.warning} ${confluence.warning}"
         )
