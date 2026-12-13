@@ -9,7 +9,7 @@ class LiveSignalIntegrityPolicyTest {
     private val now = 1_900_000_000L
     private val m5DecisionTime = now - MarketTimeframe.M5.intervalSeconds
 
-    private fun quote(
+    private fun makeQuote(
         ageSeconds: Long? = 5L,
         isFresh: Boolean = true,
         providerStatus: String = "fresh",
@@ -71,7 +71,7 @@ class LiveSignalIntegrityPolicyTest {
         isReady = true
     )
 
-    private fun confluence(
+    private fun makeConfluence(
         conflict: Boolean = false,
         bias: ConfluenceBias = ConfluenceBias.BULLISH
     ): MultiTimeframeConfluenceSnapshot {
@@ -91,7 +91,7 @@ class LiveSignalIntegrityPolicyTest {
         )
     }
 
-    private fun signal(
+    private fun makeSignal(
         side: QualifiedSignalSide = QualifiedSignalSide.BUY,
         asOf: Long? = m5DecisionTime,
         riskValid: Boolean = true
@@ -118,10 +118,10 @@ class LiveSignalIntegrityPolicyTest {
     )
 
     private fun assess(
-        signal: QualifiedSignalSnapshot = signal(),
-        quote: SpotQuote? = quote(),
+        signal: QualifiedSignalSnapshot = makeSignal(),
+        quote: SpotQuote? = makeQuote(),
         quality: Map<String, CandleDataQuality> = qualities(),
-        confluence: MultiTimeframeConfluenceSnapshot = confluence()
+        confluence: MultiTimeframeConfluenceSnapshot = makeConfluence()
     ) = LiveSignalIntegrityPolicy.assess(
         signal = signal,
         quote = quote,
@@ -149,7 +149,7 @@ class LiveSignalIntegrityPolicyTest {
 
     @Test
     fun expiredSpotQuoteBlocksDirectionalSignalEvenWhenM5IsRecent() {
-        val result = assess(quote = quote(ageSeconds = 91L))
+        val result = assess(quote = makeQuote(ageSeconds = 91L))
 
         assertEquals(LiveSignalIntegrityStatus.BLOCKED, result.status)
         assertTrue(result.detail.contains("spot quote is stale"))
@@ -157,7 +157,7 @@ class LiveSignalIntegrityPolicyTest {
 
     @Test
     fun providerMustExplicitlyMarkSpotQuoteFresh() {
-        val result = assess(quote = quote(providerStatus = "unknown"))
+        val result = assess(quote = makeQuote(providerStatus = "unknown"))
 
         assertEquals(LiveSignalIntegrityStatus.BLOCKED, result.status)
         assertTrue(result.detail.contains("not marked"))
@@ -165,7 +165,7 @@ class LiveSignalIntegrityPolicyTest {
 
     @Test
     fun invalidSpotPriceBlocksDirectionalSignal() {
-        val result = assess(quote = quote(price = Double.NaN))
+        val result = assess(quote = makeQuote(price = Double.NaN))
 
         assertEquals(LiveSignalIntegrityStatus.BLOCKED, result.status)
         assertTrue(result.detail.contains("invalid price"))
@@ -212,7 +212,7 @@ class LiveSignalIntegrityPolicyTest {
 
     @Test
     fun signalMustReferenceTheLatestValidatedM5CompletedCandle() {
-        val result = assess(signal = signal(asOf = m5DecisionTime - 300L))
+        val result = assess(signal = makeSignal(asOf = m5DecisionTime - 300L))
 
         assertEquals(LiveSignalIntegrityStatus.BLOCKED, result.status)
         assertTrue(result.detail.contains("different M5 completed candle"))
@@ -220,7 +220,7 @@ class LiveSignalIntegrityPolicyTest {
 
     @Test
     fun multiTimeframeConflictBlocksDirectionalSignal() {
-        val result = assess(confluence = confluence(conflict = true))
+        val result = assess(confluence = makeConfluence(conflict = true))
 
         assertEquals(LiveSignalIntegrityStatus.BLOCKED, result.status)
         assertTrue(result.detail.contains("directional conflict"))
@@ -228,7 +228,7 @@ class LiveSignalIntegrityPolicyTest {
 
     @Test
     fun oppositeActionableBiasBlocksDirectionalSignal() {
-        val result = assess(confluence = confluence(bias = ConfluenceBias.BEARISH))
+        val result = assess(confluence = makeConfluence(bias = ConfluenceBias.BEARISH))
 
         assertEquals(LiveSignalIntegrityStatus.BLOCKED, result.status)
         assertTrue(result.detail.contains("bias no longer matches"))
@@ -236,7 +236,7 @@ class LiveSignalIntegrityPolicyTest {
 
     @Test
     fun invalidRiskPlanBlocksDirectionalSignal() {
-        val result = assess(signal = signal(riskValid = false))
+        val result = assess(signal = makeSignal(riskValid = false))
 
         assertEquals(LiveSignalIntegrityStatus.BLOCKED, result.status)
         assertTrue(result.detail.contains("risk plan is not independently valid"))
@@ -245,10 +245,10 @@ class LiveSignalIntegrityPolicyTest {
     @Test
     fun waitDoesNotTriggerDirectionalIntegrityFailure() {
         val result = assess(
-            signal = signal(side = QualifiedSignalSide.WAIT, riskValid = false),
+            signal = makeSignal(side = QualifiedSignalSide.WAIT, riskValid = false),
             quote = null,
             quality = emptyMap(),
-            confluence = confluence(bias = ConfluenceBias.NEUTRAL)
+            confluence = makeConfluence(bias = ConfluenceBias.NEUTRAL)
         )
 
         assertEquals(LiveSignalIntegrityStatus.NOT_APPLICABLE, result.status)
