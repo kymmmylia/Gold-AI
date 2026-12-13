@@ -70,6 +70,8 @@ class MarketIntegrityPolicyTest {
         val result = QuantDataPipeline.prepare(candles, MarketTimeframe.M1, now)
 
         assertEquals(0, result.quality.suspectedAnomalyCandles)
+        assertTrue(result.quality.anomalies.isEmpty())
+        assertEquals(40, result.quality.analysisCandles)
         assertEquals(null, result.quality.latestCandleAnomaly)
     }
 
