@@ -183,7 +183,7 @@ class H1SourceAnomalySignalProtectionTest {
         )
 
         assertEquals(SourceAnomalyGuardStatus.REVIEW, signal.sourceAnomalyGuard.status)
-        assertTrue(signal.sourceAnomalyGuard.detail.contains("Close-jump review has only 2"))
+        assertTrue(signal.sourceAnomalyGuard.detail.contains("H1 source close-jump review has only 2"))
     }
 
     @Test
