@@ -10,6 +10,9 @@ internal enum class MarketFeedHealthStatus(val label: String) {
     SPOT_FRESH_OHLC_DELAYED("SPOT FRESH / OHLC DELAYED"),
     OHLC_RECENT_SPOT_UNVERIFIED("OHLC RECENT / SPOT UNVERIFIED"),
     SUSPECTED_CANDLE_ANOMALY("SUSPECTED CANDLE ANOMALY"),
+    RECENT_CANDLE_GAP("RECENT CANDLE GAP"),
+    CONFLICTING_DUPLICATE_OHLC("CONFLICTING DUPLICATE OHLC"),
+    CANDLE_FEED_INTEGRITY_ISSUE("CANDLE FEED INTEGRITY ISSUE"),
     PARTIAL_OR_UNAVAILABLE("PARTIAL / UNAVAILABLE")
 }
 
@@ -33,11 +36,18 @@ internal object MarketFeedHealthMonitor {
         val candleFreshness = quality?.freshnessAt(nowEpochSeconds) ?: CandleFreshness.NO_DATA
         val candleAge = quality?.ageAt(nowEpochSeconds)
         val latestAnomaly = quality?.latestCandleAnomaly
+        val integrity = CandleFeedIntegrityPolicy.assess(quality, quality?.timeframe.orEmpty())
 
         val status = when {
             quote == null && quality == null -> MarketFeedHealthStatus.NO_DATA
             candleFreshness == CandleFreshness.RECENT && latestAnomaly != null ->
                 MarketFeedHealthStatus.SUSPECTED_CANDLE_ANOMALY
+            integrity.status == CandleFeedIntegrityStatus.GAP_AND_CONFLICTING_DUPLICATE ->
+                MarketFeedHealthStatus.CANDLE_FEED_INTEGRITY_ISSUE
+            integrity.status == CandleFeedIntegrityStatus.RECENT_GAP ->
+                MarketFeedHealthStatus.RECENT_CANDLE_GAP
+            integrity.status == CandleFeedIntegrityStatus.CONFLICTING_DUPLICATE ->
+                MarketFeedHealthStatus.CONFLICTING_DUPLICATE_OHLC
             spotFresh && candleFreshness == CandleFreshness.RECENT ->
                 MarketFeedHealthStatus.BOTH_FEEDS_RECENT
             !spotFresh &&
@@ -92,6 +102,10 @@ internal object MarketFeedHealthMonitor {
                 "OHLC candles are recent, but the public spot quote is not currently verified."
             MarketFeedHealthStatus.SUSPECTED_CANDLE_ANOMALY ->
                 latestAnomaly?.description ?: "The latest candle is flagged for review."
+            MarketFeedHealthStatus.RECENT_CANDLE_GAP,
+            MarketFeedHealthStatus.CONFLICTING_DUPLICATE_OHLC,
+            MarketFeedHealthStatus.CANDLE_FEED_INTEGRITY_ISSUE ->
+                integrity.message + " Directional analysis remains at WAIT until a clean provider snapshot is received."
             MarketFeedHealthStatus.PARTIAL_OR_UNAVAILABLE ->
                 when {
                     session.state == MarketSessionState.WEEKEND_CLOSED &&
