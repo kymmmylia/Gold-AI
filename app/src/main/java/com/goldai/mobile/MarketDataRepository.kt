@@ -189,7 +189,8 @@ internal object MarketDataRepository {
                 rejectedSourceCandles = sourceSnapshot.quality.rejectedSourceCandles,
                 duplicateSourceCandles = sourceSnapshot.quality.duplicateSourceCandles,
                 warnings = (sourceSnapshot.quality.warnings + analysis.quality.warnings).distinct(),
-                sourceAnomalies = sourceSnapshot.quality.anomalies
+                sourceAnomalies = sourceSnapshot.quality.anomalies,
+                sourceCloseJumpBaselineSamples = sourceSnapshot.quality.closeJumpBaselineSamples
             ))
         } else sourceSnapshot
         val retained = snapshot.candles.takeLast(1_500)
