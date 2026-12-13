@@ -536,6 +536,31 @@ class SignalQualificationEngineTest {
     }
 
     @Test
+    fun delayedCoreContextCannotCreateDirectionalCandidate() {
+        val now = 1_700_000_000L
+        val candles = multiTimeframeFixture(now).toMutableMap()
+        val delay = MarketTimeframe.H4.recentAfterSeconds * 2L
+        candles["H4"] = candles.getValue("H4").map {
+            it.copy(timestampSeconds = it.timestampSeconds - delay)
+        }
+        val delayed = MultiTimeframeConfluenceEngine.analyze(candles, now)
+
+        val result = SignalQualificationEngine.evaluate(
+            candlesByTimeframe = candles,
+            confluence = delayed,
+            nowEpochSeconds = now
+        )
+
+        assertTrue(delayed.isReady)
+        assertFalse(delayed.hasRecentCoreData)
+        assertEquals(ConfluenceBias.NEUTRAL, delayed.actionableBias)
+        assertEquals(QualifiedSignalSide.WAIT, result.side)
+        assertEquals(null, result.candidateSide)
+        assertEquals(0, result.scorePercent)
+        assertTrue(result.reason.contains("delayed", ignoreCase = true))
+    }
+
+    @Test
     fun historicalReplayAccountsForEveryDecisionInRegimeBreakdown() {
         val now = 1_700_000_000L
         val m5 = (0 until 150).map { index ->
