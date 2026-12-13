@@ -213,4 +213,21 @@ class SignalDiagnosticsEngineTest {
         )
     }
 
+    @Test
+    fun limitedH1SourceCloseJumpReviewIsShownAsReviewNotClear() {
+        val guard = SourceAnomalyGuardSnapshot(
+            status = SourceAnomalyGuardStatus.REVIEW,
+            detail = "No H1 source anomaly was flagged, but close-jump review has only 2 contiguous samples."
+        )
+        val trace = SignalDiagnosticsEngine.build(
+            signal().copy(sourceAnomalyGuard = guard),
+            confluence()
+        )
+
+        assertEquals(
+            SignalDiagnosticStatus.REVIEW,
+            trace.checks.first { it.code == "h1_source_anomaly" }.status
+        )
+    }
+
 }
