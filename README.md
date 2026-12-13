@@ -4,11 +4,24 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.11.1` (versionCode 40) — Stage 4.20.2 candidate
+- Version: `0.11.2` (versionCode 41) — Stage 4.20.3 candidate
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current candidate — Stage 4.20.2 (v0.11.1, Build 40)
+## Current candidate — Stage 4.20.3 (v0.11.2, Build 41)
+
+- Adds a live feed diagnostics dashboard inside the existing Tools screen; the six main navigation screens remain unchanged.
+- Displays the public spot feed and all six coordinated candle feeds (H4/H1/M30/M15/M5/M1) with completed-candle freshness, data age, validated candle counts, rejected candles, potential gaps and circuit-breaker state.
+- Shows circuit cooldown time remaining, half-open probe status, failure streaks, last successful refresh, last attempted refresh and active request count.
+- Records provider failures separately from circuit-open rejections and app-lifecycle cancellations. A successful later refresh is displayed as recovery while retaining the previous failure message for context.
+- Adds a bounded current-app-session recovery history with timestamps and event outcomes. History stores only feed keys, counters, timestamps and short messages; it does not retain prices, candle payloads, credentials or request bodies. History resets when the app process restarts.
+- Dashboard status snapshots refresh locally only while the existing Tools screen is visible; displaying diagnostics does not add network polling. The manual refresh action reuses the existing spot and six-timeframe refresh paths.
+- Estimated session windows are labelled as context only; the dashboard does not claim provider uptime or broker quote availability.
+- Adds registry regression tests for success/recovery, provider failure, circuit-open accounting, lifecycle cancellation, bounded event history and independent feed counters.
+- Preserves existing BUY/SELL/WAIT strategy, scoring weights, 65% MTF agreement and 75/100 qualification thresholds, six main screens, journal, package ID, persistent release signing identity and analysis-only/no-broker-execution safeguards.
+- Physical Android device audit remains postponed until requested.
+
+## Previous candidate — Stage 4.20.2 (v0.11.1, Build 40)
 
 - Corrects multi-timeframe polling cadence to use the most urgent freshness state across all six coordinated feeds (H4/H1/M30/M15/M5/M1). A recent M5 candle can no longer mask stale or missing H4/H1/M30/M15/M1 data; missing/stale feeds use the urgent cadence, delayed feeds use the delayed cadence, and estimated maintenance/weekend backoff remains intact.
 - Makes automatic recovery scheduling aware of each feed's circuit-breaker cooldown. The next polling wake is aligned to the earliest eligible recovery probe, bounded by the normal freshness cadence, instead of waiting for a long fixed interval after a circuit opens.
