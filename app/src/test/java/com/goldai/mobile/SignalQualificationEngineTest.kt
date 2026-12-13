@@ -22,6 +22,28 @@ class SignalQualificationEngineTest {
         volume = 10.0
     )
 
+
+    private fun multiTimeframeFixture(nowEpochSeconds: Long): Map<String, List<PriceCandle>> =
+        listOf(
+            MarketTimeframe.H4,
+            MarketTimeframe.H1,
+            MarketTimeframe.M30,
+            MarketTimeframe.M15,
+            MarketTimeframe.M5
+        ).associate { timeframe ->
+            timeframe.code to (0 until 60).map { index ->
+                val close = 2_300.0 + index * 0.05
+                candle(
+                    timestamp = nowEpochSeconds -
+                        (60L - index) * timeframe.intervalSeconds,
+                    open = close - 0.02,
+                    high = close + 0.08,
+                    low = close - 0.08,
+                    close = close
+                )
+            }
+        }
+
     @Test
     fun historicalInputsExcludeFormingAndFutureCandlesPerTimeframe() {
         val decisionTime = 10_000L
@@ -42,6 +64,72 @@ class SignalQualificationEngineTest {
 
         assertEquals(listOf(9_400L, 9_700L), completed.getValue("M5").map { it.timestampSeconds })
         assertEquals(listOf(6_400L), completed.getValue("H1").map { it.timestampSeconds })
+    }
+
+    @Test
+    fun pointInTimeEvaluationUsesOneTimestampForConfluenceAndSignal() {
+        val now = 1_700_000_000L
+        val candles = multiTimeframeFixture(now)
+
+        val result = SignalQualificationEngine.evaluatePointInTime(
+            candlesByTimeframe = candles,
+            nowEpochSeconds = now
+        )
+        val expectedConfluence = MultiTimeframeConfluenceEngine.analyze(candles, now)
+        val expectedSignal = SignalQualificationEngine.evaluate(
+            candlesByTimeframe = candles,
+            confluence = expectedConfluence,
+            nowEpochSeconds = now
+        )
+
+        assertEquals(now, result.evaluatedAtEpochSeconds)
+        assertEquals(expectedConfluence, result.confluence)
+        assertEquals(expectedSignal, result.signal)
+    }
+
+    @Test
+    fun pointInTimeEvaluationRecalculatesTimeframeFreshnessAtRequestedTimestamp() {
+        val now = 1_700_000_000L
+        val candles = multiTimeframeFixture(now)
+
+        val current = SignalQualificationEngine.evaluatePointInTime(
+            candlesByTimeframe = candles,
+            nowEpochSeconds = now
+        )
+        val later = SignalQualificationEngine.evaluatePointInTime(
+            candlesByTimeframe = candles,
+            nowEpochSeconds = now + 30_000L
+        )
+
+        assertEquals(
+            CandleFreshness.RECENT,
+            current.confluence.rows.first { it.timeframe == "H4" }.dataFreshness
+        )
+        assertEquals(
+            CandleFreshness.DELAYED,
+            later.confluence.rows.first { it.timeframe == "H4" }.dataFreshness
+        )
+        assertEquals(now + 30_000L, later.evaluatedAtEpochSeconds)
+    }
+
+    @Test
+    fun historicalDecisionUsesSameCanonicalCalculationAsLiveWhenNewsFilterIsDisabled() {
+        val now = 1_700_000_000L
+        val candles = multiTimeframeFixture(now)
+        val profileWithNewsFilter = ExecutionCostProfile().copy(newsFilterEnabled = true)
+
+        val liveWithoutNewsFilter = SignalQualificationEngine.evaluatePointInTime(
+            candlesByTimeframe = candles,
+            nowEpochSeconds = now,
+            executionProfile = profileWithNewsFilter.copy(newsFilterEnabled = false)
+        )
+        val historical = SignalQualificationEngine.evaluateHistoricalDecision(
+            candlesByTimeframe = candles,
+            decisionTimeEpochSeconds = now,
+            executionProfile = profileWithNewsFilter
+        )
+
+        assertEquals(liveWithoutNewsFilter, historical)
     }
 
     @Test

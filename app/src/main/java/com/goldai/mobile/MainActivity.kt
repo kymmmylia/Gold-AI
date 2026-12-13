@@ -167,20 +167,17 @@ private fun GoldAiApp() {
     var qualityByTimeframe by remember { mutableStateOf<Map<String, CandleDataQuality>>(emptyMap()) }
     var multiTimeframeLoading by remember { mutableStateOf(false) }
     var multiTimeframeError by remember { mutableStateOf<String?>(null) }
-    var confluence by remember {
-        mutableStateOf(MultiTimeframeConfluenceEngine.analyze(emptyMap()))
-    }
-    var qualifiedSignal by remember {
-        mutableStateOf(
-            SignalQualificationEngine.evaluate(
-                candlesByTimeframe = emptyMap(),
-                confluence = MultiTimeframeConfluenceEngine.analyze(emptyMap()),
-                executionProfile = executionProfile,
-                calendarEvents = newsEvents,
-                calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis
-            )
+    val initialSignalEvaluation = remember {
+        SignalQualificationEngine.evaluatePointInTime(
+            candlesByTimeframe = emptyMap(),
+            nowEpochSeconds = Instant.now().epochSecond,
+            executionProfile = executionProfile,
+            calendarEvents = newsEvents,
+            calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis
         )
     }
+    var confluence by remember { mutableStateOf(initialSignalEvaluation.confluence) }
+    var qualifiedSignal by remember { mutableStateOf(initialSignalEvaluation.signal) }
     var historicalValidation by remember {
         mutableStateOf(SignalQualificationEngine.replayHistorical(emptyMap()))
     }
@@ -254,7 +251,6 @@ private fun GoldAiApp() {
                 }
                 val analysis = withContext(Dispatchers.Default) {
                     val analysisNow = Instant.now().epochSecond
-                    val nextConfluence = MultiTimeframeConfluenceEngine.analyze(updatedCandles, analysisNow)
                     val nextConsistency = SpotOhlcConsistencyPolicy.assess(
                         quote = quote,
                         candles = updatedCandles["M5"].orEmpty(),
@@ -262,9 +258,8 @@ private fun GoldAiApp() {
                         session = MarketSessionPolicy.assess(analysisNow),
                         nowEpochSeconds = analysisNow
                     )
-                    val nextSignal = SignalQualificationEngine.evaluate(
+                    SignalQualificationEngine.evaluatePointInTime(
                         candlesByTimeframe = updatedCandles,
-                        confluence = nextConfluence,
                         nowEpochSeconds = analysisNow,
                         executionProfile = executionProfile,
                         calendarEvents = newsEvents,
@@ -272,14 +267,13 @@ private fun GoldAiApp() {
                         priceConsistency = nextConsistency,
                         dataQualityByTimeframe = updatedQuality
                     )
-                    nextConfluence to nextSignal
                 }
                 if (
                     !refreshCoordinator.isLatest(chartKey, chartGeneration) ||
                     !refreshCoordinator.isLatest(candleKey, candleGeneration)
                 ) return
-                confluence = analysis.first
-                qualifiedSignal = analysis.second
+                confluence = analysis.confluence
+                qualifiedSignal = analysis.signal
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -375,7 +369,6 @@ private fun GoldAiApp() {
             }.toMap()
             val analysis = withContext(Dispatchers.Default) {
                 val analysisNow = Instant.now().epochSecond
-                val snapshot = MultiTimeframeConfluenceEngine.analyze(mergedCandles, analysisNow)
                 val consistency = SpotOhlcConsistencyPolicy.assess(
                     quote = quote,
                     candles = mergedCandles["M5"].orEmpty(),
@@ -383,9 +376,8 @@ private fun GoldAiApp() {
                     session = MarketSessionPolicy.assess(analysisNow),
                     nowEpochSeconds = analysisNow
                 )
-                val signal = SignalQualificationEngine.evaluate(
+                SignalQualificationEngine.evaluatePointInTime(
                     candlesByTimeframe = mergedCandles,
-                    confluence = snapshot,
                     nowEpochSeconds = analysisNow,
                     executionProfile = executionProfile,
                     calendarEvents = newsEvents,
@@ -393,7 +385,6 @@ private fun GoldAiApp() {
                     priceConsistency = consistency,
                     dataQualityByTimeframe = mergedQuality
                 )
-                snapshot to signal
             }
             if (
                 !refreshCoordinator.isLatest("multi-timeframe", groupGeneration) ||
@@ -402,8 +393,8 @@ private fun GoldAiApp() {
                 }
             ) return
 
-            confluence = analysis.first
-            qualifiedSignal = analysis.second
+            confluence = analysis.confluence
+            qualifiedSignal = analysis.signal
 
             val failed = acceptedResults
                 .filter { it.third.first == null || it.third.first?.candles?.isEmpty() == true }
@@ -477,25 +468,30 @@ private fun GoldAiApp() {
         }
     }
 
-    LaunchedEffect(executionProfile, newsEvents, newsFetchedAtEpochMillis, m5PriceConsistency, qualityByTimeframe) {
+    LaunchedEffect(executionProfile, multiTimeframeCandles, quote, newsEvents, newsFetchedAtEpochMillis, qualityByTimeframe) {
         val currentCandles = multiTimeframeCandles
         if (currentCandles.isNotEmpty()) {
+            val analysisNow = Instant.now().epochSecond
             val analysis = withContext(Dispatchers.Default) {
-                val currentConfluence = MultiTimeframeConfluenceEngine.analyze(currentCandles)
-                val signal = SignalQualificationEngine.evaluate(
+                val consistency = SpotOhlcConsistencyPolicy.assess(
+                    quote = quote,
+                    candles = currentCandles["M5"].orEmpty(),
+                    timeframeCode = "M5",
+                    session = MarketSessionPolicy.assess(analysisNow),
+                    nowEpochSeconds = analysisNow
+                )
+                SignalQualificationEngine.evaluatePointInTime(
                     candlesByTimeframe = currentCandles,
-                    confluence = currentConfluence,
-                    nowEpochSeconds = Instant.now().epochSecond,
+                    nowEpochSeconds = analysisNow,
                     executionProfile = executionProfile,
                     calendarEvents = newsEvents,
                     calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis,
-                    priceConsistency = m5PriceConsistency,
+                    priceConsistency = consistency,
                     dataQualityByTimeframe = qualityByTimeframe
                 )
-                currentConfluence to signal
             }
-            confluence = analysis.first
-            qualifiedSignal = analysis.second
+            confluence = analysis.confluence
+            qualifiedSignal = analysis.signal
         }
     }
 
@@ -545,28 +541,35 @@ private fun GoldAiApp() {
     LaunchedEffect(
         executionProfile,
         multiTimeframeCandles,
-        confluence,
         newsEvents,
         newsFetchedAtEpochMillis,
-        m5PriceConsistency,
+        quote,
         qualityByTimeframe
     ) {
         if (executionProfile.newsFilterEnabled && multiTimeframeCandles.isNotEmpty()) {
             while (isActive) {
                 delay(CalendarFreshnessPolicy.SIGNAL_REEVALUATION_INTERVAL_MILLIS)
-                val signal = withContext(Dispatchers.Default) {
-                    SignalQualificationEngine.evaluate(
+                val analysisNow = Instant.now().epochSecond
+                val analysis = withContext(Dispatchers.Default) {
+                    val consistency = SpotOhlcConsistencyPolicy.assess(
+                        quote = quote,
+                        candles = multiTimeframeCandles["M5"].orEmpty(),
+                        timeframeCode = "M5",
+                        session = MarketSessionPolicy.assess(analysisNow),
+                        nowEpochSeconds = analysisNow
+                    )
+                    SignalQualificationEngine.evaluatePointInTime(
                         candlesByTimeframe = multiTimeframeCandles,
-                        confluence = confluence,
-                        nowEpochSeconds = Instant.now().epochSecond,
+                        nowEpochSeconds = analysisNow,
                         executionProfile = executionProfile,
                         calendarEvents = newsEvents,
                         calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis,
-                        priceConsistency = m5PriceConsistency,
+                        priceConsistency = consistency,
                         dataQualityByTimeframe = qualityByTimeframe
                     )
                 }
-                qualifiedSignal = signal
+                confluence = analysis.confluence
+                qualifiedSignal = analysis.signal
             }
         }
     }

@@ -172,10 +172,11 @@ class H1SourceAnomalySignalProtectionTest {
             sourceCloseJumpBaselineSamples = 2
         )
 
+        val candlesWithoutH1 = market.candlesByTimeframe - "H1"
         val signal = SignalQualificationEngine.evaluate(
-            candlesByTimeframe = market.candlesByTimeframe,
+            candlesByTimeframe = candlesWithoutH1,
             confluence = MultiTimeframeConfluenceEngine.analyze(
-                market.candlesByTimeframe,
+                candlesWithoutH1,
                 market.nowEpochSeconds
             ),
             nowEpochSeconds = market.nowEpochSeconds,
@@ -205,6 +206,51 @@ class H1SourceAnomalySignalProtectionTest {
 
         assertEquals(QualifiedSignalSide.WAIT, signal.side)
         assertEquals(SourceAnomalyGuardStatus.BLOCKED, signal.sourceAnomalyGuard.status)
+    }
+
+    @Test
+    fun incompleteH1SourceAnomalyIsExcludedFromLiveSignalLikeHistoricalReplay() {
+        val market = buildMarketData(anomalyIndex = -1)
+        val latestH4End = market.latestH4Start + MarketTimeframe.H4.intervalSeconds
+        val formingH1Timestamp = latestH4End - MarketTimeframe.H1.intervalSeconds / 2L
+        val lastCompleteH1Close = market.candlesByTimeframe.getValue("H1").last().close
+        val formingAnomaly = candle(
+            timestamp = formingH1Timestamp,
+            open = lastCompleteH1Close,
+            high = lastCompleteH1Close + 30.0,
+            low = lastCompleteH1Close - 0.15,
+            close = lastCompleteH1Close + 0.01
+        )
+        val h1WithFormingAnomaly = market.candlesByTimeframe.getValue("H1") + formingAnomaly
+        val formingSourceAnomaly = QuantDataPipeline.prepare(
+            h1WithFormingAnomaly,
+            MarketTimeframe.H1,
+            market.nowEpochSeconds
+        ).quality.anomalies.single()
+        assertEquals(formingH1Timestamp, formingSourceAnomaly.timestampSeconds)
+        assertTrue(formingH1Timestamp + MarketTimeframe.H1.intervalSeconds > latestH4End)
+
+        val live = SignalQualificationEngine.evaluatePointInTime(
+            candlesByTimeframe = market.candlesByTimeframe + ("H1" to h1WithFormingAnomaly),
+            nowEpochSeconds = market.nowEpochSeconds,
+            dataQualityByTimeframe = mapOf(
+                "H4" to market.h4Quality.copy(
+                    sourceAnomalies = listOf(formingSourceAnomaly)
+                )
+            )
+        )
+
+        val historicalCandles = SignalQualificationEngine.completedCandlesAt(
+            market.candlesByTimeframe + ("H1" to h1WithFormingAnomaly),
+            market.nowEpochSeconds
+        )
+        val historical = SignalQualificationEngine.evaluateHistoricalDecision(
+            candlesByTimeframe = historicalCandles,
+            decisionTimeEpochSeconds = market.nowEpochSeconds
+        )
+
+        assertEquals(SourceAnomalyGuardStatus.CLEAR, live.signal.sourceAnomalyGuard.status)
+        assertEquals(historical.signal.sourceAnomalyGuard, live.signal.sourceAnomalyGuard)
     }
 
 }

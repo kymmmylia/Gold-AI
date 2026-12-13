@@ -3,24 +3,33 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.10.4 (Stage 4.18.4 candidate)
-- Version code: 33
-- Previous candidate: 0.10.3 (versionCode 32, Stage 4.18.3)
+- Version: 0.10.5 (Stage 4.19.1 candidate)
+- Version code: 34
+- Previous candidate: 0.10.4 (versionCode 33, Stage 4.18.4)
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
 
-## Stage 4.18.4 — H1 source anomaly signal protection (v0.10.4, Build 33 candidate)
+## Stage 4.19.1 — Live/replay point-in-time evaluation consistency (v0.10.5, Build 34 candidate)
 
-- Propagates the H1 source anomaly evidence retained by the H4 provider snapshot into final signal qualification.
+- Introduces `SignalQualificationEngine.evaluatePointInTime` as the canonical live decision entry point. It calculates confluence and final signal qualification from the same candle map and explicit epoch-second timestamp.
+- Live chart refresh, coordinated multi-timeframe refresh, state-change reevaluation and periodic news-filter reevaluation now use the shared entry point.
+- Periodic news-filter reevaluation recomputes confluence at the current evaluation timestamp instead of reusing an earlier confluence snapshot.
+- Historical replay now uses `evaluateHistoricalDecision`, which delegates to the same point-in-time evaluator and disables only the current-news filter because no timestamped historical calendar archive is available.
+- H1 source anomaly guard now evaluates completed H1 source bars and completed-source close-jump baseline counts. Incomplete H1 source anomalies inside a still-forming H4 bucket cannot block a live signal when replay correctly excludes those bars.
+- Regression tests cover shared timestamp usage, timeframe freshness changing at the supplied evaluation time, historical/live core-path parity with the news filter disabled, and forming-H1 anomaly exclusion.
+- Existing scoring, qualification thresholds, market structure, risk-plan calculation, execution-cost rules, live quote consistency, live news filtering, provider-quality evidence, six screens, journal, package identity, release signing identity and analysis-only safeguards remain in place.
+- Candidate build and device acceptance are pending automated verification and Android installation.
+
+## Previous candidate — Stage 4.18.4 — H1 source anomaly signal protection (v0.10.4, Build 33)
+
+- Propagates H1 source anomaly evidence retained by the H4 provider snapshot into final signal qualification.
 - Matches source evidence to the exact latest completed H4 candle using its H4 timestamp; stale/mismatched quality snapshots are not silently trusted.
-- If a suspected H1 source anomaly lies inside the latest completed H4 bucket, the signal is forced to WAIT and entry, stop-loss and take-profit levels are withheld.
-- This catches an H1 anomaly that occurs earlier within the current H4 bucket even when later H1 candles are clean and the aggregated H4 range does not independently cross the H4 anomaly threshold.
-- Historical evaluations without a live quality snapshot rebuild H1 anomaly evidence from the time-truncated H1 candles, preserving look-ahead protection.
-- Source anomalies outside the latest completed H4 bucket do not block the current signal indefinitely.
-- Signals diagnostics now exposes the H1 source-anomaly guard as PASS, BLOCKED, REVIEW or UNAVAILABLE with an explicit explanation; insufficient contiguous H1 close-jump samples are marked REVIEW while range checks remain active.
-- Existing anomaly thresholds, BUY/SELL/WAIT scoring weights, qualification thresholds, multi-timeframe rules, risk planning, six screens, local paper journal, package ID, release signing identity and analysis-only/no-broker-execution safeguards are preserved.
-- Anomaly records are conservative review flags, not proof of a provider error. Physical-device acceptance remains pending.
+- A suspected H1 source anomaly inside the latest completed H4 bucket forces WAIT and withholds entry, stop-loss and take-profit levels.
+- Catches an H1 anomaly earlier within the current four-hour source bucket even when later H1 bars are clean and the aggregated H4 range does not cross the H4 anomaly threshold.
+- Older source anomalies do not block a newer clean H4 bucket. Historical evaluations rebuild source evidence from time-truncated H1 candles.
+- Signals diagnostics exposes PASS, BLOCKED, REVIEW and UNAVAILABLE states. Insufficient contiguous H1 close-jump samples are marked REVIEW while range checks remain active.
+- Preserves existing anomaly thresholds, BUY/SELL/WAIT scoring weights and qualification thresholds, multi-timeframe rules, risk planning, six screens, paper journal, package/signing identity and analysis-only/no-broker-execution safeguards.
 
 ## Previous candidate — Stage 4.18.3 — Historical replay data integrity (v0.10.3, Build 32)
 

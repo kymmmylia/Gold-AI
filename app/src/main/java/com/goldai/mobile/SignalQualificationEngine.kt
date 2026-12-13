@@ -89,6 +89,12 @@ internal data class HistoricalTradeResult(
     val barsHeld: Int
 )
 
+internal data class PointInTimeSignalEvaluation(
+    val evaluatedAtEpochSeconds: Long,
+    val confluence: MultiTimeframeConfluenceSnapshot,
+    val signal: QualifiedSignalSnapshot
+)
+
 internal data class HistoricalValidationSnapshot(
     val evaluationPoints: Int,
     val qualifiedSignals: Int,
@@ -155,6 +161,59 @@ internal object SignalQualificationEngine {
     private const val MAX_VOLATILITY_EXPANSION_RATIO = 2.5
     private const val MAX_ENTRY_EXTENSION_RANGE_MULTIPLE = 2.5
     private const val MINIMUM_ENTRY_EXTENSION_DISTANCE = 0.50
+
+    /**
+     * Canonical entry point for one live or historical decision.
+     *
+     * Both multi-timeframe confluence and final qualification are computed
+     * from the same candle map and the same explicit decision timestamp.
+     * Live-only price/news/source-quality inputs remain optional; replay uses
+     * the same calculation path with historical news filtering disabled.
+     */
+    internal fun evaluatePointInTime(
+        candlesByTimeframe: Map<String, List<PriceCandle>>,
+        nowEpochSeconds: Long,
+        executionProfile: ExecutionCostProfile = ExecutionCostProfile(),
+        calendarEvents: List<CalendarEvent> = emptyList(),
+        calendarFetchedAtEpochMillis: Long? = null,
+        priceConsistency: SpotOhlcConsistencySnapshot? = null,
+        dataQualityByTimeframe: Map<String, CandleDataQuality> = emptyMap()
+    ): PointInTimeSignalEvaluation {
+        val confluence = MultiTimeframeConfluenceEngine.analyze(
+            candlesByTimeframe = candlesByTimeframe,
+            nowEpochSeconds = nowEpochSeconds
+        )
+        val signal = evaluate(
+            candlesByTimeframe = candlesByTimeframe,
+            confluence = confluence,
+            nowEpochSeconds = nowEpochSeconds,
+            executionProfile = executionProfile,
+            calendarEvents = calendarEvents,
+            calendarFetchedAtEpochMillis = calendarFetchedAtEpochMillis,
+            priceConsistency = priceConsistency,
+            dataQualityByTimeframe = dataQualityByTimeframe
+        )
+        return PointInTimeSignalEvaluation(
+            evaluatedAtEpochSeconds = nowEpochSeconds,
+            confluence = confluence,
+            signal = signal
+        )
+    }
+
+    /**
+     * Historical decisions use the exact same point-in-time calculation as
+     * live decisions. Only the current-news blackout is disabled because no
+     * timestamped historical economic-calendar archive is available.
+     */
+    internal fun evaluateHistoricalDecision(
+        candlesByTimeframe: Map<String, List<PriceCandle>>,
+        decisionTimeEpochSeconds: Long,
+        executionProfile: ExecutionCostProfile = ExecutionCostProfile()
+    ): PointInTimeSignalEvaluation = evaluatePointInTime(
+        candlesByTimeframe = candlesByTimeframe,
+        nowEpochSeconds = decisionTimeEpochSeconds,
+        executionProfile = executionProfile.copy(newsFilterEnabled = false)
+    )
 
     internal fun applyFreshnessGate(points: Int, freshness: CandleFreshness): Int =
         if (freshness == CandleFreshness.RECENT) points.coerceAtLeast(0) else 0
@@ -624,30 +683,34 @@ internal object SignalQualificationEngine {
             ?.value
             ?.takeIf { it.lastCandleTimestampSeconds == latestH4.timestampSeconds }
 
-        val sourceAnomalies: List<CandleAnomaly>
-        val sourceCloseJumpBaselineSamples: Int?
-        val validSourceCount: Int
-        if (suppliedH4Quality != null) {
-            sourceAnomalies = suppliedH4Quality.sourceAnomalies
-            sourceCloseJumpBaselineSamples = suppliedH4Quality.sourceCloseJumpBaselineSamples
-            validSourceCount = suppliedH4Quality.validSourceCandles
-        } else {
-            // Historical replay has candles but no live repository quality map.
-            // Rebuild the H1 source evidence from the time-truncated H1 history.
-            val rawH1 = candlesByTimeframe.entries
-                .firstOrNull { it.key.equals("H1", ignoreCase = true) }
-                ?.value.orEmpty()
-            if (rawH1.isEmpty()) {
-                return SourceAnomalyGuardSnapshot(
-                    status = SourceAnomalyGuardStatus.UNAVAILABLE,
-                    detail = "H1 source anomaly review is unavailable because H1 source candles are missing."
-                )
-            }
-            val sourceQuality = QuantDataPipeline.prepare(rawH1, MarketTimeframe.H1, nowEpochSeconds).quality
-            sourceAnomalies = sourceQuality.anomalies
-            sourceCloseJumpBaselineSamples = sourceQuality.closeJumpBaselineSamples
-            validSourceCount = sourceQuality.validSourceCandles
+        // Use only completed H1 source bars for both the anomaly fallback and
+        // the close-jump baseline. Live provider snapshots can also contain the
+        // still-forming H1 candle; replay correctly excludes that candle.
+        val rawH1 = candlesByTimeframe.entries
+            .firstOrNull { it.key.equals("H1", ignoreCase = true) }
+            ?.value.orEmpty()
+        val completedH1 = rawH1.filter {
+            it.timestampSeconds + MarketTimeframe.H1.intervalSeconds <= nowEpochSeconds
         }
+        val completedH1Quality = if (rawH1.isNotEmpty()) {
+            QuantDataPipeline.prepare(completedH1, MarketTimeframe.H1, nowEpochSeconds).quality
+        } else {
+            null
+        }
+        if (completedH1Quality == null && suppliedH4Quality == null) {
+            return SourceAnomalyGuardSnapshot(
+                status = SourceAnomalyGuardStatus.UNAVAILABLE,
+                detail = "H1 source anomaly review is unavailable because H1 source candles are missing."
+            )
+        }
+
+        val sourceAnomalies = suppliedH4Quality?.sourceAnomalies
+            ?: completedH1Quality?.anomalies.orEmpty()
+        val sourceCloseJumpBaselineSamples = completedH1Quality?.closeJumpBaselineSamples
+            ?: suppliedH4Quality?.sourceCloseJumpBaselineSamples
+        val validSourceCount = completedH1Quality?.validSourceCandles
+            ?: suppliedH4Quality?.validSourceCandles
+            ?: 0
 
         if (validSourceCount <= CandleAnomalyPolicy.BASELINE_CANDLES) {
             return SourceAnomalyGuardSnapshot(
@@ -660,7 +723,8 @@ internal object SignalQualificationEngine {
         val relevantAnomalies = sourceAnomalies.filter { anomaly ->
             anomaly.timeframe.equals("H1", ignoreCase = true) &&
                 anomaly.timestampSeconds >= latestH4.timestampSeconds &&
-                anomaly.timestampSeconds < latestH4End
+                anomaly.timestampSeconds < latestH4End &&
+                anomaly.timestampSeconds + MarketTimeframe.H1.intervalSeconds <= latestH4End
         }
         val latestAnomaly = relevantAnomalies.maxByOrNull { it.timestampSeconds }
         if (latestAnomaly != null) {
@@ -776,13 +840,11 @@ internal object SignalQualificationEngine {
         while (index <= lastEntryIndex && evaluationPoints < maxEvaluationPoints) {
             val decisionTime = m5[index].timestampSeconds + MarketTimeframe.M5.intervalSeconds
             val historicalData = completedCandlesAt(candlesByTimeframe, decisionTime)
-            val historicalConfluence = MultiTimeframeConfluenceEngine.analyze(historicalData, decisionTime)
-            val signal = evaluate(
+            val signal = evaluateHistoricalDecision(
                 candlesByTimeframe = historicalData,
-                confluence = historicalConfluence,
-                nowEpochSeconds = decisionTime,
-                executionProfile = executionProfile.copy(newsFilterEnabled = false)
-            )
+                decisionTimeEpochSeconds = decisionTime,
+                executionProfile = executionProfile
+            ).signal
             evaluationPoints += 1
             val regimeCounter = regimeCounters.getOrPut(signal.guardrails.marketRegime.regime) {
                 MutableRegimeReplayCounters()
