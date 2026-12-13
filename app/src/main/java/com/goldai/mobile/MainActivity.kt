@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -27,10 +28,24 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Article
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.Calculate
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.ShowChart
+import androidx.compose.material.icons.outlined.Timeline
+import androidx.compose.ui.graphics.vector.ImageVectorimport androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -54,6 +69,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,9 +94,9 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 
-private val Background = Color(0xFF061219)
-private val Panel = Color(0xFF0D2029)
-private val PanelAlt = Color(0xFF091920)
+private val Background = Color(0xFF050C12)
+private val Panel = Color(0xFF0C1D26)
+private val PanelAlt = Color(0xFF081720)
 private val Gold = Color(0xFFE8BD63)
 private val GoldBright = Color(0xFFFFD978)
 private val Teal = Color(0xFF35D6BD)
@@ -90,7 +106,8 @@ private val White = Color(0xFFF4F7F8)
 private val Warning = Color(0xFFFFC56A)
 private val Red = Color(0xFFEF6666)
 private val Green = Color(0xFF32D39A)
-private val Border = Color(0xFF23404A)
+private val Border = Color(0xFF29434D)
+private val GoldPanel = Color(0xFF211A0D)
 
 private val MainTabs = listOf("Outlook", "Signals", "Live Chart", "Tools", "Stats", "News")
 private val Timeframes = MarketTimeframe.values().map { it.code }
@@ -720,9 +737,14 @@ private fun GoldAiApp() {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF040A0F), Background, Color(0xFF0A1B22))
+                    )
+                )
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(top = 8.dp)
+                .padding(top = 7.dp)
         ) {
             GoldHeader(
                 quote = quote,
@@ -738,7 +760,7 @@ private fun GoldAiApp() {
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 MainTabs.forEach { tab ->
-                    TabPill(tab, selectedTab == tab) { selectedTab = tab }
+                    MainNavItem(tab, selectedTab == tab) { selectedTab = tab }
                 }
             }
             HorizontalDivider(color = Border.copy(alpha = 0.65f))
@@ -746,8 +768,8 @@ private fun GoldAiApp() {
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 13.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 15.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 when (selectedTab) {
                     "Outlook" -> OutlookScreen(
@@ -853,47 +875,78 @@ private fun GoldHeader(
     quoteFresh: Boolean,
     marketSession: MarketSessionSnapshot
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Surface(
-            modifier = Modifier.size(49.dp),
-            color = Color(0xFF211B0D),
-            shape = RoundedCornerShape(15.dp),
-            border = androidx.compose.foundation.BorderStroke(1.2.dp, Gold.copy(alpha = 0.9f))
+    CardSurface {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Text("G", color = GoldBright, fontSize = 31.sp, fontWeight = FontWeight.Black)
+            Surface(
+                modifier = Modifier.size(58.dp),
+                color = GoldPanel,
+                shape = RoundedCornerShape(18.dp),
+                border = androidx.compose.foundation.BorderStroke(1.25.dp, Gold.copy(alpha = 0.95f))
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_gold_ai_foreground),
+                    contentDescription = "Gold AI shield and market icon",
+                    modifier = Modifier.padding(3.dp)
+                )
             }
-        }
-        Spacer(Modifier.width(11.dp))
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("GOLD AI", color = GoldBright, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.15.sp)
-            Text("GOLD TRADING INTELLIGENCE", color = Muted, fontSize = 8.sp, letterSpacing = 1.75.sp)
-            Text(
-                "v${BuildConfig.VERSION_NAME}  •  BUILD ${BuildConfig.VERSION_CODE}",
-                color = Gold,
-                fontSize = 7.sp,
-                letterSpacing = 0.55.sp
-            )
-        }
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            StatusTag(
-                when {
-                    quoteFresh -> "● QUOTE RECENT"
-                    quote != null -> "● SPOT DELAYED"
-                    isLoading -> "● SPOT SYNC"
-                    else -> "● SPOT OFFLINE"
-                },
-                quoteFresh
-            )
-            Text("XAUUSD  •  USD/OZ", color = Muted, fontSize = 7.sp, letterSpacing = 0.45.sp)
-            if (marketSession.state != MarketSessionState.SESSION_POSSIBLY_OPEN) {
-                Text(marketSession.state.label, color = Warning, fontSize = 6.sp, letterSpacing = 0.3.sp)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("GOLD AI", color = GoldBright, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.25.sp)
+                Text("GOLD TRADING INTELLIGENCE", color = Muted, fontSize = 8.sp, letterSpacing = 1.35.sp)
+                Text("v${BuildConfig.VERSION_NAME}  •  BUILD ${BuildConfig.VERSION_CODE}", color = Gold, fontSize = 8.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.45.sp)
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                StatusTag(
+                    when {
+                        quoteFresh -> "QUOTE RECENT"
+                        quote != null -> "SPOT DELAYED"
+                        isLoading -> "SYNCING"
+                        else -> "SPOT OFFLINE"
+                    },
+                    quoteFresh
+                )
+                Text(quote?.let { "$" + price(it.priceUsdPerTroyOunce) } ?: "—", color = White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                Text("XAUUSD  •  USD/OZ", color = Muted, fontSize = 7.sp, letterSpacing = 0.35.sp)
+                if (marketSession.state != MarketSessionState.SESSION_POSSIBLY_OPEN) {
+                    Text(marketSession.state.label, color = Warning, fontSize = 7.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }
+}
+
+@Composable
+private fun MainNavItem(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(17.dp),
+        color = if (selected) Color(0xFF103C3C) else PanelAlt.copy(alpha = 0.88f),
+        border = androidx.compose.foundation.BorderStroke(
+            width = if (selected) 1.35.dp else 0.8.dp,
+            color = if (selected) Teal else Border.copy(alpha = 0.95f)
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Icon(imageVector = mainTabIcon(label), contentDescription = label, tint = if (selected) Teal else Muted, modifier = Modifier.size(17.dp))
+            Text(label, color = if (selected) White else Muted, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+        }
+    }
+}
+
+private fun mainTabIcon(label: String): ImageVector = when (label) {
+    "Outlook" -> Icons.Outlined.Home
+    "Signals" -> Icons.Outlined.ShowChart
+    "Live Chart" -> Icons.Outlined.Timeline
+    "Tools" -> Icons.Outlined.Build
+    "Stats" -> Icons.Outlined.BarChart
+    else -> Icons.Outlined.Article
 }
 
 @Composable
@@ -951,6 +1004,7 @@ private fun OutlookScreen(
         } else null
     }
 
+    SectionHeading("Market Overview", "Live XAUUSD intelligence • public spot reference")
     CardSurface {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1121,7 +1175,7 @@ private fun SignalsScreen(
         DataQualityCard(dataQuality, marketSession)
         MarketStructureCard(structure, dataQuality)
         PriceZonesCard(zones, dataQuality)
-        SectionHeading("Signal History", "Only actual paper-journal records are shown")
+        SectionHeading("Signal History", "Saved paper-journal records • not live trading signals")
         if (journalEntries.isEmpty()) {
             EmptyState("No paper trades recorded", "Use Tools → Trade Journal to record a paper setup. No sample signals or fake win-rate figures are displayed.")
         } else {
@@ -1377,11 +1431,18 @@ private fun QualifiedSignalCard(
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(displayedDecision.label, color = signalColor, fontSize = 31.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                Text(displayedDecision.label, color = signalColor, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("PRICE-ACTION SCORE", color = Muted, fontSize = 7.sp)
-                    Text("${snapshot.scorePercent}/100", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text("RULE-BASED SCORE", color = Muted, fontSize = 8.sp, letterSpacing = 0.45.sp)
+                    Text("${snapshot.scorePercent}/100", color = White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                 }
+            }
+            Box(Modifier.fillMaxWidth().height(7.dp).background(Border, RoundedCornerShape(8.dp))) {
+                Box(
+                    Modifier.fillMaxWidth(snapshot.scorePercent.coerceIn(0, 100) / 100f)
+                        .height(7.dp)
+                        .background(signalColor, RoundedCornerShape(8.dp))
+                )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MiniMetric("REFERENCE", quote?.let { price(it.priceUsdPerTroyOunce) } ?: "—", Modifier.weight(1f))
@@ -2644,19 +2705,29 @@ private fun ToolTile(title: String, glyph: String, description: String, modifier
     Surface(
         modifier = modifier.clickable(onClick = onClick),
         color = PanelAlt,
-        shape = RoundedCornerShape(17.dp),
+        shape = RoundedCornerShape(19.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, Border.copy(alpha = 0.95f))
     ) {
-        Column(Modifier.padding(13.dp).height(103.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(14.dp).height(112.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(glyph, color = GoldBright, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Icon(imageVector = toolIcon(title), contentDescription = title, tint = GoldBright, modifier = Modifier.size(25.dp))
                 Spacer(Modifier.weight(1f))
-                Text("↗", color = Teal, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Icon(Icons.Outlined.Timeline, contentDescription = null, tint = Teal, modifier = Modifier.size(16.dp))
             }
-            Text(title, color = White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
-            Text(description, color = Muted, fontSize = 8.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            Text(description, color = Muted, fontSize = 9.sp, lineHeight = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
+}
+
+private fun toolIcon(title: String): ImageVector = when (title) {
+    "Position Size" -> Icons.Outlined.Calculate
+    "Risk Calculator" -> Icons.Outlined.Security
+    "Pip Value" -> Icons.Outlined.ShowChart
+    "R:R Calculator" -> Icons.Outlined.Timeline
+    "Trade Journal" -> Icons.Outlined.History
+    "Economic Calendar" -> Icons.Outlined.CalendarToday
+    else -> Icons.Outlined.Settings
 }
 
 @Composable
@@ -3212,9 +3283,9 @@ private fun ResultLine(label: String, value: String) {
 
 @Composable
 private fun MiniMetric(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(label, color = Muted, fontSize = 7.sp, letterSpacing = 0.4.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(value, color = White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, color = Muted, fontSize = 8.sp, letterSpacing = 0.45.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -3223,23 +3294,32 @@ private fun InsightTile(label: String, value: String, positive: Boolean, modifie
     Surface(
         modifier = modifier,
         color = PanelAlt,
-        shape = RoundedCornerShape(10.dp),
-        border = androidx.compose.foundation.BorderStroke(0.6.dp, Border)
+        shape = RoundedCornerShape(14.dp),
+        border = androidx.compose.foundation.BorderStroke(0.8.dp, Border)
     ) {
-        Column(Modifier.padding(vertical = 10.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(when (label) { "TREND" -> "↗"; "MOMENTUM" -> "▥"; else -> "∿" }, color = if (positive) Teal else Gold, fontSize = 17.sp)
-            Text(label, color = Muted, fontSize = 7.sp)
-            Text(value, color = if (positive) Teal else White, fontWeight = FontWeight.Bold, fontSize = 9.sp)
+        Column(Modifier.padding(vertical = 12.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(
+                imageVector = when (label) {
+                    "TREND" -> Icons.Outlined.ShowChart
+                    "MOMENTUM" -> Icons.Outlined.Timeline
+                    else -> Icons.Outlined.BarChart
+                },
+                contentDescription = label,
+                tint = if (positive) Teal else Gold,
+                modifier = Modifier.size(21.dp)
+            )
+            Text(label, color = Muted, fontSize = 8.sp, letterSpacing = 0.3.sp)
+            Text(value, color = if (positive) Teal else White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
         }
     }
 }
 
 @Composable
 private fun StatTile(label: String, value: String, modifier: Modifier) {
-    Surface(modifier = modifier, color = Panel, shape = RoundedCornerShape(12.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Border)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(label, color = Muted, fontSize = 8.sp)
-            Text(value, color = if (label == "NET PIPS" && value.startsWith("+")) Teal else White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+    Surface(modifier = modifier, color = Panel, shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Border)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(label, color = Muted, fontSize = 9.sp, letterSpacing = 0.35.sp)
+            Text(value, color = if (label == "NET PIPS" && value.startsWith("+")) Teal else White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
         }
     }
 }
@@ -3256,37 +3336,50 @@ private fun LegendDot(label: String, count: Int, color: Color) {
 @Composable
 private fun StatusTag(label: String, positive: Boolean) {
     Surface(
-        color = if (positive) TealDark.copy(alpha = 0.45f) else Color(0xFF5A4727).copy(alpha = 0.55f),
-        shape = RoundedCornerShape(16.dp),
-        border = androidx.compose.foundation.BorderStroke(0.7.dp, if (positive) Teal else Gold)
+        color = if (positive) TealDark.copy(alpha = 0.40f) else Color(0xFF4A391D).copy(alpha = 0.62f),
+        shape = RoundedCornerShape(18.dp),
+        border = androidx.compose.foundation.BorderStroke(0.9.dp, if (positive) Teal else Gold)
     ) {
-        Text(label, color = if (positive) Teal else GoldBright, fontSize = 8.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
+        Text(label, color = if (positive) Teal else GoldBright, fontSize = 8.sp, letterSpacing = 0.35.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
     }
 }
 
 @Composable
 private fun SectionHeading(title: String, subtitle: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(title, color = White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-        Text(subtitle, color = Muted, fontSize = 9.sp)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Surface(modifier = Modifier.width(3.dp).height(31.dp), color = Gold, shape = RoundedCornerShape(4.dp)) {}
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.1.sp)
+            Text(subtitle, color = Muted, fontSize = 10.sp)
+        }
     }
 }
 
 @Composable
 private fun EmptyState(title: String, body: String) {
     CardSurface {
-        Column(Modifier.fillMaxWidth().padding(17.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("◇", color = Gold, fontSize = 23.sp)
-            Text(title, color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-            Text(body, color = Muted, fontSize = 9.sp)
+        Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(modifier = Modifier.size(48.dp), color = GoldPanel, shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.65f))) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.Article, contentDescription = null, tint = GoldBright, modifier = Modifier.size(25.dp))
+                }
+            }
+            Text(title, color = White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(body, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
         }
     }
 }
 
 @Composable
 private fun GoldButton(label: String, onClick: () -> Unit) {
-    Button(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
-        Text(label, color = Color(0xFF17130A), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+    Button(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().height(48.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color(0xFF17130A)),
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 0.dp)
+    ) {
+        Text(label, color = Color(0xFF17130A), fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, letterSpacing = 0.35.sp)
     }
 }
 
@@ -3303,32 +3396,32 @@ private fun ChartPlaceholder(message: String) {
 @Composable
 private fun FeatureStrip() {
     val features = listOf(
-        Triple("⚡", "AI ANALYSIS", "Raw price action"),
-        Triple("▥", "CHARTING", "Live reference data"),
-        Triple("▱", "ZONE TOOLS", "FVG and OB context"),
-        Triple("▤", "ANALYTICS", "Paper performance"),
-        Triple("▦", "MARKET NEWS", "USD event calendar"),
-        Triple("◇", "PAPER ONLY", "No broker execution")
+        Triple("AI ANALYSIS", Icons.Outlined.ShowChart, "Raw price action"),
+        Triple("CHARTING", Icons.Outlined.Timeline, "Live reference data"),
+        Triple("ZONE TOOLS", Icons.Outlined.Security, "FVG and OB context"),
+        Triple("ANALYTICS", Icons.Outlined.BarChart, "Paper performance"),
+        Triple("MARKET NEWS", Icons.Outlined.Article, "USD event calendar"),
+        Triple("PAPER ONLY", Icons.Outlined.History, "No broker execution")
     )
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 3.dp),
-        horizontalArrangement = Arrangement.spacedBy(7.dp)
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         features.forEach { feature ->
             Surface(
                 color = PanelAlt,
-                shape = RoundedCornerShape(12.dp),
-                border = androidx.compose.foundation.BorderStroke(0.7.dp, Border)
+                shape = RoundedCornerShape(15.dp),
+                border = androidx.compose.foundation.BorderStroke(0.8.dp, Border)
             ) {
                 Row(
-                    Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(feature.first, color = GoldBright, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text(feature.second, color = White, fontSize = 7.sp, fontWeight = FontWeight.Bold)
-                        Text(feature.third, color = Muted, fontSize = 7.sp)
+                    Icon(feature.second, contentDescription = feature.first, tint = GoldBright, modifier = Modifier.size(21.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(feature.first, color = White, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        Text(feature.third, color = Muted, fontSize = 8.sp)
                     }
                 }
             }
@@ -3341,18 +3434,14 @@ private fun CardSurface(content: @Composable () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Panel),
-        shape = RoundedCornerShape(19.dp),
-        border = androidx.compose.foundation.BorderStroke(0.9.dp, Border.copy(alpha = 0.95f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        shape = RoundedCornerShape(23.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Border.copy(alpha = 0.95f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Box(
             Modifier.fillMaxWidth().background(
                 Brush.linearGradient(
-                    listOf(
-                        Panel.copy(alpha = 0.99f),
-                        Color(0xFF0B252B),
-                        PanelAlt.copy(alpha = 0.99f)
-                    )
+                    listOf(Color(0xFF102630), Panel, Color(0xFF081720))
                 )
             )
         ) {
