@@ -3,14 +3,23 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.9.9 (Stage 4.17 candidate)
-- Version code: 28
-- Previous candidate: 0.9.8 (versionCode 27)
+- Version: 0.10.0 (Stage 4.18.1 candidate)
+- Version code: 29
+- Previous candidate: 0.9.9 (versionCode 28)
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
 
-## Stage 4.17 — Advanced signal diagnostics (v0.9.9, Build 28 candidate)
+## Stage 4.18.1 — OHLC anomaly investigation (v0.10.0, Build 29 candidate)
+
+- Retains detailed anomaly records for the full analysis window, including timeframe, timestamp, original OHLC bar, observed range/move, baseline median, trigger threshold, sample count and severity.
+- Displays the latest five anomaly records in the existing Data Quality card for direct review.
+- Keeps H1 source anomalies separately visible when validated H1 bars are aggregated into H4 candles; H4 analysis anomaly counts remain distinct from H1 source anomaly counts.
+- Uses contiguous candle pairs only for close-jump baselines and requires at least five valid contiguous samples. If fewer are available, the app explains that close-jump review is limited while range checks remain active.
+- Does not change anomaly threshold constants, signal score weights, BUY/SELL/WAIT qualification thresholds, journal storage, package identity or broker-execution safeguards.
+- Source-H1 anomaly propagation into final signal qualification is reserved for Stage 4.18.4; this substage exposes the evidence without silently changing the signal engine.
+
+## Previous candidate — Stage 4.17 — Advanced signal diagnostics (v0.9.9, Build 28)
 
 - Adds a deterministic explanation layer on top of the existing signal and confluence snapshots. BUY/SELL/WAIT rules, score weights, qualification thresholds, candle providers and risk-planning logic are not changed.
 - Displays final decision, candidate direction, score, exact primary decision reason and timestamp of the completed M5 decision candle.
