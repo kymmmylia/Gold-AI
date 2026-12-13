@@ -161,6 +161,9 @@ internal object QuantDataPipeline {
             if (rejected > 0) add("$rejected invalid source candle(s) were excluded.")
             if (duplicates > 0) add("$duplicates duplicate timestamp(s) were consolidated.")
             if (potentialGaps > 0) add("$potentialGaps potential missing candle interval(s) detected.")
+            if (lastCompletedTimestamp == null && ordered.isNotEmpty()) {
+                add("No completed candle is currently available; the newest provider bar may still be forming or its timestamp may be ahead of the evaluation time.")
+            }
             if (ordered.size < MINIMUM_HISTORY_CANDLES) {
                 add("At least $MINIMUM_HISTORY_CANDLES valid candles are required for the initial analysis window.")
             }
