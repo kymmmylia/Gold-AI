@@ -181,7 +181,7 @@ class LiveSignalIntegrityPolicyTest {
 
     @Test
     fun delayedHigherTimeframeBlocksSignalEvenWhenM5RemainsRecent() {
-        val delayed = qualities() + ("H4" to quality("H4", ageIntervals = 15L))
+        val delayed = qualities() + ("H4" to quality("H4", ageIntervals = 5L))
         val result = assess(quality = delayed)
 
         assertEquals(LiveSignalIntegrityStatus.BLOCKED, result.status)
