@@ -382,6 +382,24 @@ class SignalQualificationEngineTest {
     }
 
     @Test
+    fun unavailableMultiTimeframeRefreshClearsOldCandidateAndScoreEvidence() {
+        val invalidated = SignalQualificationEngine.invalidateDirectionalSignal(
+            qualifiedSnapshot(10_000L),
+            "The latest multi-timeframe refresh failed."
+        )
+
+        assertEquals(QualifiedSignalSide.WAIT, invalidated.side)
+        assertNull(invalidated.candidateSide)
+        assertEquals(0, invalidated.scorePercent)
+        assertTrue(invalidated.components.all { it.points == 0 })
+        assertTrue(invalidated.components.all { it.evidence.contains("Suppressed:") })
+        assertNull(invalidated.entryPrice)
+        assertNull(invalidated.stopLoss)
+        assertNull(invalidated.takeProfit)
+        assertEquals(MacroAlignmentStatus.UNAVAILABLE, invalidated.guardrails.macroAlignment)
+    }
+
+    @Test
     fun qualifiedSignalWithMissingTimestampExpires() {
         val result = SignalQualificationEngine.expireIfStale(qualifiedSnapshot(null), 10_000L)
 
