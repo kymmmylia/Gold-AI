@@ -4,11 +4,23 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.11.0` (versionCode 39) — Stage 4.20.1 candidate
+- Version: `0.11.1` (versionCode 40) — Stage 4.20.2 candidate
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current candidate — Stage 4.20.1 (v0.11.0, Build 39)
+## Current candidate — Stage 4.20.2 (v0.11.1, Build 40)
+
+- Corrects multi-timeframe polling cadence to use the most urgent freshness state across all six coordinated feeds (H4/H1/M30/M15/M5/M1). A recent M5 candle can no longer mask stale or missing H4/H1/M30/M15/M1 data; missing/stale feeds use the urgent cadence, delayed feeds use the delayed cadence, and estimated maintenance/weekend backoff remains intact.
+- Makes automatic recovery scheduling aware of each feed's circuit-breaker cooldown. The next polling wake is aligned to the earliest eligible recovery probe, bounded by the normal freshness cadence, instead of waiting for a long fixed interval after a circuit opens.
+- Exposes read-only per-feed circuit snapshots for the scheduler, including whether a half-open probe is already in flight. This adds no network request.
+- Makes circuit-breaker cancellation safe. A lifecycle/coroutine cancellation releases a half-open probe without incrementing provider failure counts or extending the cooldown; a later foreground refresh can retry.
+- Preserves successful cached candles as historical context during partial feed failures. Existing freshness, anomaly, MTF-confluence and live-signal integrity gates remain responsible for preventing stale or unreliable evidence from producing a directional signal.
+- Adds regression tests for all-six-feed cadence, missing/stale/delayed higher-timeframe priority, weekend cadence, earliest-circuit wake scheduling, concurrent half-open probes, and cancellation during closed/half-open circuit operations.
+- Updates the public-feed User-Agent to GoldAI-Android/0.11.1.
+- Preserves existing BUY/SELL/WAIT strategy, scoring weights, 65% MTF agreement and 75/100 qualification thresholds, six screens, journal, package ID, persistent release signing identity and analysis-only/no-broker-execution safeguards.
+- Physical Android device audit remains postponed until requested.
+
+## Previous candidate — Stage 4.20.1 (v0.11.0, Build 39)
 
 - Adds lifecycle-aware foreground polling. Public spot, OHLC, calendar and periodic signal-revalidation loops pause when the app Activity enters STOPPED/background state and resume only while the app is STARTED/visible.
 - On foreground resume, refreshes the spot quote and all six coordinated timeframe feeds immediately in parallel; the existing single-flight request coordination and latest-generation guards remain active.
