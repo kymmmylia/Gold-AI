@@ -225,4 +225,152 @@ class QuantDataPipelineTest {
         assertTrue(result.quality.warnings.any { it.contains("No completed candle") })
     }
 
+
+    @Test
+    fun recentMissingCandleIsTrackedSeparatelyFromHistoricalGapCount() {
+        val interval = MarketTimeframe.M5.intervalSeconds
+        val start = 1_900_000_000L
+        val candles = (0 until 30).filter { it != 28 }.map { index ->
+            val close = 2_000.0 + index * 0.02
+            candle(
+                timestamp = start + index * interval,
+                open = close - 0.01,
+                high = close + 0.14,
+                low = close - 0.14,
+                close = close
+            )
+        }
+        val now = start + 29L * interval + interval
+
+        val result = QuantDataPipeline.prepare(candles, MarketTimeframe.M5, now)
+
+        assertEquals(1, result.quality.potentialMissingCandles)
+        assertEquals(1, result.quality.recentMissingCandles)
+        assertEquals(
+            CandleFeedIntegrityStatus.RECENT_GAP,
+            CandleFeedIntegrityPolicy.assess(result.quality, "M5").status
+        )
+    }
+
+    @Test
+    fun historicalMissingCandleRemainsDiagnosticButDoesNotBlockRecentWindow() {
+        val interval = MarketTimeframe.M5.intervalSeconds
+        val start = 1_900_000_000L
+        val candles = (0 until 30).filter { it != 5 }.map { index ->
+            val close = 2_000.0 + index * 0.02
+            candle(
+                timestamp = start + index * interval,
+                open = close - 0.01,
+                high = close + 0.14,
+                low = close - 0.14,
+                close = close
+            )
+        }
+        val now = start + 30L * interval
+
+        val result = QuantDataPipeline.prepare(candles, MarketTimeframe.M5, now)
+
+        assertEquals(1, result.quality.potentialMissingCandles)
+        assertEquals(0, result.quality.recentMissingCandles)
+        assertEquals(
+            CandleFeedIntegrityStatus.CLEAN,
+            CandleFeedIntegrityPolicy.assess(result.quality, "M5").status
+        )
+    }
+
+    @Test
+    fun conflictingDuplicateCompletedOhlcTimestampIsTrackedInRecentWindow() {
+        val interval = MarketTimeframe.M5.intervalSeconds
+        val start = 1_900_000_000L
+        val candles = (0 until 30).map { index ->
+            val close = 2_000.0 + index * 0.02
+            candle(
+                timestamp = start + index * interval,
+                open = close - 0.01,
+                high = close + 0.14,
+                low = close - 0.14,
+                close = close
+            )
+        }
+        val latest = candles.last()
+        val conflicting = latest.copy(
+            high = latest.high + 0.20,
+            close = latest.close + 0.10
+        )
+        val now = latest.timestampSeconds + interval
+
+        val result = QuantDataPipeline.prepare(
+            candles + conflicting,
+            MarketTimeframe.M5,
+            now
+        )
+
+        assertEquals(1, result.quality.duplicateSourceCandles)
+        assertEquals(1, result.quality.conflictingDuplicateCandles)
+        assertEquals(1, result.quality.recentConflictingDuplicateCandles)
+        assertEquals(
+            CandleFeedIntegrityStatus.CONFLICTING_DUPLICATE,
+            CandleFeedIntegrityPolicy.assess(result.quality, "M5").status
+        )
+    }
+
+    @Test
+    fun identicalDuplicateOhlcTimestampIsConsolidatedWithoutConflict() {
+        val interval = MarketTimeframe.M5.intervalSeconds
+        val start = 1_900_000_000L
+        val candles = (0 until 30).map { index ->
+            val close = 2_000.0 + index * 0.02
+            candle(
+                timestamp = start + index * interval,
+                open = close - 0.01,
+                high = close + 0.14,
+                low = close - 0.14,
+                close = close
+            )
+        }
+        val now = candles.last().timestampSeconds + interval
+
+        val result = QuantDataPipeline.prepare(
+            candles + candles.last(),
+            MarketTimeframe.M5,
+            now
+        )
+
+        assertEquals(1, result.quality.duplicateSourceCandles)
+        assertEquals(0, result.quality.conflictingDuplicateCandles)
+        assertEquals(0, result.quality.recentConflictingDuplicateCandles)
+        assertEquals(
+            CandleFeedIntegrityStatus.CLEAN,
+            CandleFeedIntegrityPolicy.assess(result.quality, "M5").status
+        )
+    }
+
+    @Test
+    fun formingCandleDuplicateDoesNotEnterCompletedCandleIntegrityWindow() {
+        val interval = MarketTimeframe.M5.intervalSeconds
+        val start = 1_900_000_000L
+        val candles = (0 until 30).map { index ->
+            val close = 2_000.0 + index * 0.02
+            candle(
+                timestamp = start + index * interval,
+                open = close - 0.01,
+                high = close + 0.14,
+                low = close - 0.14,
+                close = close
+            )
+        }
+        val formingTimestamp = candles.last().timestampSeconds + interval
+        val forming = candle(formingTimestamp)
+        val changedForming = forming.copy(high = forming.high + 0.20, close = forming.close + 0.10)
+
+        val result = QuantDataPipeline.prepare(
+            candles + forming + changedForming,
+            MarketTimeframe.M5,
+            nowEpochSeconds = formingTimestamp + interval / 2L
+        )
+
+        assertEquals(1, result.quality.conflictingDuplicateCandles)
+        assertEquals(0, result.quality.recentConflictingDuplicateCandles)
+    }
+
 }
