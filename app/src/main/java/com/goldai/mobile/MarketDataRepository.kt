@@ -34,7 +34,7 @@ internal data class PriceCandle(
 
 internal object MarketDataRepository {
     private const val BASE_URL = "https://xaus.com"
-    private const val USER_AGENT = "GoldAI-Android/0.10.9"
+    private const val USER_AGENT = "GoldAI-Android/0.11.1"
     private val quoteRequests = SingleFlightRequestCoordinator<String, SpotQuote>()
     private val candleRequests = SingleFlightRequestCoordinator<String, CandleSeriesSnapshot>()
     private val jsonRequests = SingleFlightRequestCoordinator<String, JSONObject>()
@@ -47,6 +47,10 @@ internal object MarketDataRepository {
             )
         }
     )
+
+    /** Current circuit state for recovery scheduling; this performs no network work. */
+    fun circuitSnapshot(feedKey: String): FeedCircuitSnapshot =
+        feedCircuitBreaker.snapshot(feedKey)
 
     fun fetchSpotQuote(): SpotQuote =
         quoteRequests.execute("spot") {
