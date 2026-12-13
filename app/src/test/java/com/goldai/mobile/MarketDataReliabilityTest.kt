@@ -224,4 +224,50 @@ class MarketDataReliabilityTest {
         }
     }
 
+
+    @Test
+    fun interruptedSingleFlightWaiterReceivesCancellationNotProviderFailure() {
+        val coordinator = SingleFlightRequestCoordinator<String, Int>()
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val cancelled = CountDownLatch(1)
+        val firstThread = Thread {
+            coordinator.execute("spot") {
+                started.countDown()
+                check(release.await(3, TimeUnit.SECONDS))
+                42
+            }
+        }
+        val waitingThread = Thread {
+            try {
+                coordinator.execute("spot") { 99 }
+                throw AssertionError("The waiting request should have been interrupted.")
+            } catch (_: CancellationException) {
+                cancelled.countDown()
+            }
+        }
+
+        try {
+            firstThread.start()
+            assertTrue(started.await(2, TimeUnit.SECONDS))
+            waitingThread.start()
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
+            while (coordinator.joinedRequestCount() == 0L && System.nanoTime() < deadline) {
+                Thread.yield()
+            }
+            assertEquals(1L, coordinator.joinedRequestCount())
+            waitingThread.interrupt()
+            assertTrue(cancelled.await(2, TimeUnit.SECONDS))
+            assertTrue(waitingThread.isInterrupted)
+        } finally {
+            release.countDown()
+            firstThread.join(2_000L)
+            waitingThread.join(2_000L)
+        }
+
+        assertFalse(firstThread.isAlive)
+        assertFalse(waitingThread.isAlive)
+        assertEquals(0, coordinator.inFlightCount())
+    }
+
 }
