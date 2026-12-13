@@ -141,8 +141,11 @@ internal object QuantDataPipeline {
 
         val ordered = byTimestamp.values.sortedBy { it.timestampSeconds }
         val potentialGaps = countPotentialMissingCandles(ordered, timeframe)
-        val anomalies = CandleAnomalyPolicy.detect(ordered, timeframe)
-        val closeJumpBaselineSamples = CandleAnomalyPolicy.latestCloseMoveBaselineSampleCount(ordered, timeframe)
+        // The provider bars have already been validated, deduplicated and sorted above.
+        // Reuse that canonical order instead of sorting twice more during anomaly review.
+        val anomalies = CandleAnomalyPolicy.detectOrdered(ordered, timeframe)
+        val closeJumpBaselineSamples =
+            CandleAnomalyPolicy.latestCloseMoveBaselineSampleCountOrdered(ordered, timeframe)
         val lastTimestamp = ordered.lastOrNull()?.timestampSeconds
         val lastCompletedTimestamp = ordered.lastOrNull {
             it.timestampSeconds <= nowEpochSeconds - timeframe.intervalSeconds
