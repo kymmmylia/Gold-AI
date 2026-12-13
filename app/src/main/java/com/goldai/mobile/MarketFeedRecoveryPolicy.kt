@@ -8,6 +8,9 @@ package com.goldai.mobile
  * The economic calendar is independent of gold-market session hours.
  */
 internal object MarketFeedRecoveryPolicy {
+    /** All feeds refreshed together by the coordinated multi-timeframe request. */
+    val MULTI_TIMEFRAME_FEED_CODES = listOf("H4", "H1", "M30", "M15", "M5", "M1")
+
     const val SPOT_OPEN_REFRESH_INTERVAL_MILLIS = 60_000L
     const val SPOT_MAINTENANCE_REFRESH_INTERVAL_MILLIS = 180_000L
     const val SPOT_WEEKEND_REFRESH_INTERVAL_MILLIS = 600_000L
@@ -51,6 +54,47 @@ internal object MarketFeedRecoveryPolicy {
             }
         }
         else -> SPOT_OPEN_REFRESH_INTERVAL_MILLIS
+    }
+
+    /**
+     * Poll at the most urgent freshness requirement across every coordinated
+     * timeframe. A recent M5 candle must not hide a stale H4/H1/M30/M15/M1 feed.
+     */
+    fun multiTimeframeRefreshIntervalMillis(
+        session: MarketSessionSnapshot,
+        freshnessByTimeframe: Map<String, CandleFreshness>
+    ): Long = MULTI_TIMEFRAME_FEED_CODES
+        .map { code ->
+            refreshIntervalMillis(
+                feedKey = "candles:$code",
+                session = session,
+                candleFreshness = freshnessByTimeframe[code] ?: CandleFreshness.NO_DATA
+            )
+        }
+        .minOrNull()
+        ?: CANDLE_OPEN_STALE_REFRESH_INTERVAL_MILLIS
+
+    /**
+     * Wake when the earliest open circuit becomes eligible for a half-open
+     * probe, bounded by the ordinary freshness cadence.
+     */
+    fun nextRefreshDelayMillis(
+        normalIntervalMillis: Long,
+        circuitSnapshots: Collection<FeedCircuitSnapshot>
+    ): Long {
+        require(normalIntervalMillis > 0L)
+        val nextCircuitWake = circuitSnapshots.mapNotNull { snapshot ->
+            when {
+                snapshot.state == FeedCircuitState.OPEN ->
+                    snapshot.retryAfterMillis.takeIf { it > 0L }
+                snapshot.state == FeedCircuitState.HALF_OPEN && snapshot.probeInFlight ->
+                    1_000L
+                else -> null
+            }
+        }.minOrNull()
+
+        return nextCircuitWake?.let { minOf(normalIntervalMillis, it.coerceAtLeast(1_000L)) }
+            ?: normalIntervalMillis
     }
 
     /** Retry delay inside one bounded request cycle; calendar retries stay unchanged. */
