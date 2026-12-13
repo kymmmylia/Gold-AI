@@ -4,11 +4,20 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.9.9` (versionCode 28) — Stage 4.17 candidate
+- Version: `0.10.0` (versionCode 29) — Stage 4.18.1 candidate
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current candidate — Stage 4.17 (v0.9.9, Build 28)
+## Current candidate — Stage 4.18.1 (v0.10.0, Build 29)
+
+- Adds an inspectable anomaly evidence list to Data Quality: timeframe, local timestamp, original OHLC values, observed move/range, baseline median, trigger threshold, sample count and severity.
+- Retains all detected analysis-window anomaly records instead of exposing only a total count and latest flag.
+- Keeps H1 source-candle anomaly evidence separate when H1 candles are aggregated into H4 analysis bars.
+- Calculates close-jump baselines from contiguous candle pairs only, so session/data gaps do not inflate the reference movement; requires at least five contiguous samples and reports when the baseline is insufficient.
+- Preserves original OHLC records, existing anomaly thresholds, BUY/SELL/WAIT qualification thresholds, the six screens, local journal, persistent release signing and analysis-only/no-broker-execution safeguards.
+- This substage improves anomaly evidence and review. Propagating source-H1 anomalies into the final signal gate remains part of the later Stage 4.18.4 signal-protection work.
+
+## Previous candidate — Stage 4.17 (v0.9.9, Build 28)
 
 - Adds a deterministic signal-decision trace for the Signals screen using the existing qualified-signal and multi-timeframe snapshots; it does not change BUY/SELL/WAIT qualification logic or scoring thresholds.
 - Shows the final decision, directional candidate, existing rule-based score, primary decision reason, structured qualification checks, per-timeframe direction/structure/freshness/candle-count/event/zone/sweep evidence, scoring component contributions and decision-candle timestamp.

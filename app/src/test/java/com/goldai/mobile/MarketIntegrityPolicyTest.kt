@@ -95,7 +95,106 @@ class MarketIntegrityPolicyTest {
         assertEquals(CandleAnomalyType.EXTREME_RANGE, result.quality.latestCandleAnomaly?.type)
         assertEquals(CandleAnomalySeverity.HIGH, result.quality.latestCandleAnomaly?.severity)
         assertEquals(31, result.candles.size)
+        assertEquals(1, result.quality.anomalies.size)
+        val anomaly = result.quality.anomalies.single()
+        assertEquals("M1", anomaly.timeframe)
+        assertEquals(spike, anomaly.candle)
+        assertEquals(spike.high - spike.low, anomaly.observedValue, 0.000001)
+        assertEquals(20, anomaly.baselineSampleCount)
+        assertTrue(anomaly.thresholdValue > anomaly.baselineMedian)
         assertTrue(result.quality.warnings.any { it.contains("flagged for review") })
+    }
+
+    @Test
+    fun closeJumpBaselineIgnoresNonContiguousSessionGaps() {
+        val baseline = mutableListOf<PriceCandle>()
+        var timestamp = 1_899_000_000L
+        var close = 2_000.0
+
+        // Nine small contiguous moves are mixed with ten large session/data gaps.
+        repeat(9) {
+            baseline += candle(
+                timestamp = timestamp,
+                open = close,
+                high = close + 0.15,
+                low = close - 0.15,
+                close = close
+            )
+            timestamp += MarketTimeframe.M1.intervalSeconds
+            close += 0.02
+            baseline += candle(
+                timestamp = timestamp,
+                open = close - 0.01,
+                high = close + 0.15,
+                low = close - 0.15,
+                close = close
+            )
+            timestamp += 10_000L
+            close += 10.0
+        }
+        baseline += candle(timestamp, open = close, high = close + 0.15, low = close - 0.15, close = close)
+        timestamp += 10_000L
+        close += 10.0
+        baseline += candle(timestamp, open = close, high = close + 0.15, low = close - 0.15, close = close)
+
+        val previousClose = baseline.last().close
+        val currentOpen = previousClose + 5.0
+        val current = candle(
+            timestamp = baseline.last().timestampSeconds + MarketTimeframe.M1.intervalSeconds,
+            open = currentOpen,
+            high = currentOpen + 0.15,
+            low = currentOpen - 0.15,
+            close = currentOpen + 0.02
+        )
+        val now = current.timestampSeconds + MarketTimeframe.M1.intervalSeconds
+
+        val result = QuantDataPipeline.prepare(
+            baseline + current,
+            MarketTimeframe.M1,
+            now
+        )
+
+        val anomaly = result.quality.anomalies.single()
+        assertEquals(CandleAnomalyType.EXTREME_CLOSE_JUMP, anomaly.type)
+        assertEquals(9, anomaly.baselineSampleCount)
+        assertEquals(previousClose, anomaly.previousClose!!, 0.000001)
+        assertEquals(current, anomaly.candle)
+        assertTrue(anomaly.observedValue > anomaly.thresholdValue)
+    }
+
+    @Test
+    fun closeJumpIsNotClassifiedWithoutEnoughContiguousBaselineSamples() {
+        val start = 1_899_000_000L
+        val baseline = (0 until 20).map { index ->
+            val close = 2_000.0 + index * 10.0
+            candle(
+                timestamp = start + index * 10_000L,
+                open = close,
+                high = close + 0.15,
+                low = close - 0.15,
+                close = close
+            )
+        }
+        val previousClose = baseline.last().close
+        val currentOpen = previousClose + 5.0
+        val current = candle(
+            timestamp = baseline.last().timestampSeconds + MarketTimeframe.M1.intervalSeconds,
+            open = currentOpen,
+            high = currentOpen + 0.15,
+            low = currentOpen - 0.15,
+            close = currentOpen + 0.02
+        )
+        val now = current.timestampSeconds + MarketTimeframe.M1.intervalSeconds
+
+        val result = QuantDataPipeline.prepare(
+            baseline + current,
+            MarketTimeframe.M1,
+            now
+        )
+
+        assertTrue(result.quality.anomalies.isEmpty())
+        assertEquals(0, result.quality.closeJumpBaselineSamples)
+        assertTrue(result.quality.warnings.any { it.contains("at least 5 are required") })
     }
 
     @Test
