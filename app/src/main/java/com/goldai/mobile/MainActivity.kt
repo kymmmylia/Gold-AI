@@ -678,6 +678,8 @@ private fun GoldAiApp() {
                         journalEntries = journalEntries,
                         confluence = confluence,
                         confluenceLoading = multiTimeframeLoading,
+                        signalEvaluationLoading = multiTimeframeLoading || quoteLoading ||
+                            (executionProfile.newsFilterEnabled && newsLoading),
                         confluenceError = multiTimeframeError,
                         qualifiedSignal = qualifiedSignal,
                         historicalValidation = historicalValidation,
@@ -951,6 +953,7 @@ private fun SignalsScreen(
     journalEntries: List<PaperTrade>,
     confluence: MultiTimeframeConfluenceSnapshot,
     confluenceLoading: Boolean,
+    signalEvaluationLoading: Boolean,
     confluenceError: String?,
     qualifiedSignal: QualifiedSignalSnapshot,
     historicalValidation: HistoricalValidationSnapshot,
@@ -969,11 +972,27 @@ private fun SignalsScreen(
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Timeframes.forEach { TabPill(it, timeframe == it) { onTimeframe(it) } }
         }
-        QualifiedSignalCard(qualifiedSignal, quote, confluenceLoading)
-        val signalDiagnostics = remember(qualifiedSignal, confluence) {
-            SignalDiagnosticsEngine.build(qualifiedSignal, confluence)
+        val displayedSignal = remember(qualifiedSignal, signalEvaluationLoading) {
+            SignalPresentationPolicy.forDisplay(qualifiedSignal, signalEvaluationLoading)
         }
-        SignalDecisionTraceCard(signalDiagnostics)
+        QualifiedSignalCard(displayedSignal, quote, signalEvaluationLoading)
+        if (signalEvaluationLoading) {
+            CardSurface {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("SIGNAL DECISION WITHHELD", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 9.sp)
+                    Text(
+                        "Synchronizing the latest quote, completed candles and enabled calendar inputs. The previous BUY/SELL decision, score evidence and risk levels are temporarily hidden until the current evaluation completes.",
+                        color = Muted,
+                        fontSize = 8.sp
+                    )
+                }
+            }
+        } else {
+            val signalDiagnostics = remember(displayedSignal, confluence) {
+                SignalDiagnosticsEngine.build(displayedSignal, confluence)
+            }
+            SignalDecisionTraceCard(signalDiagnostics)
+        }
         HistoricalValidationCard(historicalValidation, historicalReplayLoading)
         CardSurface {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
