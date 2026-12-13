@@ -228,6 +228,18 @@ internal object MarketDataRepository {
                 validSourceCandles = sourceSnapshot.quality.validSourceCandles,
                 rejectedSourceCandles = sourceSnapshot.quality.rejectedSourceCandles,
                 duplicateSourceCandles = sourceSnapshot.quality.duplicateSourceCandles,
+                recentMissingCandles = maxOf(
+                    analysis.quality.recentMissingCandles,
+                    sourceSnapshot.quality.recentMissingCandles
+                ),
+                conflictingDuplicateCandles = maxOf(
+                    analysis.quality.conflictingDuplicateCandles,
+                    sourceSnapshot.quality.conflictingDuplicateCandles
+                ),
+                recentConflictingDuplicateCandles = maxOf(
+                    analysis.quality.recentConflictingDuplicateCandles,
+                    sourceSnapshot.quality.recentConflictingDuplicateCandles
+                ),
                 warnings = (sourceSnapshot.quality.warnings + analysis.quality.warnings).distinct(),
                 sourceAnomalies = sourceSnapshot.quality.anomalies,
                 sourceCloseJumpBaselineSamples = sourceSnapshot.quality.closeJumpBaselineSamples
