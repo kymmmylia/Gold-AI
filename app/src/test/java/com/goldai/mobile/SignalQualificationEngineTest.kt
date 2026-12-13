@@ -363,9 +363,14 @@ class SignalQualificationEngineTest {
         )
 
         assertEquals(QualifiedSignalSide.WAIT, result.side)
+        assertNull(result.candidateSide)
+        assertEquals(0, result.scorePercent)
+        assertTrue(result.components.all { it.points == 0 })
+        assertTrue(result.components.all { it.evidence.contains("Suppressed: Signal expired") })
         assertNull(result.entryPrice)
         assertNull(result.stopLoss)
         assertNull(result.takeProfit)
+        assertEquals(MacroAlignmentStatus.UNAVAILABLE, result.guardrails.macroAlignment)
         assertTrue(result.reason.contains("no longer recent"))
     }
 
@@ -423,6 +428,40 @@ class SignalQualificationEngineTest {
         assertNull(result.entryPrice)
         assertNull(result.stopLoss)
         assertNull(result.takeProfit)
+    }
+
+    @Test
+    fun recentFormingM5CandleCannotQualifySignalWhenCompletedM5DataIsStale() {
+        val now = 1_700_000_000L
+        val current = multiTimeframeFixture(now).toMutableMap()
+        val staleCompletedM5 = current.getValue("M5").map {
+            it.copy(
+                timestampSeconds = it.timestampSeconds -
+                    MarketTimeframe.M5.recentAfterSeconds * 4L
+            )
+        }
+        val previous = staleCompletedM5.last()
+        val formingM5 = previous.copy(
+            timestampSeconds = now - MarketTimeframe.M5.intervalSeconds / 2L
+        )
+        current["M5"] = staleCompletedM5 + formingM5
+
+        val result = SignalQualificationEngine.evaluatePointInTime(
+            candlesByTimeframe = current,
+            nowEpochSeconds = now
+        )
+
+        assertEquals(
+            CandleFreshness.STALE,
+            result.confluence.rows.first { it.timeframe == "M5" }.dataFreshness
+        )
+        assertEquals(QualifiedSignalSide.WAIT, result.signal.side)
+        assertEquals(0, result.signal.scorePercent)
+        assertTrue(result.signal.components.all { it.points == 0 })
+        assertTrue(result.signal.reason.contains("M5 candle data is stale"))
+        assertNull(result.signal.entryPrice)
+        assertNull(result.signal.stopLoss)
+        assertNull(result.signal.takeProfit)
     }
 
     @Test
