@@ -218,6 +218,24 @@ internal object SignalQualificationEngine {
     internal fun applyFreshnessGate(points: Int, freshness: CandleFreshness): Int =
         if (freshness == CandleFreshness.RECENT) points.coerceAtLeast(0) else 0
 
+    /**
+     * A directional candidate is publishable only when all five required
+     * timeframes are ready with RECENT completed candles and no weighted
+     * bullish/bearish conflict exists. A dominant weighted bias alone is
+     * not enough to publish BUY or SELL while core evidence is incomplete.
+     */
+    internal fun resolveCandidateSide(
+        confluence: MultiTimeframeConfluenceSnapshot,
+        allCoreRecent: Boolean
+    ): QualifiedSignalSide? {
+        if (!confluence.isReady || !allCoreRecent || confluence.conflictDetected) return null
+        return when (confluence.bias) {
+            ConfluenceBias.BULLISH -> QualifiedSignalSide.BUY
+            ConfluenceBias.BEARISH -> QualifiedSignalSide.SELL
+            ConfluenceBias.NEUTRAL -> null
+        }
+    }
+
     internal fun assessMacroAlignment(
         rows: List<TimeframeConfluenceRow>,
         candidateSide: QualifiedSignalSide?
@@ -336,11 +354,12 @@ internal object SignalQualificationEngine {
         val context = PriceActionContextEngine.summarize(completed)
         val marketRegime = MarketRegimeEngine.analyze(completed)
 
-        val candidateSide = when (confluence.bias) {
-            ConfluenceBias.BULLISH -> QualifiedSignalSide.BUY
-            ConfluenceBias.BEARISH -> QualifiedSignalSide.SELL
-            ConfluenceBias.NEUTRAL -> null
+        val requiredRows = confluence.rows.filter {
+            it.timeframe in MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES
         }
+        val allCoreRecent = requiredRows.size == MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES.size &&
+            requiredRows.all { it.isReady && it.dataFreshness == CandleFreshness.RECENT }
+        val candidateSide = resolveCandidateSide(confluence, allCoreRecent)
         val expectedStructureBias = when (candidateSide) {
             QualifiedSignalSide.BUY -> StructureBias.BULLISH
             QualifiedSignalSide.SELL -> StructureBias.BEARISH
@@ -356,12 +375,6 @@ internal object SignalQualificationEngine {
             QualifiedSignalSide.SELL -> ZoneDirection.BEARISH
             else -> null
         }
-
-        val requiredRows = confluence.rows.filter {
-            it.timeframe in MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES
-        }
-        val allCoreRecent = requiredRows.size == MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES.size &&
-            requiredRows.all { it.isReady && it.dataFreshness == CandleFreshness.RECENT }
         val anomalousCoreTimeframes = MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES.mapNotNull { code ->
             val timeframe = MarketTimeframe.fromCode(code) ?: return@mapNotNull null
             val raw = candlesByTimeframe.entries
@@ -482,7 +495,7 @@ internal object SignalQualificationEngine {
         val suppressedEvidence = "Suppressed: M5 candle data is ${m5Freshness.name.lowercase().replace("_", " ")}."
         fun gatedPoints(points: Int) = applyFreshnessGate(points, m5Freshness)
         fun gatedEvidence(evidence: String) = if (m5IsRecent) evidence else suppressedEvidence
-        val mtfPoints = if (confluence.isReady && candidateSide != null) {
+        val mtfPoints = if (confluence.isReady && !confluence.conflictDetected && allCoreRecent && candidateSide != null) {
             (confluence.agreementPercent * 0.30).roundToInt().coerceIn(0, 30)
         } else 0
         val components = listOf(
