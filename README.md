@@ -21,7 +21,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 - Includes the approved six-screen premium charcoal, metallic-gold and electric-teal UI candidate.
 - Preserves package identity `com.goldai.mobile`, persistent release signing identity, journal format, backup/restore, calculators, news and existing app sections. Analysis/paper-research only; broker order execution remains disabled.
 - This Gold AI repository does not contain the separate Gold Quant AI 28-feature engine. No code or model from Gold Quant AI is imported or merged into this standalone app.
-- Version 0.11.8 / versionCode 47. Full regression tests, signed APK build, package/signing continuity checks and ZIP generation are required before release. Physical-device acceptance remains pending.
+- Version 0.11.8 / versionCode 47. Full regression suite, debug/release APK builds, zipalign, package/version checks, persistent signing-certificate continuity and All-in-One/full-source ZIP generation passed in CI run 449. Physical-device acceptance remains pending.
 
 ## Included Premium UI Visual Rebuild (v0.11.7, Build 46)
 
