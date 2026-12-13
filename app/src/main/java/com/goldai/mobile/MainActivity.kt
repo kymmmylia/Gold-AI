@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +58,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -113,6 +117,23 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun GoldAiApp() {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var appForeground by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> appForeground = true
+                Lifecycle.Event.ON_STOP -> appForeground = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        appForeground = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val marketPollingEnabled = ForegroundRefreshPolicy.shouldPoll(appForeground)
     val scope = rememberCoroutineScope()
     val refreshCoordinator = remember { LatestRequestGate() }
     val newsRefreshMutex = remember { Mutex() }
@@ -463,9 +484,9 @@ private fun GoldAiApp() {
         }
     }
 
-    LaunchedEffect(executionProfile, multiTimeframeCandles, quote, newsEvents, newsFetchedAtEpochMillis, qualityByTimeframe) {
+    LaunchedEffect(executionProfile, multiTimeframeCandles, quote, newsEvents, newsFetchedAtEpochMillis, qualityByTimeframe, marketPollingEnabled) {
         val currentCandles = multiTimeframeCandles
-        if (currentCandles.isNotEmpty()) {
+        if (marketPollingEnabled && currentCandles.isNotEmpty()) {
             val analysisNow = Instant.now().epochSecond
             val analysis = withContext(Dispatchers.Default) {
                 val consistency = SpotOhlcConsistencyPolicy.assess(
@@ -498,7 +519,8 @@ private fun GoldAiApp() {
         )
     }
 
-    LaunchedEffect(historicalReplayKey) {
+    LaunchedEffect(historicalReplayKey, marketPollingEnabled) {
+        if (marketPollingEnabled) {
         historicalReplayLoading = true
         try {
             val validation = if (historicalReplayKey.candlesByTimeframe.isNotEmpty()) {
@@ -518,17 +540,18 @@ private fun GoldAiApp() {
         } finally {
             historicalReplayLoading = false
         }
+        }
     }
 
-    LaunchedEffect(executionProfile.newsFilterEnabled, selectedTab) {
+    LaunchedEffect(executionProfile.newsFilterEnabled, selectedTab, marketPollingEnabled) {
         val calendarNeedsFreshness = executionProfile.newsFilterEnabled || selectedTab == "News"
-        if (calendarNeedsFreshness) {
+        if (marketPollingEnabled && calendarNeedsFreshness) {
             if (CalendarFreshnessPolicy.shouldRefresh(newsFetchedAtEpochMillis, System.currentTimeMillis())) {
                 refreshNews()
             }
-            while (isActive) {
+            while (isActive && marketPollingEnabled) {
                 delay(CalendarFreshnessPolicy.REFRESH_INTERVAL_MILLIS)
-                refreshNews()
+                if (marketPollingEnabled) refreshNews()
             }
         }
     }
@@ -539,10 +562,11 @@ private fun GoldAiApp() {
         newsEvents,
         newsFetchedAtEpochMillis,
         quote,
-        qualityByTimeframe
+        qualityByTimeframe,
+        marketPollingEnabled
     ) {
-        if (executionProfile.newsFilterEnabled && multiTimeframeCandles.isNotEmpty()) {
-            while (isActive) {
+        if (marketPollingEnabled && executionProfile.newsFilterEnabled && multiTimeframeCandles.isNotEmpty()) {
+            while (isActive && marketPollingEnabled) {
                 delay(CalendarFreshnessPolicy.SIGNAL_REEVALUATION_INTERVAL_MILLIS)
                 val analysisNow = Instant.now().epochSecond
                 val analysis = withContext(Dispatchers.Default) {
@@ -569,9 +593,9 @@ private fun GoldAiApp() {
         }
     }
 
-    LaunchedEffect(Unit) {
-        while (isActive) {
-            delay(5_000L)
+    LaunchedEffect(marketPollingEnabled) {
+        if (marketPollingEnabled) {
+        while (isActive && marketPollingEnabled) {
             val now = Instant.now().epochSecond
             clockEpochSeconds = now
             var freshSignal = SignalQualificationEngine.expireIfStale(qualifiedSignal, now)
@@ -593,12 +617,18 @@ private fun GoldAiApp() {
                     utcSessionLabel = ExecutionRiskEngine.utcSessionLabel(now)
                 )
             )
+            delay(5_000L)
+        }
         }
     }
 
-    LaunchedEffect(Unit) {
-        refreshQuote()
-        refreshMultiTimeframe()
+    LaunchedEffect(marketPollingEnabled) {
+        if (marketPollingEnabled) {
+            coroutineScope {
+                launch { refreshQuote() }
+                launch { refreshMultiTimeframe() }
+            }
+        }
     }
 
     val spotRefreshIntervalMillis = MarketFeedRecoveryPolicy.refreshIntervalMillis(
@@ -606,19 +636,22 @@ private fun GoldAiApp() {
         session = marketSession
     )
 
-    LaunchedEffect(spotRefreshIntervalMillis) {
-        while (isActive) {
-            delay(spotRefreshIntervalMillis)
-            refreshQuote()
+    LaunchedEffect(spotRefreshIntervalMillis, marketPollingEnabled) {
+        if (marketPollingEnabled) {
+            while (isActive && marketPollingEnabled) {
+                delay(spotRefreshIntervalMillis)
+                if (marketPollingEnabled) refreshQuote()
+            }
         }
     }
 
-    LaunchedEffect(selectedTimeframe) {
-        refreshChart(selectedTimeframe)
+    LaunchedEffect(selectedTimeframe, marketPollingEnabled, multiTimeframeLoading) {
+        if (marketPollingEnabled) refreshChart(selectedTimeframe)
     }
 
-    LaunchedEffect(selectedTab) {
-        if ((selectedTab == "Signals" || selectedTab == "Live Chart") &&
+    LaunchedEffect(selectedTab, marketPollingEnabled) {
+        if (marketPollingEnabled &&
+            (selectedTab == "Signals" || selectedTab == "Live Chart") &&
             multiTimeframeCandles.isEmpty() && !multiTimeframeLoading
         ) refreshMultiTimeframe()
     }
@@ -629,10 +662,12 @@ private fun GoldAiApp() {
         candleFreshness = m5Freshness
     )
 
-    LaunchedEffect(multiTimeframeRefreshIntervalMillis) {
-        while (isActive) {
-            delay(multiTimeframeRefreshIntervalMillis)
-            refreshMultiTimeframe()
+    LaunchedEffect(multiTimeframeRefreshIntervalMillis, marketPollingEnabled) {
+        if (marketPollingEnabled) {
+            while (isActive && marketPollingEnabled) {
+                delay(multiTimeframeRefreshIntervalMillis)
+                if (marketPollingEnabled) refreshMultiTimeframe()
+            }
         }
     }
 
