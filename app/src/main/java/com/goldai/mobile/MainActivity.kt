@@ -575,8 +575,16 @@ private fun GoldAiApp() {
     LaunchedEffect(Unit) {
         refreshQuote()
         refreshMultiTimeframe()
+    }
+
+    val spotRefreshIntervalMillis = MarketFeedRecoveryPolicy.refreshIntervalMillis(
+        feedKey = "spot",
+        session = marketSession
+    )
+
+    LaunchedEffect(spotRefreshIntervalMillis) {
         while (isActive) {
-            delay(60_000L)
+            delay(spotRefreshIntervalMillis)
             refreshQuote()
         }
     }
@@ -591,13 +599,11 @@ private fun GoldAiApp() {
         ) refreshMultiTimeframe()
     }
 
-    val multiTimeframeRefreshIntervalMillis = when {
-        marketSession.state == MarketSessionState.WEEKEND_CLOSED -> 5 * 60_000L
-        marketSession.state == MarketSessionState.POSSIBLE_DAILY_MAINTENANCE -> 5 * 60_000L
-        m5Freshness == CandleFreshness.STALE || m5Freshness == CandleFreshness.NO_DATA -> 60_000L
-        m5Freshness == CandleFreshness.DELAYED -> 90_000L
-        else -> 5 * 60_000L
-    }
+    val multiTimeframeRefreshIntervalMillis = MarketFeedRecoveryPolicy.refreshIntervalMillis(
+        feedKey = "candles:M5",
+        session = marketSession,
+        candleFreshness = m5Freshness
+    )
 
     LaunchedEffect(multiTimeframeRefreshIntervalMillis) {
         while (isActive) {
@@ -1669,6 +1675,14 @@ private fun DataQualityCard(quality: CandleDataQuality?, marketSession: MarketSe
                 val freshness = quality?.freshnessAt(Instant.now().epochSecond) ?: CandleFreshness.NO_DATA
                 StatusTag(freshness.name.replace("_", " "), freshness == CandleFreshness.RECENT)
             }
+            Text(
+                MarketFeedRecoveryPolicy.scheduleDescription(
+                    marketSession,
+                    quality?.freshnessAt(Instant.now().epochSecond) ?: CandleFreshness.NO_DATA
+                ),
+                color = Muted,
+                fontSize = 7.sp
+            )
             if (quality == null) {
                 Text("Waiting for a validated candle snapshot.", color = Muted, fontSize = 9.sp)
                 Text(
