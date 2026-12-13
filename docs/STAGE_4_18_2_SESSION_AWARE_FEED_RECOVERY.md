@@ -18,6 +18,7 @@ Reduce unnecessary polling and make automatic recovery cadence reflect the estim
 - Spot and candle circuit cooldowns become session-aware: standard 90/180/300 seconds, daily-maintenance 180/360/600 seconds, and weekend 900/1800/3600 seconds.
 - Economic-calendar refresh and circuit behavior remain independent of gold-market session hours and retain the existing 15-minute refresh and 90/180/300-second circuit cooldowns.
 - The Data Quality card displays the estimated spot/OHLC polling cadence so the slower recovery schedule is visible.
+- Live Feed Integrity distinguishes stale candles during possible daily maintenance or weekend closure from stale candles during a session that may be open; expected-session context is not treated as proof that the provider is offline.
 
 ## Preserved safeguards
 - Existing Stage 4.16 per-feed isolation, three-failure threshold and one-at-a-time half-open probe.
