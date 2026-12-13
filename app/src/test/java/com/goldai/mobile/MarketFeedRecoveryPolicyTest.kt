@@ -139,4 +139,103 @@ class MarketFeedRecoveryPolicyTest {
         assertEquals(true, result.contains("OHLC 15 min"))
         assertEquals(true, result.contains("estimated UTC session only"))
     }
+
+    @Test
+    fun multiTimeframeCadenceUsesTheMostUrgentOfAllSixFeeds() {
+        val allRecent = MarketFeedRecoveryPolicy.MULTI_TIMEFRAME_FEED_CODES
+            .associateWith { CandleFreshness.RECENT }
+        assertEquals(
+            300_000L,
+            MarketFeedRecoveryPolicy.multiTimeframeRefreshIntervalMillis(
+                session(MarketSessionState.SESSION_POSSIBLY_OPEN),
+                allRecent
+            )
+        )
+
+        val staleHigherTimeframe = allRecent + ("H4" to CandleFreshness.STALE)
+        assertEquals(
+            60_000L,
+            MarketFeedRecoveryPolicy.multiTimeframeRefreshIntervalMillis(
+                session(MarketSessionState.SESSION_POSSIBLY_OPEN),
+                staleHigherTimeframe
+            )
+        )
+
+        val delayedHigherTimeframe = allRecent + ("H1" to CandleFreshness.DELAYED)
+        assertEquals(
+            90_000L,
+            MarketFeedRecoveryPolicy.multiTimeframeRefreshIntervalMillis(
+                session(MarketSessionState.SESSION_POSSIBLY_OPEN),
+                delayedHigherTimeframe
+            )
+        )
+    }
+
+    @Test
+    fun missingTimeframeEvidenceUsesUrgentRecoveryCadence() {
+        assertEquals(
+            60_000L,
+            MarketFeedRecoveryPolicy.multiTimeframeRefreshIntervalMillis(
+                session(MarketSessionState.SESSION_POSSIBLY_OPEN),
+                mapOf("M5" to CandleFreshness.RECENT)
+            )
+        )
+    }
+
+    @Test
+    fun multiTimeframeCadenceStillRespectsEstimatedWeekendClosure() {
+        val allStale = MarketFeedRecoveryPolicy.MULTI_TIMEFRAME_FEED_CODES
+            .associateWith { CandleFreshness.STALE }
+        assertEquals(
+            900_000L,
+            MarketFeedRecoveryPolicy.multiTimeframeRefreshIntervalMillis(
+                session(MarketSessionState.WEEKEND_CLOSED),
+                allStale
+            )
+        )
+    }
+
+    @Test
+    fun automaticRecoveryWakeUsesEarliestCircuitCooldownWithoutExceedingNormalCadence() {
+        val normal = 300_000L
+        val circuits = listOf(
+            FeedCircuitSnapshot(
+                state = FeedCircuitState.OPEN,
+                consecutiveFailures = 3,
+                retryAfterMillis = 90_000L,
+                lastFailureAtMillis = 1_000L
+            ),
+            FeedCircuitSnapshot(
+                state = FeedCircuitState.OPEN,
+                consecutiveFailures = 4,
+                retryAfterMillis = 180_000L,
+                lastFailureAtMillis = 2_000L
+            )
+        )
+        assertEquals(90_000L, MarketFeedRecoveryPolicy.nextRefreshDelayMillis(normal, circuits))
+        assertEquals(60_000L, MarketFeedRecoveryPolicy.nextRefreshDelayMillis(60_000L, circuits))
+        assertEquals(
+            normal,
+            MarketFeedRecoveryPolicy.nextRefreshDelayMillis(
+                normal,
+                listOf(FeedCircuitSnapshot(FeedCircuitState.CLOSED, 0, 0L, null))
+            )
+        )
+    }
+
+    @Test
+    fun recoverySchedulerChecksAgainWhenAnotherHalfOpenProbeIsInFlight() {
+        val snapshot = FeedCircuitSnapshot(
+            state = FeedCircuitState.HALF_OPEN,
+            consecutiveFailures = 3,
+            retryAfterMillis = 0L,
+            lastFailureAtMillis = 1_000L,
+            probeInFlight = true
+        )
+        assertEquals(
+            1_000L,
+            MarketFeedRecoveryPolicy.nextRefreshDelayMillis(300_000L, listOf(snapshot))
+        )
+    }
+
 }
