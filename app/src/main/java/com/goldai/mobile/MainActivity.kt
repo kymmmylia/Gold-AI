@@ -468,18 +468,25 @@ private fun GoldAiApp() {
         }
     }
 
-    LaunchedEffect(executionProfile, newsEvents, newsFetchedAtEpochMillis, m5PriceConsistency, qualityByTimeframe) {
+    LaunchedEffect(executionProfile, multiTimeframeCandles, quote, newsEvents, newsFetchedAtEpochMillis, qualityByTimeframe) {
         val currentCandles = multiTimeframeCandles
         if (currentCandles.isNotEmpty()) {
             val analysisNow = Instant.now().epochSecond
             val analysis = withContext(Dispatchers.Default) {
+                val consistency = SpotOhlcConsistencyPolicy.assess(
+                    quote = quote,
+                    candles = currentCandles["M5"].orEmpty(),
+                    timeframeCode = "M5",
+                    session = MarketSessionPolicy.assess(analysisNow),
+                    nowEpochSeconds = analysisNow
+                )
                 SignalQualificationEngine.evaluatePointInTime(
                     candlesByTimeframe = currentCandles,
                     nowEpochSeconds = analysisNow,
                     executionProfile = executionProfile,
                     calendarEvents = newsEvents,
                     calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis,
-                    priceConsistency = m5PriceConsistency,
+                    priceConsistency = consistency,
                     dataQualityByTimeframe = qualityByTimeframe
                 )
             }
@@ -536,7 +543,7 @@ private fun GoldAiApp() {
         multiTimeframeCandles,
         newsEvents,
         newsFetchedAtEpochMillis,
-        m5PriceConsistency,
+        quote,
         qualityByTimeframe
     ) {
         if (executionProfile.newsFilterEnabled && multiTimeframeCandles.isNotEmpty()) {
@@ -544,13 +551,20 @@ private fun GoldAiApp() {
                 delay(CalendarFreshnessPolicy.SIGNAL_REEVALUATION_INTERVAL_MILLIS)
                 val analysisNow = Instant.now().epochSecond
                 val analysis = withContext(Dispatchers.Default) {
+                    val consistency = SpotOhlcConsistencyPolicy.assess(
+                        quote = quote,
+                        candles = multiTimeframeCandles["M5"].orEmpty(),
+                        timeframeCode = "M5",
+                        session = MarketSessionPolicy.assess(analysisNow),
+                        nowEpochSeconds = analysisNow
+                    )
                     SignalQualificationEngine.evaluatePointInTime(
                         candlesByTimeframe = multiTimeframeCandles,
                         nowEpochSeconds = analysisNow,
                         executionProfile = executionProfile,
                         calendarEvents = newsEvents,
                         calendarFetchedAtEpochMillis = newsFetchedAtEpochMillis,
-                        priceConsistency = m5PriceConsistency,
+                        priceConsistency = consistency,
                         dataQualityByTimeframe = qualityByTimeframe
                     )
                 }
