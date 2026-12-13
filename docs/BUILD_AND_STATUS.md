@@ -3,14 +3,23 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.10.0 (Stage 4.18.1 candidate)
-- Version code: 29
-- Previous candidate: 0.9.9 (versionCode 28)
+- Version: 0.10.1 (Stage 4.18.1.1 candidate)
+- Version code: 30
+- Previous candidate: 0.10.0 (versionCode 29)
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
 
-## Stage 4.18.1 — OHLC anomaly investigation (v0.10.0, Build 29 candidate)
+## Stage 4.18.1.1 — Anomaly evidence empty-state visibility (v0.10.1, Build 30 candidate)
+
+- The Data Quality card always renders the ANOMALY EVIDENCE heading.
+- When the current analysis window has no flagged records, the card explicitly states that no candle crossed the configured anomaly thresholds.
+- The empty state shows analysis bars and validated source bars checked, and explains the 20-bar range baseline and minimum contiguous close-jump sample rule.
+- It explicitly cautions that zero flags are not a guarantee of perfect provider data.
+- When records exist, the latest five detailed anomaly records remain visible as before.
+- The underlying Stage 4.18.1 detector, threshold constants, OHLC values, signal qualification, journal, package ID and analysis-only architecture are unchanged.
+
+## Previous candidate — Stage 4.18.1 — OHLC anomaly investigation (v0.10.0, Build 29 candidate)
 
 - Retains detailed anomaly records for the full analysis window, including timeframe, timestamp, original OHLC bar, observed range/move, baseline median, trigger threshold, sample count and severity.
 - Displays the latest five anomaly records in the existing Data Quality card for direct review.
