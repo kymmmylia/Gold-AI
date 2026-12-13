@@ -1,8 +1,8 @@
-name: Gold AI Android APK — Stage 4.20.2
+name: Gold AI Android APK — Stage 4.20.3
 
 on:
   push:
-    branches: [ "main", "stage-4.13-performance-optimization", "stage-4.14-journal-integrity", "stage-4.15-journal-backup-restore", "stage-4.16-feed-circuit-breaker", "stage-4.17-signal-diagnostics", "stage-4.18.1-ohlc-anomaly-investigation", "stage-4.18.1.1-anomaly-empty-state", "stage-4.18.2-session-aware-feed-recovery", "stage-4.18.3-replay-data-integrity", "stage-4.18.4-source-anomaly-signal-protection", "stage-4.19.1-live-replay-evaluation-parity", "stage-4.19.2-completed-candle-stale-protection", "stage-4.19.3-buy-sell-wait-consistency", "stage-4.19.4-risk-plan-validation", "stage-4.19.5-live-signal-data-integrity", "stage-4.20.1-foreground-refresh-lifecycle", "stage-4.20.2-feed-recovery-signal-resilience" ]
+    branches: [ "main", "stage-4.13-performance-optimization", "stage-4.14-journal-integrity", "stage-4.15-journal-backup-restore", "stage-4.16-feed-circuit-breaker", "stage-4.17-signal-diagnostics", "stage-4.18.1-ohlc-anomaly-investigation", "stage-4.18.1.1-anomaly-empty-state", "stage-4.18.2-session-aware-feed-recovery", "stage-4.18.3-replay-data-integrity", "stage-4.18.4-source-anomaly-signal-protection", "stage-4.19.1-live-replay-evaluation-parity", "stage-4.19.2-completed-candle-stale-protection", "stage-4.19.3-buy-sell-wait-consistency", "stage-4.19.4-risk-plan-validation", "stage-4.19.5-live-signal-data-integrity", "stage-4.20.1-foreground-refresh-lifecycle", "stage-4.20.2-feed-recovery-signal-resilience", "stage-4.20.3-feed-recovery-diagnostics-dashboard" ]
   pull_request:
     branches: [ "main", "stage-4.15-journal-backup-restore", "stage-4.16-feed-circuit-breaker" ]
   workflow_dispatch:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: gold-ai-stage-4.20.2-build-${{ github.ref }}
+  group: gold-ai-stage-4.20.3-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -50,7 +50,7 @@ jobs:
           test -s "$KEY_PATH"
           echo "GOLD_AI_KEYSTORE_PATH=$KEY_PATH" >> "$GITHUB_ENV"
 
-      - name: Run feed recovery, circuit cancellation and signal-regression tests
+      - name: Run feed diagnostics, recovery history and signal-regression tests
         run: gradle --no-daemon testDebugUnitTest
 
       - name: Build debug APK
@@ -68,7 +68,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          printf '%s\n' "$BADGING" | grep -F "package: name='com.goldai.mobile' versionCode='40' versionName='0.11.1'"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.goldai.mobile' versionCode='41' versionName='0.11.2'"
 
       - name: Upload debug APK (testing only)
         uses: actions/upload-artifact@v4
@@ -105,27 +105,27 @@ jobs:
         shell: bash
         run: |
           mkdir -p delivery
-          cp app/build/outputs/apk/release/app-release.apk delivery/Gold-AI-v0.11.1-Build-40.apk
-          cp app/build/outputs/apk/debug/app-debug.apk delivery/Gold-AI-v0.11.1-Build-40-debug.apk
-          cp Gold-AI-full-source.zip delivery/Gold-AI-v0.11.1-Build-40-Full-Source.zip
+          cp app/build/outputs/apk/release/app-release.apk delivery/Gold-AI-v0.11.2-Build-41.apk
+          cp app/build/outputs/apk/debug/app-debug.apk delivery/Gold-AI-v0.11.2-Build-41-debug.apk
+          cp Gold-AI-full-source.zip delivery/Gold-AI-v0.11.2-Build-41-Full-Source.zip
           cat > delivery/BUILD-INFO.txt <<'EOF'
           App: Gold AI
-          Version: 0.11.1
-          Version code: 40
-          Stage: 4.20.2 — Feed Recovery & Signal-State Resilience
+          Version: 0.11.2
+          Version code: 41
+          Stage: 4.20.3 — Feed Recovery Diagnostics Dashboard
           Package: com.goldai.mobile
           Mode: analysis / paper research only
           Broker execution: disabled
           Physical-device audit: postponed by user request
           EOF
           (cd delivery && sha256sum *.apk *.zip BUILD-INFO.txt > SHA256SUMS.txt)
-          (cd delivery && zip -9 -r "$GITHUB_WORKSPACE/Gold-AI-v0.11.1-Build-40-ALL-IN-ONE.zip" .)
+          (cd delivery && zip -9 -r "$GITHUB_WORKSPACE/Gold-AI-v0.11.2-Build-41-ALL-IN-ONE.zip" .)
 
       - name: Upload all-in-one delivery ZIP
         if: ${{ env.GOLD_AI_KEYSTORE_BASE64 != '' && env.GOLD_AI_KEYSTORE_PASSWORD != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: Gold-AI-all-in-one
-          path: Gold-AI-v0.11.1-Build-40-ALL-IN-ONE.zip
+          path: Gold-AI-v0.11.2-Build-41-ALL-IN-ONE.zip
           if-no-files-found: error
           retention-days: 30
