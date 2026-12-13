@@ -68,14 +68,16 @@ internal object SignalDecisionConsistencyPolicy {
         val hasPublishedRiskLevels = signal.entryPrice != null || signal.stopLoss != null ||
             signal.takeProfit != null || signal.riskReward != null || signal.targetMethod != null
         val directionalRiskGeometryValid = when (signal.side) {
-            QualifiedSignalSide.BUY -> signal.entryPrice?.isFinite() == true &&
-                signal.stopLoss?.isFinite() == true && signal.takeProfit?.isFinite() == true &&
-                signal.riskReward?.isFinite() == true && signal.entryPrice > signal.stopLoss &&
-                signal.takeProfit > signal.entryPrice && signal.riskReward > 0.0
-            QualifiedSignalSide.SELL -> signal.entryPrice?.isFinite() == true &&
-                signal.stopLoss?.isFinite() == true && signal.takeProfit?.isFinite() == true &&
-                signal.riskReward?.isFinite() == true && signal.entryPrice < signal.stopLoss &&
-                signal.takeProfit < signal.entryPrice && signal.riskReward > 0.0
+            QualifiedSignalSide.BUY -> signal.entryPrice != null && signal.entryPrice.isFinite() &&
+                signal.stopLoss != null && signal.stopLoss.isFinite() &&
+                signal.takeProfit != null && signal.takeProfit.isFinite() &&
+                signal.riskReward != null && signal.riskReward.isFinite() &&
+                signal.entryPrice > signal.stopLoss && signal.takeProfit > signal.entryPrice && signal.riskReward > 0.0
+            QualifiedSignalSide.SELL -> signal.entryPrice != null && signal.entryPrice.isFinite() &&
+                signal.stopLoss != null && signal.stopLoss.isFinite() &&
+                signal.takeProfit != null && signal.takeProfit.isFinite() &&
+                signal.riskReward != null && signal.riskReward.isFinite() &&
+                signal.entryPrice < signal.stopLoss && signal.takeProfit < signal.entryPrice && signal.riskReward > 0.0
             QualifiedSignalSide.WAIT -> false
         }
         val problem = when {
