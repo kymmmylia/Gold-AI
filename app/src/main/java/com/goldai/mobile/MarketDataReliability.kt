@@ -7,6 +7,7 @@ import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CancellationException
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 import java.util.concurrent.atomic.AtomicLong
@@ -102,7 +103,8 @@ internal data class FeedCircuitSnapshot(
     val state: FeedCircuitState,
     val consecutiveFailures: Int,
     val retryAfterMillis: Long,
-    val lastFailureAtMillis: Long?
+    val lastFailureAtMillis: Long?,
+    val probeInFlight: Boolean = false
 )
 
 /**
@@ -156,6 +158,13 @@ internal class FeedCircuitBreaker(
             val result = operation()
             synchronized(lock) { circuits.remove(key) }
             return result
+        } catch (cancelled: CancellationException) {
+            // Lifecycle cancellation is not evidence of provider failure. Release
+            // a half-open probe so the next foreground refresh can try again.
+            synchronized(lock) {
+                circuits[key]?.probeInFlight = false
+            }
+            throw cancelled
         } catch (error: Exception) {
             synchronized(lock) {
                 val circuit = circuits.getOrPut(key) { MutableCircuit() }
@@ -202,7 +211,8 @@ internal class FeedCircuitBreaker(
             state = state,
             consecutiveFailures = circuit.consecutiveFailures,
             retryAfterMillis = (circuit.openUntilMillis - now).coerceAtLeast(0L),
-            lastFailureAtMillis = circuit.lastFailureAtMillis
+            lastFailureAtMillis = circuit.lastFailureAtMillis,
+            probeInFlight = circuit.probeInFlight
         )
     }
 }
