@@ -4,11 +4,19 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.10.0` (versionCode 29) — Stage 4.18.1 candidate
+- Version: `0.10.1` (versionCode 30) — Stage 4.18.1.1 candidate
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current candidate — Stage 4.18.1 (v0.10.0, Build 29)
+## Current candidate — Stage 4.18.1.1 (v0.10.1, Build 30)
+
+- Always displays an ANOMALY EVIDENCE status in Data Quality, even when no bars are flagged.
+- When no anomalies are detected, explicitly reports that no candles crossed the configured thresholds, the number of analysis/source bars checked, the 20-bar range baseline and contiguous close-jump sample requirement.
+- When anomalies exist, continues to display the latest five records with original OHLC values, timestamp, baseline, trigger threshold and severity.
+- Clarifies that zero flags do not certify every provider value; they mean only that no checked bar crossed the configured review thresholds.
+- Preserves Stage 4.18.1 anomaly detection, original OHLC bars, signal thresholds, paper journal, package identity and analysis-only safeguards.
+
+## Previous candidate — Stage 4.18.1 (v0.10.0, Build 29)
 
 - Adds an inspectable anomaly evidence list to Data Quality: timeframe, local timestamp, original OHLC values, observed move/range, baseline median, trigger threshold, sample count and severity.
 - Retains all detected analysis-window anomaly records instead of exposing only a total count and latest flag.
