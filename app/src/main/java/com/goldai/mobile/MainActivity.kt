@@ -272,8 +272,8 @@ private fun GoldAiApp() {
                     !refreshCoordinator.isLatest(chartKey, chartGeneration) ||
                     !refreshCoordinator.isLatest(candleKey, candleGeneration)
                 ) return
-                confluence = analysis.first
-                qualifiedSignal = analysis.second
+                confluence = analysis.confluence
+                qualifiedSignal = analysis.signal
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
