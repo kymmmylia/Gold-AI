@@ -295,7 +295,14 @@ class SignalQualificationEngineTest {
         side = QualifiedSignalSide.BUY,
         candidateSide = QualifiedSignalSide.BUY,
         scorePercent = 80,
-        components = emptyList(),
+        components = listOf(
+            SignalScoreComponent(
+                name = "M5 market structure",
+                points = 20,
+                maximumPoints = 20,
+                evidence = "Confirmed bullish structure"
+            )
+        ),
         entryPrice = 2_350.0,
         stopLoss = 2_345.0,
         takeProfit = 2_359.0,
