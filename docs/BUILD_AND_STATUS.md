@@ -3,14 +3,25 @@
 ## Application identity
 - Display name: Gold AI
 - Application ID: `com.goldai.mobile`
-- Version: 0.10.2 (Stage 4.18.2 candidate)
-- Version code: 31
-- Previous candidate: 0.10.1 (versionCode 30)
+- Version: 0.10.3 (Stage 4.18.3 candidate)
+- Version code: 32
+- Previous verified build: 0.10.2 (versionCode 31, Stage 4.18.2)
 - Minimum Android: API 26
 - Kotlin + Jetpack Compose
 - Analysis-only and paper-research mode; no broker execution.
 
-## Stage 4.18.2 — Session-aware feed recovery (v0.10.2, Build 31 candidate)
+## Stage 4.18.3 — Historical replay data integrity (v0.10.3, Build 32 candidate)
+
+- Historical replay retains the M5 source-input audit: source bars received, invalid bars rejected, duplicate timestamps consolidated, and potential missing intervals detected.
+- Forward outcome resolution checks each M5 bar for valid OHLC values and chronological timestamps. A duplicate/out-of-order bar or a short missing interval before a stop/target outcome is classified as DATA GAP.
+- DATA GAP outcomes are excluded from wins, losses, resolved-trade counts and historical hit-rate calculations. The total is shown in the validation card and in the market-regime breakdown.
+- A stop/target result already established before a later data gap remains resolved; later missing data cannot rewrite an earlier outcome.
+- Short gaps use the existing candle-gap boundary: more than 1.5 and up to 6 M5 intervals. Larger gaps remain possible market-session closures under the existing OHLC policy rather than being automatically labelled missing data.
+- The validation card now displays replay-input quality counters and has its own loading state, so a previous replay is not presented as the newly calculated result while replay is updating.
+- Existing BUY/SELL/WAIT qualification, score weights, thresholds, market-structure rules, execution-cost model, news filter, paper-only mode, package ID and signing identity are preserved.
+- This is a build candidate only. The device installation and on-device replay audit remain pending.
+
+## Previous verified build — Stage 4.18.2 — Session-aware feed recovery (v0.10.2, Build 31)
 
 - Spot polling cadence: 60 seconds during an estimated open session, 3 minutes during possible daily maintenance, and 10 minutes during estimated weekend closure.
 - Multi-timeframe OHLC polling cadence: 60 seconds for stale/missing data, 90 seconds for delayed data, and 5 minutes for recent data during an estimated open session; 5 minutes during possible daily maintenance; 15 minutes during estimated weekend closure.
