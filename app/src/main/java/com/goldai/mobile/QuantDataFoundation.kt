@@ -147,8 +147,9 @@ internal object QuantDataPipeline {
         val lastCompletedTimestamp = ordered.lastOrNull {
             it.timestampSeconds <= nowEpochSeconds - timeframe.intervalSeconds
         }?.timestampSeconds
-        val latestAnomaly = anomalies.lastOrNull()
-            ?.takeIf { it.timestampSeconds == lastCompletedTimestamp }
+        val latestAnomaly = anomalies.lastOrNull {
+            it.timestampSeconds == lastCompletedTimestamp
+        }
         val lastAge = ordered.lastOrNull()?.let {
             (nowEpochSeconds - it.timestampSeconds).coerceAtLeast(0L)
         }
