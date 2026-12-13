@@ -62,7 +62,7 @@ internal object SignalDiagnosticsEngine {
         }
         val unready = requiredRows.filter { !it.isReady }
         val notRecent = requiredRows.filter { it.isReady && it.dataFreshness != CandleFreshness.RECENT }
-        val coreReady = missing.isEmpty() && unready.isEmpty() && notRecent.isEmpty()
+        val coreReady = confluence.isReady && missing.isEmpty() && unready.isEmpty() && notRecent.isEmpty()
         val checks = mutableListOf<SignalDiagnosticCheck>()
 
         checks += SignalDiagnosticCheck(
@@ -239,6 +239,53 @@ internal object SignalDiagnosticsEngine {
                 signal.entryPrice < signal.stopLoss && signal.takeProfit < signal.entryPrice && (signal.riskReward ?: 0.0) > 0.0
             QualifiedSignalSide.WAIT -> false
         }
+        val candidateMatchesConfluence = when (candidate) {
+            QualifiedSignalSide.BUY -> confluence.bias == ConfluenceBias.BULLISH
+            QualifiedSignalSide.SELL -> confluence.bias == ConfluenceBias.BEARISH
+            QualifiedSignalSide.WAIT, null -> true
+        }
+        val candidateSuppressedWhenContextUnsafe =
+            (coreReady && !confluence.conflictDetected) || candidate == null
+        val noRiskLevelsWhileWaiting = signal.side != QualifiedSignalSide.WAIT || (
+            signal.entryPrice == null && signal.stopLoss == null && signal.takeProfit == null &&
+                signal.riskReward == null && signal.targetMethod == null
+            )
+        val finalDecisionConsistent = when (signal.side) {
+            QualifiedSignalSide.BUY -> candidate == QualifiedSignalSide.BUY &&
+                coreReady && !confluence.conflictDetected && candidateMatchesConfluence &&
+                signal.scorePercent >= SignalQualificationEngine.QUALIFICATION_THRESHOLD && riskValid
+            QualifiedSignalSide.SELL -> candidate == QualifiedSignalSide.SELL &&
+                coreReady && !confluence.conflictDetected && candidateMatchesConfluence &&
+                signal.scorePercent >= SignalQualificationEngine.QUALIFICATION_THRESHOLD && riskValid
+            QualifiedSignalSide.WAIT -> true
+        }
+        val decisionConsistencyPassed = candidate != QualifiedSignalSide.WAIT &&
+            candidateMatchesConfluence && candidateSuppressedWhenContextUnsafe &&
+            noRiskLevelsWhileWaiting && finalDecisionConsistent
+        val decisionConsistencyDetail = when {
+            confluence.conflictDetected && candidate != null ->
+                "A directional candidate remains published while bullish and bearish timeframe evidence conflict."
+            !coreReady && candidate != null ->
+                "A directional candidate remains published while required core timeframes are missing, delayed or not recent."
+            !candidateMatchesConfluence ->
+                "The directional candidate does not match the current weighted multi-timeframe bias."
+            !noRiskLevelsWhileWaiting ->
+                "WAIT is published with stale entry, stop-loss, take-profit or risk/reward levels."
+            signal.side != QualifiedSignalSide.WAIT && candidate != signal.side ->
+                "The final BUY/SELL decision does not match its directional candidate."
+            signal.side != QualifiedSignalSide.WAIT && !riskValid ->
+                "A directional decision is missing valid entry/stop/target geometry."
+            signal.side != QualifiedSignalSide.WAIT &&
+                signal.scorePercent < SignalQualificationEngine.QUALIFICATION_THRESHOLD ->
+                "A directional decision is below the existing qualification score threshold."
+            else ->
+                "Final decision, candidate direction, core readiness, score threshold and price-level geometry are consistent."
+        }
+        checks += SignalDiagnosticCheck(
+            "decision_consistency", "BUY / SELL / WAIT decision consistency",
+            if (decisionConsistencyPassed) SignalDiagnosticStatus.PASS else SignalDiagnosticStatus.BLOCKED,
+            decisionConsistencyDetail
+        )
         checks += SignalDiagnosticCheck(
             "risk_plan", "Structural entry / SL / TP plan",
             when {
