@@ -676,6 +676,7 @@ private fun GoldAiApp() {
                         confluenceError = multiTimeframeError,
                         qualifiedSignal = qualifiedSignal,
                         historicalValidation = historicalValidation,
+                        historicalReplayLoading = historicalReplayLoading,
                         onRefreshConfluence = { scope.launch { refreshMultiTimeframe() } }
                     )
                     "Live Chart" -> LiveChartScreen(
@@ -948,6 +949,7 @@ private fun SignalsScreen(
     confluenceError: String?,
     qualifiedSignal: QualifiedSignalSnapshot,
     historicalValidation: HistoricalValidationSnapshot,
+    historicalReplayLoading: Boolean,
     onRefreshConfluence: () -> Unit
 ) {
     val context = PriceActionContextEngine.summarize(candles)
