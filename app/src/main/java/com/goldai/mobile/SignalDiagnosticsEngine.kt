@@ -79,6 +79,7 @@ internal object SignalDiagnosticsEngine {
             "h1_source_anomaly", "H1 source anomaly protection",
             when (signal.sourceAnomalyGuard.status) {
                 SourceAnomalyGuardStatus.CLEAR -> SignalDiagnosticStatus.PASS
+                SourceAnomalyGuardStatus.REVIEW -> SignalDiagnosticStatus.REVIEW
                 SourceAnomalyGuardStatus.BLOCKED -> SignalDiagnosticStatus.BLOCKED
                 SourceAnomalyGuardStatus.UNAVAILABLE -> SignalDiagnosticStatus.UNAVAILABLE
             },
