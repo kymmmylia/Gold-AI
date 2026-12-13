@@ -39,7 +39,9 @@ internal class SingleFlightRequestCoordinator<K : Any, V : Any> {
             }
         } catch (error: InterruptedException) {
             Thread.currentThread().interrupt()
-            throw IOException("Interrupted while waiting for a shared market-data request.", error)
+            throw CancellationException("Waiting for the shared market-data request was cancelled.").also {
+                it.initCause(error)
+            }
         } finally {
             if (existing == null) inFlight.remove(key, candidate)
         }
