@@ -850,8 +850,8 @@ private fun GoldHeader(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Text("GOLD AI", color = GoldBright, fontSize = 23.sp, fontWeight = FontWeight.Black, letterSpacing = 1.15.sp)
-                Text("GOLD TRADING INTELLIGENCE", color = Muted, fontSize = 8.sp, letterSpacing = 1.35.sp)
+                Text("GOLD AI", color = GoldBright, fontSize = 21.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
+                Text("GOLD TRADING INTELLIGENCE", color = Muted, fontSize = 8.sp, letterSpacing = 0.65.sp)
                 Text(
                     "v${BuildConfig.VERSION_NAME}  •  BUILD ${BuildConfig.VERSION_CODE}",
                     color = Gold,
@@ -869,7 +869,7 @@ private fun GoldHeader(
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1
                 )
-                StatusTag(marketSession.state.label.uppercase(Locale.US), false)
+                StatusTag(if (marketSession.state == MarketSessionState.SESSION_POSSIBLY_OPEN) "POSSIBLY OPEN" else marketSession.state.label, false)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -977,7 +977,7 @@ private fun TabPill(label: String, selected: Boolean, onClick: () -> Unit) {
             color = if (selected) White else Muted,
             fontSize = 10.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 9.dp)
         )
     }
 }
@@ -1192,7 +1192,7 @@ private fun SignalDecisionTraceCard(snapshot: SignalDiagnosticsSnapshot) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("SIGNAL DECISION TRACE", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text("DIAGNOSTICS & SAFEGUARDS", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                     Text("Rule-by-rule explanation • no probability claims", color = Muted, fontSize = 8.sp)
                 }
                 StatusTag(snapshot.decisionSide.label, snapshot.decisionSide != QualifiedSignalSide.WAIT)
@@ -1422,7 +1422,7 @@ private fun QualifiedSignalCard(
                         color = signalColor,
                         fontSize = 31.sp,
                         fontWeight = FontWeight.Black,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)
                     )
                 }
                 Spacer(Modifier.width(13.dp))
