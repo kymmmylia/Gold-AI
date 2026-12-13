@@ -574,7 +574,20 @@ private fun GoldAiApp() {
             delay(5_000L)
             val now = Instant.now().epochSecond
             clockEpochSeconds = now
-            val freshSignal = SignalQualificationEngine.expireIfStale(qualifiedSignal, now)
+            var freshSignal = SignalQualificationEngine.expireIfStale(qualifiedSignal, now)
+            val liveIntegrity = LiveSignalIntegrityPolicy.assess(
+                signal = freshSignal,
+                quote = quote,
+                qualityByTimeframe = qualityByTimeframe,
+                confluence = confluence,
+                nowEpochSeconds = now
+            )
+            if (liveIntegrity.status == LiveSignalIntegrityStatus.BLOCKED) {
+                freshSignal = SignalQualificationEngine.invalidateDirectionalSignal(
+                    freshSignal,
+                    liveIntegrity.detail
+                )
+            }
             qualifiedSignal = freshSignal.copy(
                 guardrails = freshSignal.guardrails.copy(
                     utcSessionLabel = ExecutionRiskEngine.utcSessionLabel(now)

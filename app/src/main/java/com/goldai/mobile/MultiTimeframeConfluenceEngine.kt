@@ -22,7 +22,8 @@ internal data class TimeframeConfluenceRow(
     val dataFreshness: CandleFreshness,
     val normalizedScore: Double,
     val direction: ConfluenceBias,
-    val isReady: Boolean
+    val isReady: Boolean,
+    val lastCompletedCandleTimestampSeconds: Long? = null
 )
 
 internal data class MultiTimeframeConfluenceSnapshot(
@@ -168,7 +169,8 @@ internal object MultiTimeframeConfluenceEngine {
                 dataFreshness = completedCandleFreshness,
                 normalizedScore = normalizedScore,
                 direction = direction,
-                isReady = ready
+                isReady = ready,
+                lastCompletedCandleTimestampSeconds = prepared.quality.lastCompletedCandleTimestampSeconds
             )
         }
 
