@@ -74,3 +74,18 @@ Conflict evidence is authoritative only when all five core timeframes are recent
 - Full source and All-in-One ZIP are generated with SHA-256 checksums.
 - Device installation over the prior Gold AI release without uninstalling is tested by the user.
 - On-device review covers all six screens and MTF alignment/WAIT behaviour.
+
+
+## Build verification — 14 December 2026
+
+- GitHub Actions run 449 completed successfully.
+- Full `testDebugUnitTest` regression suite passed.
+- Debug APK build passed.
+- Signed release APK build passed.
+- `apksigner verify` and `zipalign -c -v 4` passed.
+- APK identity verified as `com.goldai.mobile`, versionName `0.11.8`, versionCode `47`.
+- Release certificate SHA-256: `66405300e8ec94efef82718087d2f2534affb79e8bccbb2521710ee49863099f`.
+- The release certificate digest matches the preceding Build 46 candidate, preserving the signing identity required for in-place updates.
+- Release APK, full-source ZIP and All-in-One ZIP artifacts were generated. The All-in-One ZIP and full-source ZIP passed archive-integrity checks; the All-in-One internal SHA-256 manifest passed verification.
+- The standalone APK was confirmed byte-identical to the APK inside the All-in-One package.
+- Physical-device installation and review remain pending; CI verification does not substitute for on-device acceptance.
