@@ -222,6 +222,7 @@ class QuantDataPipelineTest {
         assertNull(result.quality.ageAt(now))
         assertEquals(CandleFreshness.NO_DATA, result.quality.freshness)
         assertEquals(CandleFreshness.NO_DATA, result.quality.freshnessAt(now))
+        assertTrue(result.quality.warnings.any { it.contains("No completed candle") })
     }
 
 }
