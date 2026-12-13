@@ -1,8 +1,8 @@
-name: Gold AI Android APK — Stage 4.18.4
+name: Gold AI Android APK — Stage 4.19.1
 
 on:
   push:
-    branches: [ "main", "stage-4.13-performance-optimization", "stage-4.14-journal-integrity", "stage-4.15-journal-backup-restore", "stage-4.16-feed-circuit-breaker", "stage-4.17-signal-diagnostics", "stage-4.18.1-ohlc-anomaly-investigation", "stage-4.18.1.1-anomaly-empty-state", "stage-4.18.2-session-aware-feed-recovery", "stage-4.18.3-replay-data-integrity", "stage-4.18.4-source-anomaly-signal-protection" ]
+    branches: [ "main", "stage-4.13-performance-optimization", "stage-4.14-journal-integrity", "stage-4.15-journal-backup-restore", "stage-4.16-feed-circuit-breaker", "stage-4.17-signal-diagnostics", "stage-4.18.1-ohlc-anomaly-investigation", "stage-4.18.1.1-anomaly-empty-state", "stage-4.18.2-session-aware-feed-recovery", "stage-4.18.3-replay-data-integrity", "stage-4.18.4-source-anomaly-signal-protection", "stage-4.19.1-live-replay-evaluation-parity" ]
   pull_request:
     branches: [ "main", "stage-4.15-journal-backup-restore", "stage-4.16-feed-circuit-breaker" ]
   workflow_dispatch:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: gold-ai-stage-4.18.4-build-${{ github.ref }}
+  group: gold-ai-stage-4.19.1-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -50,7 +50,7 @@ jobs:
           test -s "$KEY_PATH"
           echo "GOLD_AI_KEYSTORE_PATH=$KEY_PATH" >> "$GITHUB_ENV"
 
-      - name: Run unit, source-anomaly and market-data regression tests
+      - name: Run unit, live-replay parity and market-data regression tests
         run: gradle --no-daemon testDebugUnitTest
 
       - name: Build debug APK
@@ -68,7 +68,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          printf '%s\n' "$BADGING" | grep -F "package: name='com.goldai.mobile' versionCode='33' versionName='0.10.4'"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.goldai.mobile' versionCode='34' versionName='0.10.5'"
 
       - name: Upload debug APK (testing only)
         uses: actions/upload-artifact@v4
