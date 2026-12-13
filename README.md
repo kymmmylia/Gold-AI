@@ -4,11 +4,21 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.10.4` (versionCode 33) — Stage 4.18.4 candidate
+- Version: `0.10.5` (versionCode 34) — Stage 4.19.1 candidate
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current candidate — Stage 4.18.4 (v0.10.4, Build 33)
+## Current candidate — Stage 4.19.1 (v0.10.5, Build 34)
+
+- Adds one canonical point-in-time signal evaluator that calculates multi-timeframe confluence and final qualification from the same candle map and the same explicit decision timestamp.
+- Routes live chart refresh, coordinated multi-timeframe refresh, state-change reevaluation and periodic news-filter reevaluation through that shared evaluator. Periodic reevaluation no longer reuses an older confluence snapshot.
+- Routes every historical replay decision through the same evaluator at its historical decision timestamp. Historical news blackout remains disabled because a timestamped historical economic-calendar archive is not available.
+- Rebuilds H1 source-anomaly evidence and close-jump baseline counts from completed H1 source candles. A still-forming H1 bar cannot create a live-only source anomaly block that historical replay would exclude.
+- Adds regression coverage for single-timestamp evaluation, changing timeframe freshness, live/replay calculation parity with live-only news filtering disabled, and exclusion of incomplete H1 source anomalies.
+- Preserves existing BUY/SELL/WAIT score weights, qualification thresholds, market-structure and risk-planning rules, execution-cost model, news-filter behaviour, six screens, paper journal, package identity, release signing identity and analysis-only/no-broker-execution safeguards.
+- This substage standardizes the decision path; live-only quote consistency and provider quality evidence remain additional live safety inputs and are not represented as historical data.
+
+## Previous candidate — Stage 4.18.4 (v0.10.4, Build 33)
 
 - Adds a final signal-protection gate for suspected H1 source-candle anomalies inside the latest completed H4 candle.
 - Uses the exact H1 source anomaly evidence retained by the H4 provider snapshot when it matches the current H4 candle; historical evaluation rebuilds the evidence from time-truncated H1 candles.
