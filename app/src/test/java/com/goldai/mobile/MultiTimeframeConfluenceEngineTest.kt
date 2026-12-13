@@ -171,4 +171,66 @@ class MultiTimeframeConfluenceEngineTest {
         assertEquals(ConfluenceBias.NEUTRAL, result.actionableBias)
     }
 
+
+    @Test
+    fun recentMissingCoreCandleBlocksMtfReadinessAndActionableBias() {
+        val source = market(setOf("H4", "H1", "M30", "M15", "M5", "M1"))
+        val m5 = source.getValue("M5")
+        val withRecentGap = source + (
+            "M5" to m5.filterIndexed { index, _ -> index != m5.lastIndex - 1 }
+        )
+
+        val result = MultiTimeframeConfluenceEngine.analyze(withRecentGap, now)
+        val m5Row = result.rows.single { it.timeframe == "M5" }
+
+        assertEquals(1, m5Row.feedIntegrity?.recentMissingCandles)
+        assertEquals(CandleFeedIntegrityStatus.RECENT_GAP, m5Row.feedIntegrity?.status)
+        assertFalse(m5Row.isReady)
+        assertFalse(result.isReady)
+        assertEquals(ConfluenceBias.NEUTRAL, result.actionableBias)
+        assertTrue(result.message.contains("M5"))
+        assertTrue(result.message.contains("missing candle"))
+    }
+
+    @Test
+    fun oldHistoricalGapDoesNotBlockOtherwiseCleanRecentCoreWindow() {
+        val source = market(setOf("H4", "H1", "M30", "M15", "M5", "M1"))
+        val m5 = source.getValue("M5")
+        val withHistoricalGap = source + (
+            "M5" to m5.filterIndexed { index, _ -> index != 10 }
+        )
+
+        val result = MultiTimeframeConfluenceEngine.analyze(withHistoricalGap, now)
+        val m5Row = result.rows.single { it.timeframe == "M5" }
+
+        assertEquals(CandleFeedIntegrityStatus.CLEAN, m5Row.feedIntegrity?.status)
+        assertTrue(m5Row.isReady)
+        assertTrue(result.isReady)
+        assertEquals(ConfluenceBias.BULLISH, result.actionableBias)
+    }
+
+    @Test
+    fun conflictingDuplicateRecentCoreCandleBlocksMtfReadiness() {
+        val source = market(setOf("H4", "H1", "M30", "M15", "M5", "M1"))
+        val m5 = source.getValue("M5")
+        val latest = m5.last()
+        val conflicting = latest.copy(
+            high = latest.high + 0.20,
+            close = latest.close + 0.10
+        )
+        val withConflict = source + ("M5" to (m5 + conflicting))
+
+        val result = MultiTimeframeConfluenceEngine.analyze(withConflict, now)
+        val m5Row = result.rows.single { it.timeframe == "M5" }
+
+        assertEquals(
+            CandleFeedIntegrityStatus.CONFLICTING_DUPLICATE,
+            m5Row.feedIntegrity?.status
+        )
+        assertFalse(m5Row.isReady)
+        assertFalse(result.isReady)
+        assertEquals(ConfluenceBias.NEUTRAL, result.actionableBias)
+        assertTrue(result.message.contains("conflicting duplicate"))
+    }
+
 }

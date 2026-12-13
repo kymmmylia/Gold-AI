@@ -2,6 +2,7 @@ package com.goldai.mobile
 
 import java.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MarketFeedHealthMonitorTest {
@@ -79,4 +80,74 @@ class MarketFeedHealthMonitorTest {
         assertEquals(MarketFeedHealthStatus.SPOT_FRESH_OHLC_STALE, result.status)
         assertEquals(true, result.message.contains("Check the candle provider"))
     }
+
+    @Test
+    fun recentCandleGapIsReportedEvenWhenSpotAndOhlcAreFresh() {
+        val now = Instant.parse("2026-12-14T12:00:00Z").epochSecond
+        val clean = QuantDataPipeline.prepare(
+            (0 until 30).map { index ->
+                val close = 2_000.0 + index * 0.02
+                PriceCandle(
+                    timestampSeconds = now - (30L - index) * MarketTimeframe.M5.intervalSeconds,
+                    open = close - 0.01,
+                    high = close + 0.14,
+                    low = close - 0.14,
+                    close = close,
+                    volume = 10.0
+                )
+            },
+            MarketTimeframe.M5,
+            now
+        ).quality
+        val quality = clean.copy(
+            potentialMissingCandles = 1,
+            recentMissingCandles = 1
+        )
+
+        val result = MarketFeedHealthMonitor.assess(
+            quote = freshQuote(now),
+            quality = quality,
+            session = session("2026-12-14T12:00:00Z"),
+            nowEpochSeconds = now
+        )
+
+        assertEquals(MarketFeedHealthStatus.RECENT_CANDLE_GAP, result.status)
+        assertTrue(result.message.contains("1 missing candle interval"))
+        assertTrue(result.message.contains("WAIT"))
+    }
+
+    @Test
+    fun conflictingDuplicateOhlcIsReportedSeparatelyFromPriceAnomaly() {
+        val now = Instant.parse("2026-12-14T12:00:00Z").epochSecond
+        val clean = QuantDataPipeline.prepare(
+            (0 until 30).map { index ->
+                val close = 2_000.0 + index * 0.02
+                PriceCandle(
+                    timestampSeconds = now - (30L - index) * MarketTimeframe.M5.intervalSeconds,
+                    open = close - 0.01,
+                    high = close + 0.14,
+                    low = close - 0.14,
+                    close = close,
+                    volume = 10.0
+                )
+            },
+            MarketTimeframe.M5,
+            now
+        ).quality
+        val quality = clean.copy(
+            conflictingDuplicateCandles = 1,
+            recentConflictingDuplicateCandles = 1
+        )
+
+        val result = MarketFeedHealthMonitor.assess(
+            quote = freshQuote(now),
+            quality = quality,
+            session = session("2026-12-14T12:00:00Z"),
+            nowEpochSeconds = now
+        )
+
+        assertEquals(MarketFeedHealthStatus.CONFLICTING_DUPLICATE_OHLC, result.status)
+        assertTrue(result.message.contains("conflicting duplicate"))
+    }
+
 }

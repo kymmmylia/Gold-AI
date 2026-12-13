@@ -71,4 +71,38 @@ class MarketDataRepositoryTest {
         assertEquals(20, result.quality.sourceAnomalies.single().baselineSampleCount)
         assertEquals(2_030.0, result.quality.sourceAnomalies.single().candle.high, 0.000001)
     }
+
+    @Test
+    fun h4SnapshotCarriesRecentIntegrityFaultsFromHourlySourceBars() {
+        val bucketStart = (1_900_000_000L / 14_400L) * 14_400L
+        val now = bucketStart + 24L * 3_600L
+        val rawHourly = (0 until 24).map { index ->
+            val timestamp = bucketStart + index * 3_600L
+            val close = 2_000.0 + index * 0.02
+            PriceCandle(
+                timestampSeconds = timestamp,
+                open = close - 0.01,
+                high = close + 0.15,
+                low = close - 0.15,
+                close = close,
+                volume = 10.0
+            )
+        }
+        val sourceBar = rawHourly[22]
+        val conflictingSourceBar = sourceBar.copy(
+            high = sourceBar.high + 0.20,
+            close = sourceBar.close + 0.10
+        )
+
+        val result = MarketDataRepository.prepareProviderSnapshot(
+            rawHourly + conflictingSourceBar,
+            MarketTimeframe.H4,
+            now
+        )
+
+        assertEquals(1, result.quality.duplicateSourceCandles)
+        assertEquals(1, result.quality.conflictingDuplicateCandles)
+        assertEquals(1, result.quality.recentConflictingDuplicateCandles)
+    }
+
 }
