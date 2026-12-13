@@ -2353,12 +2353,12 @@ private fun FeedDiagnosticsDashboard(
                 )
             }
             Text(
-                "Estimated session: \${marketSession.state.name.replace("_", " ")} • snapshot \${formatEventTime(nowEpochMillis)} local time",
+                "Estimated session: ${marketSession.state.name.replace("_", " ")} • snapshot ${formatEventTime(nowEpochMillis)} local time",
                 color = Muted,
                 fontSize = 7.sp
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                MiniMetric("RECENT", "$recentCount/\${feedKeys.size}", Modifier.weight(1f))
+                MiniMetric("RECENT", "$recentCount/${feedKeys.size}", Modifier.weight(1f))
                 MiniMetric("NEEDS REVIEW", attentionCount.toString(), Modifier.weight(1f))
                 MiniMetric("CIRCUITS OPEN", openCircuitCount.toString(), Modifier.weight(1f))
                 MiniMetric("PROVIDER FAILURES", providerFailureCount.toString(), Modifier.weight(1f))
@@ -2405,31 +2405,31 @@ private fun FeedDiagnosticsDashboard(
                         FeedDiagnosticTag(circuitLabel, circuitColor)
                     }
                     val candleDetails = if (feedKey == "spot") {
-                        "Source: \${quote?.source ?: "not yet verified"}"
+                        "Source: ${quote?.source ?: "not yet verified"}"
                     } else {
-                        "\${quality?.analysisCandles ?: 0} validated candles • \${quality?.rejectedSourceCandles ?: 0} rejected • \${quality?.potentialMissingCandles ?: 0} potential gaps"
+                        "${quality?.analysisCandles ?: 0} validated candles • ${quality?.rejectedSourceCandles ?: 0} rejected • ${quality?.potentialMissingCandles ?: 0} potential gaps"
                     }
                     Text(
-                        "Data age \${formatAge(dataAge)} • $candleDetails",
+                        "Data age ${formatAge(dataAge)} • $candleDetails",
                         color = Muted,
                         fontSize = 7.sp
                     )
                     Text(
-                        "Last success \${diagnostics.lastSuccessAtEpochMillis?.let(::formatEventTime) ?: "—"}  •  " +
-                            "last attempt \${diagnostics.lastAttemptAtEpochMillis?.let(::formatEventTime) ?: "—"}",
+                        "Last success ${diagnostics.lastSuccessAtEpochMillis?.let(::formatEventTime) ?: "—"}  •  " +
+                            "last attempt ${diagnostics.lastAttemptAtEpochMillis?.let(::formatEventTime) ?: "—"}",
                         color = Muted,
                         fontSize = 7.sp
                     )
                     Text(
-                        "Cycles \${diagnostics.attemptCount}  •  recovered \${diagnostics.successCount}  •  " +
-                            "provider failures \${diagnostics.providerFailureCount}  •  active \${diagnostics.inFlightCount}",
+                        "Cycles ${diagnostics.attemptCount}  •  recovered ${diagnostics.successCount}  •  " +
+                            "provider failures ${diagnostics.providerFailureCount}  •  active ${diagnostics.inFlightCount}",
                         color = Muted,
                         fontSize = 7.sp
                     )
                     if (circuit.state == FeedCircuitState.OPEN) {
                         val retrySeconds = ((circuit.retryAfterMillis + 999L) / 1_000L).coerceAtLeast(1L)
                         Text(
-                            "Circuit probe eligible in \${formatCountdown(retrySeconds)} • automatic foreground recovery",
+                            "Circuit probe eligible in ${formatCountdown(retrySeconds)} • automatic foreground recovery",
                             color = Warning,
                             fontSize = 7.sp
                         )
@@ -2442,7 +2442,7 @@ private fun FeedDiagnosticsDashboard(
                         )
                     } else if (circuit.consecutiveFailures > 0) {
                         Text(
-                            "Failure streak \${circuit.consecutiveFailures} before circuit threshold.",
+                            "Failure streak ${circuit.consecutiveFailures} before circuit threshold.",
                             color = Warning,
                             fontSize = 7.sp
                         )
@@ -2452,7 +2452,7 @@ private fun FeedDiagnosticsDashboard(
                             ?.let { success -> diagnostics.lastFailureAtEpochMillis?.let { success > it } }
                             == true
                         Text(
-                            "\${if (recovered) "Last issue (recovered)" else "Last provider issue"}: $message",
+                            "${if (recovered) "Last issue (recovered)" else "Last provider issue"}: $message",
                             color = if (recovered) Muted else Warning,
                             fontSize = 7.sp,
                             maxLines = 2,
@@ -2526,9 +2526,9 @@ private fun FeedDiagnosticTag(label: String, tint: Color) {
 }
 
 private fun formatCountdown(totalSeconds: Long): String = when {
-    totalSeconds >= 3_600L -> "\${totalSeconds / 3_600L}h \${(totalSeconds % 3_600L) / 60L}m"
-    totalSeconds >= 60L -> "\${totalSeconds / 60L}m \${totalSeconds % 60L}s"
-    else -> "\${totalSeconds}s"
+    totalSeconds >= 3_600L -> "${totalSeconds / 3_600L}h ${(totalSeconds % 3_600L) / 60L}m"
+    totalSeconds >= 60L -> "${totalSeconds / 60L}m ${totalSeconds % 60L}s"
+    else -> "${totalSeconds}s"
 }
 
 @Composable
