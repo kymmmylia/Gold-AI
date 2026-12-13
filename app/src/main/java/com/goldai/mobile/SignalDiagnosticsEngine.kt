@@ -158,6 +158,8 @@ internal object SignalDiagnosticsEngine {
                 else -> "No weighted bullish/bearish conflict is detected."
             }
         )
+        val hasPublishedRiskLevels = signal.entryPrice != null || signal.stopLoss != null ||
+            signal.takeProfit != null || signal.riskReward != null || signal.targetMethod != null
         val consistency = SignalDecisionConsistencyPolicy.assess(signal, confluence)
         checks += SignalDiagnosticCheck(
             "decision_consistency", "BUY / SELL / WAIT consistency",
@@ -301,11 +303,11 @@ internal object SignalDiagnosticsEngine {
             "score", "Price-action evidence score",
             when {
                 signal.scorePercent >= SignalQualificationEngine.QUALIFICATION_THRESHOLD &&
-                    signal.side == QualifiedSignalSide.WAIT -> SignalDiagnosticStatus.REVIEW
+                    consistency.displaySide == QualifiedSignalSide.WAIT -> SignalDiagnosticStatus.REVIEW
                 signal.scorePercent >= SignalQualificationEngine.QUALIFICATION_THRESHOLD -> SignalDiagnosticStatus.PASS
                 else -> SignalDiagnosticStatus.BLOCKED
             },
-            if (signal.side == QualifiedSignalSide.WAIT &&
+            if (consistency.displaySide == QualifiedSignalSide.WAIT &&
                 signal.scorePercent >= SignalQualificationEngine.QUALIFICATION_THRESHOLD
             ) {
                 "${signal.scorePercent}/100 reaches the score threshold, but score alone does not qualify a trade. Final decision remains WAIT: ${signal.reason}"
@@ -313,7 +315,7 @@ internal object SignalDiagnosticsEngine {
                 "${signal.scorePercent}/100; existing minimum is ${SignalQualificationEngine.QUALIFICATION_THRESHOLD}/100. This is a rule score, not win probability."
             }
         )
-        val riskValid = when (signal.side) {
+        val riskValid = when (consistency.displaySide) {
             QualifiedSignalSide.BUY -> signal.entryPrice != null && signal.stopLoss != null && signal.takeProfit != null &&
                 signal.entryPrice > signal.stopLoss && signal.takeProfit > signal.entryPrice && (signal.riskReward ?: 0.0) > 0.0
             QualifiedSignalSide.SELL -> signal.entryPrice != null && signal.stopLoss != null && signal.takeProfit != null &&
@@ -323,14 +325,14 @@ internal object SignalDiagnosticsEngine {
         checks += SignalDiagnosticCheck(
             "risk_plan", "Structural entry / SL / TP plan",
             when {
-                signal.side == QualifiedSignalSide.WAIT && (signal.entryPrice != null || signal.stopLoss != null || signal.takeProfit != null || signal.riskReward != null || signal.targetMethod != null) -> SignalDiagnosticStatus.BLOCKED
-                signal.side == QualifiedSignalSide.WAIT -> SignalDiagnosticStatus.INFO
+                consistency.displaySide == QualifiedSignalSide.WAIT && hasPublishedRiskLevels -> SignalDiagnosticStatus.BLOCKED
+                consistency.displaySide == QualifiedSignalSide.WAIT -> SignalDiagnosticStatus.INFO
                 riskValid -> SignalDiagnosticStatus.PASS
                 else -> SignalDiagnosticStatus.BLOCKED
             },
-            if (signal.side == QualifiedSignalSide.WAIT && (signal.entryPrice != null || signal.stopLoss != null || signal.takeProfit != null || signal.riskReward != null || signal.targetMethod != null)) {
+            if (consistency.displaySide == QualifiedSignalSide.WAIT && hasPublishedRiskLevels) {
                 "WAIT is inconsistent because one or more directional risk levels remain published."
-            } else if (signal.side == QualifiedSignalSide.WAIT) {
+            } else if (consistency.displaySide == QualifiedSignalSide.WAIT) {
                 "No entry, stop-loss or take-profit levels are published while the final decision is WAIT."
             } else if (riskValid) {
                 "Entry, stop-loss, take-profit and positive risk/reward geometry are present."
