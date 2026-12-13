@@ -108,8 +108,10 @@ internal data class FeedCircuitSnapshot(
 /**
  * Circuit breaker around one complete feed refresh cycle (including bounded
  * transport retries). Three consecutive failed cycles open the circuit.
- * Cooldowns progress 90s -> 180s -> 300s maximum. After cooldown, exactly one
- * half-open probe is admitted. A successful probe resets the circuit.
+ * Default cooldowns progress 90s -> 180s -> 300s maximum. A feed-specific
+ * cooldown policy may override these values (for example, by market session).
+ * After cooldown, exactly one half-open probe is admitted. A successful probe
+ * resets the circuit.
  */
 internal class FeedCircuitBreaker(
     private val failureThreshold: Int = 3,
