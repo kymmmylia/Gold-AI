@@ -672,12 +672,17 @@ internal object SignalQualificationEngine {
             )
         }
 
-        val limitedCloseJumpReview = sourceCloseJumpBaselineSamples
-            ?.takeIf { it < CandleAnomalyPolicy.MINIMUM_CLOSE_MOVE_SAMPLES }
+        val limitedCloseJumpReview = when {
+            sourceCloseJumpBaselineSamples == null ->
+                "H1 source close-jump baseline sample count is unavailable; range review remains active."
+            sourceCloseJumpBaselineSamples < CandleAnomalyPolicy.MINIMUM_CLOSE_MOVE_SAMPLES ->
+                "H1 source close-jump review has only $sourceCloseJumpBaselineSamples contiguous baseline move(s); at least ${CandleAnomalyPolicy.MINIMUM_CLOSE_MOVE_SAMPLES} are required. Range review remains active."
+            else -> null
+        }
         if (limitedCloseJumpReview != null) {
             return SourceAnomalyGuardSnapshot(
                 status = SourceAnomalyGuardStatus.REVIEW,
-                detail = "No H1 source anomaly was flagged inside the latest completed H4 candle by the available checks. H1 source close-jump review has only $limitedCloseJumpReview contiguous baseline move(s); at least ${CandleAnomalyPolicy.MINIMUM_CLOSE_MOVE_SAMPLES} are required. Range review remains active."
+                detail = "No H1 source anomaly was flagged inside the latest completed H4 candle by the available checks. $limitedCloseJumpReview"
             )
         }
 
