@@ -372,7 +372,7 @@ internal object SignalQualificationEngine {
             }
             val quality = QuantDataPipeline.prepare(completedBars, timeframe, nowEpochSeconds).quality
             code.takeIf {
-                quality.freshness == CandleFreshness.RECENT && quality.latestCandleAnomaly != null
+                quality.freshnessAt(nowEpochSeconds) == CandleFreshness.RECENT && quality.latestCandleAnomaly != null
             }
         }
         val sourceAnomalyGuard = assessH1SourceAnomalyGuard(
@@ -477,7 +477,7 @@ internal object SignalQualificationEngine {
         val regimeContextConfirmed = supportiveSweep || alignedZoneNearPrice
 
         val trendAligned = candidateSide != null && context?.trend == candidateSide.label
-        val m5Freshness = prepared.quality.freshness
+        val m5Freshness = prepared.quality.freshnessAt(nowEpochSeconds)
         val m5IsRecent = m5Freshness == CandleFreshness.RECENT
         val suppressedEvidence = "Suppressed: M5 candle data is ${m5Freshness.name.lowercase().replace("_", " ")}."
         fun gatedPoints(points: Int) = applyFreshnessGate(points, m5Freshness)
@@ -671,7 +671,7 @@ internal object SignalQualificationEngine {
             detail = "H1 source anomaly review is unavailable because no completed H4 candle is available."
         )
 
-        if (preparedH4.quality.freshness != CandleFreshness.RECENT) {
+        if (preparedH4.quality.freshnessAt(nowEpochSeconds) != CandleFreshness.RECENT) {
             return SourceAnomalyGuardSnapshot(
                 status = SourceAnomalyGuardStatus.UNAVAILABLE,
                 detail = "H1 source anomaly review is unavailable because the latest completed H4 candle is not recent."
@@ -778,12 +778,27 @@ internal object SignalQualificationEngine {
         }
         return snapshot.copy(
             side = QualifiedSignalSide.WAIT,
+            candidateSide = null,
+            scorePercent = 0,
+            components = snapshot.components.map { component ->
+                component.copy(points = 0, evidence = "Suppressed: $reason")
+            },
             entryPrice = null,
             stopLoss = null,
             takeProfit = null,
             riskReward = null,
             targetMethod = null,
-            reason = reason
+            reason = reason,
+            guardrails = snapshot.guardrails.copy(
+                macroAlignment = MacroAlignmentStatus.UNAVAILABLE,
+                midTimeframeConfirmations = 0,
+                volatilityExpansionRatio = null,
+                volatilityExpansionBlocked = false,
+                entryExtensionDistance = null,
+                entryExtensionLimit = null,
+                entryOverextended = false,
+                marketRegime = MarketRegimeSnapshot()
+            )
         )
     }
 
