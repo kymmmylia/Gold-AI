@@ -326,24 +326,31 @@ internal object SignalDiagnosticsEngine {
                 "${signal.scorePercent}/100; existing minimum is ${SignalQualificationEngine.QUALIFICATION_THRESHOLD}/100. This is a rule score, not win probability."
             }
         )
-        val riskValidation = RiskPlanValidationPolicy.assess(
+        val computedRiskValidation = RiskPlanValidationPolicy.assess(
             side = signal.side,
             entry = signal.entryPrice,
             stopLoss = signal.stopLoss,
             takeProfit = signal.takeProfit,
             reportedRiskReward = signal.riskReward
         )
+        // A rejected plan is retained in the WAIT snapshot so diagnostics can explain the block.
+        val riskValidation = signal.riskPlanValidation.takeIf {
+            it.status == RiskPlanValidationStatus.INVALID
+        } ?: computedRiskValidation
         val riskValid = consistency.displaySide != QualifiedSignalSide.WAIT && riskValidation.isValid
         checks += SignalDiagnosticCheck(
             "risk_plan", "Structural entry / SL / TP plan",
             when {
                 consistency.displaySide == QualifiedSignalSide.WAIT && hasPublishedRiskLevels -> SignalDiagnosticStatus.BLOCKED
+                consistency.displaySide == QualifiedSignalSide.WAIT && riskValidation.status == RiskPlanValidationStatus.INVALID -> SignalDiagnosticStatus.BLOCKED
                 consistency.displaySide == QualifiedSignalSide.WAIT -> SignalDiagnosticStatus.INFO
                 riskValid -> SignalDiagnosticStatus.PASS
                 else -> SignalDiagnosticStatus.BLOCKED
             },
             if (consistency.displaySide == QualifiedSignalSide.WAIT && hasPublishedRiskLevels) {
                 "WAIT is inconsistent because one or more directional risk levels remain published. ${riskValidation.detail}"
+            } else if (consistency.displaySide == QualifiedSignalSide.WAIT && riskValidation.status == RiskPlanValidationStatus.INVALID) {
+                "Directional risk plan was rejected; final decision remains WAIT. ${riskValidation.detail}"
             } else if (consistency.displaySide == QualifiedSignalSide.WAIT) {
                 "No entry, stop-loss or take-profit levels are published while the final decision is WAIT."
             } else if (riskValid) {
