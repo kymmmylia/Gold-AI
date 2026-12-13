@@ -6,6 +6,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.CancellationException
 
 internal data class SpotQuote(
     val priceUsdPerTroyOunce: Double,
@@ -223,7 +224,9 @@ internal object MarketDataRepository {
                     Thread.sleep(waitMillis)
                 } catch (interrupted: InterruptedException) {
                     Thread.currentThread().interrupt()
-                    throw IOException("Market-data retry was interrupted.", interrupted)
+                    throw CancellationException("Market-data retry was cancelled.").also {
+                        it.initCause(interrupted)
+                    }
                 }
                 attempt += 1
             }
