@@ -165,4 +165,25 @@ class H1SourceAnomalySignalProtectionTest {
         assertEquals(SourceAnomalyGuardStatus.CLEAR, signal.sourceAnomalyGuard.status)
         assertFalse(signal.reason.contains("H1 source-candle anomaly"))
     }
+    @Test
+    fun limitedH1CloseJumpBaselineIsReportedAsReviewInsteadOfClear() {
+        val market = buildMarketData(anomalyIndex = -1)
+        val h4QualityWithLimitedBaseline = market.h4Quality.copy(
+            warnings = market.h4Quality.warnings + "Close-jump review has only 2 contiguous baseline move(s); at least 5 are required. Range review remains active."
+        )
+
+        val signal = SignalQualificationEngine.evaluate(
+            candlesByTimeframe = market.candlesByTimeframe,
+            confluence = MultiTimeframeConfluenceEngine.analyze(
+                market.candlesByTimeframe,
+                market.nowEpochSeconds
+            ),
+            nowEpochSeconds = market.nowEpochSeconds,
+            dataQualityByTimeframe = mapOf("H4" to h4QualityWithLimitedBaseline)
+        )
+
+        assertEquals(SourceAnomalyGuardStatus.REVIEW, signal.sourceAnomalyGuard.status)
+        assertTrue(signal.sourceAnomalyGuard.detail.contains("Close-jump review has only 2"))
+    }
+
 }
