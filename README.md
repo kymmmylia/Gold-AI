@@ -4,11 +4,21 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.11.5` (versionCode 44) — Stage 4.22 market-data reliability candidate
+- Version: `0.11.6` (versionCode 45) — Premium UI Upgrade candidate
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current candidate — Stage 4.22 (v0.11.5, Build 44)
+## Current candidate — Premium UI Upgrade (v0.11.6, Build 45)
+
+- Refreshes the standalone Gold AI app with a premium charcoal/black, metallic-gold and electric-teal visual system.
+- Adds a shield, stylised G and teal market-trend adaptive launcher icon, including a monochrome layer and legacy fallback.
+- Redesigns the brand header, quote/session status, icon-based six-section navigation, tool tiles, feature strip, section hierarchy, cards, metrics and primary buttons.
+- Improves the qualified BUY/SELL/WAIT card hierarchy and displays a visual rule-score bar without presenting the score as a win probability.
+- Preserves the existing market feeds, quant and price-action engines, signal qualification, multi-timeframe rules, feed-integrity safeguards, journal, calculators, Stats, News, package identity, persistent signing identity and analysis-only/no-broker-execution mode.
+- No strategy thresholds, trading rules, market-data providers or journal storage formats are intentionally changed by this UI-only stage.
+- Full regression tests, debug/release builds, signing/package checks and All-in-One ZIP generation are required. Physical-device UI acceptance remains pending installation.
+
+## Previous candidate — Stage 4.22 (v0.11.5, Build 44)
 
 - Adds a recent-window candle integrity check for each timeframe. The trailing six completed-candle intervals are reviewed for short missing-bar gaps; older historical gaps remain visible in diagnostics but do not block an otherwise clean current setup.
 - Distinguishes identical duplicate timestamps from conflicting duplicate OHLC records. A duplicate is considered conflicting only when open, high, low or close differs; volume-only differences do not create a conflict.
