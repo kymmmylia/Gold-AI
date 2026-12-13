@@ -111,6 +111,98 @@ class SignalQualificationEngineTest {
         assertEquals(0, result.barsHeld)
     }
 
+    @Test
+    fun shortMissingM5IntervalBeforeTargetExcludesOutcomeAsDataGap() {
+        val decisionTime = 1_700_000_000L
+        val result = SignalQualificationEngine.resolveHistoricalOutcome(
+            side = QualifiedSignalSide.BUY,
+            entry = 100.0,
+            stopLoss = 90.0,
+            takeProfit = 110.0,
+            futureCandles = listOf(
+                candle(timestamp = decisionTime + 300L),
+                candle(timestamp = decisionTime + 900L, high = 111.0, close = 110.5)
+            ),
+            decisionTimeEpochSeconds = decisionTime
+        )
+
+        assertEquals(HistoricalOutcome.DATA_GAP, result.outcome)
+        assertEquals(1, result.barsHeld)
+    }
+
+    @Test
+    fun outcomeResolvedBeforeLaterDataGapRemainsResolved() {
+        val decisionTime = 1_700_000_000L
+        val result = SignalQualificationEngine.resolveHistoricalOutcome(
+            side = QualifiedSignalSide.BUY,
+            entry = 100.0,
+            stopLoss = 90.0,
+            takeProfit = 110.0,
+            futureCandles = listOf(
+                candle(timestamp = decisionTime + 300L, high = 111.0, close = 110.5),
+                candle(timestamp = decisionTime + 900L)
+            ),
+            decisionTimeEpochSeconds = decisionTime
+        )
+
+        assertEquals(HistoricalOutcome.WIN, result.outcome)
+        assertEquals(1, result.barsHeld)
+    }
+
+    @Test
+    fun largeSessionGapIsNotMisclassifiedAsShortMissingM5Data() {
+        val decisionTime = 1_700_000_000L
+        val result = SignalQualificationEngine.resolveHistoricalOutcome(
+            side = QualifiedSignalSide.BUY,
+            entry = 100.0,
+            stopLoss = 90.0,
+            takeProfit = 110.0,
+            futureCandles = listOf(
+                candle(timestamp = decisionTime + 7_200L, high = 111.0, close = 110.5)
+            ),
+            decisionTimeEpochSeconds = decisionTime
+        )
+
+        assertEquals(HistoricalOutcome.WIN, result.outcome)
+    }
+
+    @Test
+    fun duplicateOrOutOfOrderFutureCandleIsExcludedAsDataGap() {
+        val decisionTime = 1_700_000_000L
+        val result = SignalQualificationEngine.resolveHistoricalOutcome(
+            side = QualifiedSignalSide.BUY,
+            entry = 100.0,
+            stopLoss = 90.0,
+            takeProfit = 110.0,
+            futureCandles = listOf(
+                candle(timestamp = decisionTime + 300L),
+                candle(timestamp = decisionTime + 300L, high = 111.0, close = 110.5)
+            ),
+            decisionTimeEpochSeconds = decisionTime
+        )
+
+        assertEquals(HistoricalOutcome.DATA_GAP, result.outcome)
+        assertEquals(1, result.barsHeld)
+    }
+
+    @Test
+    fun invalidFutureOhlcIsExcludedAsDataGap() {
+        val decisionTime = 1_700_000_000L
+        val result = SignalQualificationEngine.resolveHistoricalOutcome(
+            side = QualifiedSignalSide.BUY,
+            entry = 100.0,
+            stopLoss = 90.0,
+            takeProfit = 110.0,
+            futureCandles = listOf(
+                candle(timestamp = decisionTime + 300L, open = 100.0, high = 99.0, low = 98.0, close = 100.0)
+            ),
+            decisionTimeEpochSeconds = decisionTime
+        )
+
+        assertEquals(HistoricalOutcome.DATA_GAP, result.outcome)
+        assertEquals(0, result.barsHeld)
+    }
+
     private fun qualifiedSnapshot(asOfEpochSeconds: Long?) = QualifiedSignalSnapshot(
         side = QualifiedSignalSide.BUY,
         candidateSide = QualifiedSignalSide.BUY,
@@ -271,6 +363,40 @@ class SignalQualificationEngineTest {
             result.regimeStatistics.sumOf { it.evaluations }
         )
         assertTrue(result.regimeStatistics.all { it.qualifiedSignals <= it.evaluations })
+        assertEquals(result.dataGaps, result.regimeStatistics.sumOf { it.dataGaps })
+    }
+
+    @Test
+    fun replayPreservesRawM5InputIntegrityCountsWhenHistoryIsInsufficient() {
+        val now = 1_700_000_000L
+        val m5 = (0 until 119).map { index ->
+            val close = 2_300.0 + index * 0.05
+            candle(
+                timestamp = now - (119L - index) * MarketTimeframe.M5.intervalSeconds,
+                open = close - 0.02,
+                high = close + 0.08,
+                low = close - 0.08,
+                close = close
+            )
+        }
+        val invalid = candle(
+            timestamp = now - 120L * MarketTimeframe.M5.intervalSeconds,
+            open = 2_300.0,
+            high = 2_299.0,
+            low = 2_298.0,
+            close = 2_300.0
+        )
+
+        val result = SignalQualificationEngine.replayHistorical(
+            candlesByTimeframe = mapOf("M5" to (m5 + m5.first() + invalid)),
+            nowEpochSeconds = now
+        )
+
+        assertFalse(result.isReady)
+        assertEquals(121, result.sourceCandlesReceived)
+        assertEquals(1, result.rejectedSourceCandles)
+        assertEquals(1, result.duplicateSourceCandles)
+        assertEquals(0, result.potentialMissingIntervals)
     }
 
     @Test
