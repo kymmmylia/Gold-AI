@@ -89,6 +89,12 @@ internal data class HistoricalTradeResult(
     val barsHeld: Int
 )
 
+internal data class PointInTimeSignalEvaluation(
+    val evaluatedAtEpochSeconds: Long,
+    val confluence: MultiTimeframeConfluenceSnapshot,
+    val signal: QualifiedSignalSnapshot
+)
+
 internal data class HistoricalValidationSnapshot(
     val evaluationPoints: Int,
     val qualifiedSignals: Int,
@@ -155,6 +161,59 @@ internal object SignalQualificationEngine {
     private const val MAX_VOLATILITY_EXPANSION_RATIO = 2.5
     private const val MAX_ENTRY_EXTENSION_RANGE_MULTIPLE = 2.5
     private const val MINIMUM_ENTRY_EXTENSION_DISTANCE = 0.50
+
+    /**
+     * Canonical entry point for one live or historical decision.
+     *
+     * Both multi-timeframe confluence and final qualification are computed
+     * from the same candle map and the same explicit decision timestamp.
+     * Live-only price/news/source-quality inputs remain optional; replay uses
+     * the same calculation path with historical news filtering disabled.
+     */
+    internal fun evaluatePointInTime(
+        candlesByTimeframe: Map<String, List<PriceCandle>>,
+        nowEpochSeconds: Long,
+        executionProfile: ExecutionCostProfile = ExecutionCostProfile(),
+        calendarEvents: List<CalendarEvent> = emptyList(),
+        calendarFetchedAtEpochMillis: Long? = null,
+        priceConsistency: SpotOhlcConsistencySnapshot? = null,
+        dataQualityByTimeframe: Map<String, CandleDataQuality> = emptyMap()
+    ): PointInTimeSignalEvaluation {
+        val confluence = MultiTimeframeConfluenceEngine.analyze(
+            candlesByTimeframe = candlesByTimeframe,
+            nowEpochSeconds = nowEpochSeconds
+        )
+        val signal = evaluate(
+            candlesByTimeframe = candlesByTimeframe,
+            confluence = confluence,
+            nowEpochSeconds = nowEpochSeconds,
+            executionProfile = executionProfile,
+            calendarEvents = calendarEvents,
+            calendarFetchedAtEpochMillis = calendarFetchedAtEpochMillis,
+            priceConsistency = priceConsistency,
+            dataQualityByTimeframe = dataQualityByTimeframe
+        )
+        return PointInTimeSignalEvaluation(
+            evaluatedAtEpochSeconds = nowEpochSeconds,
+            confluence = confluence,
+            signal = signal
+        )
+    }
+
+    /**
+     * Historical decisions use the exact same point-in-time calculation as
+     * live decisions. Only the current-news blackout is disabled because no
+     * timestamped historical economic-calendar archive is available.
+     */
+    internal fun evaluateHistoricalDecision(
+        candlesByTimeframe: Map<String, List<PriceCandle>>,
+        decisionTimeEpochSeconds: Long,
+        executionProfile: ExecutionCostProfile = ExecutionCostProfile()
+    ): PointInTimeSignalEvaluation = evaluatePointInTime(
+        candlesByTimeframe = candlesByTimeframe,
+        nowEpochSeconds = decisionTimeEpochSeconds,
+        executionProfile = executionProfile.copy(newsFilterEnabled = false)
+    )
 
     internal fun applyFreshnessGate(points: Int, freshness: CandleFreshness): Int =
         if (freshness == CandleFreshness.RECENT) points.coerceAtLeast(0) else 0
@@ -776,13 +835,11 @@ internal object SignalQualificationEngine {
         while (index <= lastEntryIndex && evaluationPoints < maxEvaluationPoints) {
             val decisionTime = m5[index].timestampSeconds + MarketTimeframe.M5.intervalSeconds
             val historicalData = completedCandlesAt(candlesByTimeframe, decisionTime)
-            val historicalConfluence = MultiTimeframeConfluenceEngine.analyze(historicalData, decisionTime)
-            val signal = evaluate(
+            val signal = evaluateHistoricalDecision(
                 candlesByTimeframe = historicalData,
-                confluence = historicalConfluence,
-                nowEpochSeconds = decisionTime,
-                executionProfile = executionProfile.copy(newsFilterEnabled = false)
-            )
+                decisionTimeEpochSeconds = decisionTime,
+                executionProfile = executionProfile
+            ).signal
             evaluationPoints += 1
             val regimeCounter = regimeCounters.getOrPut(signal.guardrails.marketRegime.regime) {
                 MutableRegimeReplayCounters()
