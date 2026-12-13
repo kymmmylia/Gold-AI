@@ -907,7 +907,7 @@ private fun GoldHeader(
                 Text("GOLD AI", color = GoldBright, fontSize = 23.sp, fontWeight = FontWeight.Black, letterSpacing = 1.15.sp)
                 Text("GOLD TRADING INTELLIGENCE", color = Muted, fontSize = 7.sp, letterSpacing = 1.35.sp)
                 Text(
-                    "v\${BuildConfig.VERSION_NAME}  •  BUILD \${BuildConfig.VERSION_CODE}",
+                    "v${BuildConfig.VERSION_NAME}  •  BUILD ${BuildConfig.VERSION_CODE}",
                     color = Gold,
                     fontSize = 8.sp,
                     fontWeight = FontWeight.Bold,
@@ -942,7 +942,7 @@ private fun GoldHeader(
                 quoteFresh
             )
             Text(
-                if (quote != null) "Updated \${formatAge(age)} ago" else "Waiting for public spot reference",
+                if (quote != null) "Updated ${formatAge(age)} ago" else "Waiting for public spot reference",
                 color = Muted,
                 fontSize = 8.sp,
                 modifier = Modifier.weight(1f)
@@ -1112,8 +1112,8 @@ private fun OutlookScreen(
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold
                         )
-                        Text("Updated \${formatAge(quoteAgeSeconds)} ago", color = Muted, fontSize = 8.sp)
-                        Text("Session estimate: \${marketSession.state.label}", color = Warning, fontSize = 7.sp)
+                        Text("Updated ${formatAge(quoteAgeSeconds)} ago", color = Muted, fontSize = 8.sp)
+                        Text("Session estimate: ${marketSession.state.label}", color = Warning, fontSize = 7.sp)
                     }
                     Spacer(Modifier.width(8.dp))
                     Surface(
@@ -1173,7 +1173,7 @@ private fun OutlookScreen(
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("RULE EVIDENCE SCORE", color = Muted, fontSize = 7.sp)
-                        Text("\${qualifiedSignal.scorePercent}/100", color = White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("${qualifiedSignal.scorePercent}/100", color = White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                         Box(Modifier.fillMaxWidth().height(6.dp).background(Border, RoundedCornerShape(8.dp))) {
                             Box(Modifier.fillMaxWidth(qualifiedSignal.scorePercent.coerceIn(0, 100) / 100f).height(6.dp).background(signalColor, RoundedCornerShape(8.dp)))
                         }
@@ -1246,7 +1246,7 @@ private fun SignalsScreen(
         PriceZoneEngine.analyze(candles, timeframe)
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionHeading("Trading Signals", "XAUUSD  •  Price-action setup monitor")
+        SectionHeading("Signal Intelligence", "XAUUSD  •  evidence-led BUY / SELL / WAIT analysis")
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Timeframes.forEach { TabPill(it, timeframe == it) { onTimeframe(it) } }
         }
@@ -1398,7 +1398,7 @@ private fun LiveChartScreen(
                             fontSize = 8.sp,
                             fontWeight = FontWeight.Bold
                         )
-                        Text("Spot age \${formatAge(quote?.ageAt(clockEpochSeconds))}", color = if (quoteFresh) Teal else Warning, fontSize = 7.sp)
+                        Text("Spot age ${formatAge(quote?.ageAt(clockEpochSeconds))}", color = if (quoteFresh) Teal else Warning, fontSize = 7.sp)
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -1531,7 +1531,7 @@ private fun QualifiedSignalCard(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("RULE SCORE", color = Muted, fontSize = 8.sp, modifier = Modifier.weight(1f))
-                        Text("\${snapshot.scorePercent}/100", color = White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                        Text("${snapshot.scorePercent}/100", color = White, fontSize = 22.sp, fontWeight = FontWeight.Black)
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         repeat(10) { index ->
@@ -1551,7 +1551,7 @@ private fun QualifiedSignalCard(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 InsightTile("TREND", confluence.actionableBias.label.uppercase(), confluence.actionableBias == ConfluenceBias.BULLISH, Modifier.weight(1f))
-                InsightTile("MOMENTUM", "\${confluence.agreementPercent}% MTF", confluence.hasRecentCoreData && !confluence.conflictDetected, Modifier.weight(1f))
+                InsightTile("MOMENTUM", "${confluence.agreementPercent}% MTF", confluence.hasRecentCoreData && !confluence.conflictDetected, Modifier.weight(1f))
             }
             Text(if (consistency.isConsistent) snapshot.reason else consistency.detail, color = White, fontSize = 9.sp, fontWeight = FontWeight.Medium)
             HorizontalDivider(color = Border)
@@ -3183,7 +3183,7 @@ private fun StatsScreen(entries: List<PaperTrade>) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     MiniMetric("TOTAL IDEAS", filtered.size.toString(), Modifier.weight(1f))
                     MiniMetric("NET PIPS", if (closed.isNotEmpty()) String.format(Locale.US, "%+.1f", netPips) else "—", Modifier.weight(1f))
-                    MiniMetric("W / L", "\${wins.size}W / \${losses.size}L", Modifier.weight(1f))
+                    MiniMetric("W / L", "${wins.size}W / ${losses.size}L", Modifier.weight(1f))
                 }
                 HorizontalDivider(color = Border)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -3221,7 +3221,7 @@ private fun StatsScreen(entries: List<PaperTrade>) {
                 Text("Distribution reflects saved BUY and SELL paper setups. WAIT decisions are not stored as trades in this journal.", color = Muted, fontSize = 7.sp)
             }
         }
-        SectionHeading("Recent Journal Entries", "\${filtered.size} saved paper setups")
+        SectionHeading("Recent Journal Entries", "${filtered.size} saved paper setups")
         if (filtered.isEmpty()) {
             EmptyState("No journal data for this period", "Record paper setups in Tools → Trade Journal. Statistics will update automatically.")
         } else {
@@ -3341,8 +3341,8 @@ private fun NewsScreen(
     val feedAgeLabel = when {
         feedAgeMillis == null -> "Not refreshed yet"
         feedAgeMillis < 60_000L -> "Updated just now"
-        feedAgeMillis < 60L * 60L * 1_000L -> "Updated \${feedAgeMillis / 60_000L} min ago"
-        else -> "Updated \${feedAgeMillis / (60L * 60L * 1_000L)} h ago"
+        feedAgeMillis < 60L * 60L * 1_000L -> "Updated ${feedAgeMillis / 60_000L} min ago"
+        else -> "Updated ${feedAgeMillis / (60L * 60L * 1_000L)} h ago"
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
@@ -3392,7 +3392,7 @@ private fun NewsScreen(
                 }
             }
         }
-        SectionHeading("Upcoming USD Events", "\${events.size} events in the current verified feed")
+        SectionHeading("Upcoming USD Events", "${events.size} events in the current verified feed")
         when {
             isLoading && events.isEmpty() -> EmptyState("Loading calendar", "Fetching this week's USD economic events.")
             events.isEmpty() && feedFresh && error == null -> EmptyState("No relevant scheduled events", "The verified weekly response contains no USD high- or medium-impact events in the supported time window.")
