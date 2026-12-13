@@ -27,7 +27,8 @@ internal data class TimeframeConfluenceRow(
     // Carries the exact anomaly review produced while this timeframe was prepared.
     // Manual/legacy snapshots default to unavailable and retain the safe fallback path.
     val anomalyReviewAvailable: Boolean = false,
-    val latestCompletedAnomaly: CandleAnomaly? = null
+    val latestCompletedAnomaly: CandleAnomaly? = null,
+    val feedIntegrity: CandleFeedIntegritySnapshot? = null
 )
 
 internal data class MultiTimeframeConfluenceSnapshot(
@@ -156,7 +157,9 @@ internal object MultiTimeframeConfluenceEngine {
                 else -> ConfluenceBias.NEUTRAL
             }
             val completedCandleFreshness = prepared.quality.freshnessAt(nowEpochSeconds)
+            val feedIntegrity = CandleFeedIntegrityPolicy.assess(prepared.quality, spec.code)
             val ready = structure.isReady && zones.isReady && context != null &&
+                feedIntegrity.isReliable &&
                 completedCandleFreshness in setOf(CandleFreshness.RECENT, CandleFreshness.DELAYED)
 
             TimeframeConfluenceRow(
@@ -176,7 +179,8 @@ internal object MultiTimeframeConfluenceEngine {
                 isReady = ready,
                 lastCompletedCandleTimestampSeconds = prepared.quality.lastCompletedCandleTimestampSeconds,
                 anomalyReviewAvailable = true,
-                latestCompletedAnomaly = prepared.quality.latestCandleAnomaly
+                latestCompletedAnomaly = prepared.quality.latestCandleAnomaly,
+                feedIntegrity = feedIntegrity
             )
         }
 
@@ -205,8 +209,20 @@ internal object MultiTimeframeConfluenceEngine {
         val conflict = allCoreRecent && totalWeight > 0.0 &&
             bullishWeight >= totalWeight * CONFLICT_SHARE_THRESHOLD &&
             bearishWeight >= totalWeight * CONFLICT_SHARE_THRESHOLD
+        val integrityProblems = rows.filter { row ->
+            row.timeframe in MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES &&
+                row.feedIntegrity?.let {
+                    !it.isReliable && it.status != CandleFeedIntegrityStatus.NO_DATA
+                } == true
+        }
 
         val message = when {
+            integrityProblems.isNotEmpty() -> {
+                val details = integrityProblems.joinToString("; ") { row ->
+                    row.feedIntegrity?.message ?: row.timeframe + " integrity evidence is unavailable."
+                }
+                "Market-data integrity gate: $details Wait for a complete, consistent provider snapshot before directional analysis."
+            }
             !allRequiredReady -> {
                 val missing = requiredRows.filter { !it.isReady }.joinToString(", ") { it.timeframe }
                 "Waiting for completed, validated candles on: $missing."
@@ -229,7 +245,7 @@ internal object MultiTimeframeConfluenceEngine {
             conflictDetected = conflict,
             isReady = allRequiredReady,
             message = message,
-            warning = "Weighted scores summarize completed OHLC structure, raw price movement, active FVG/OB zones and sweep context. Agreement is not confidence, win probability or a BUY/SELL trigger."
+            warning = "Weighted scores summarize completed OHLC structure, raw price movement, active FVG/OB zones and sweep context. Recent candle gaps and conflicting duplicate OHLC timestamps fail closed; historical gaps remain diagnostic. Agreement is not confidence, win probability or a BUY/SELL trigger."
         )
     }
 }
