@@ -16,9 +16,9 @@ android {
         applicationId = "com.goldai.mobile"
         minSdk = 26
         targetSdk = 35
-        versionCode = 41
-        versionName = "0.11.2"
-        buildConfigField("String", "RELEASE_STAGE", "\"Stage 4.20.3\"")
+        versionCode = 42
+        versionName = "0.11.3"
+        buildConfigField("String", "RELEASE_STAGE", "\"Stage 4.20.4\"")
     }
 
     signingConfigs {
