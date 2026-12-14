@@ -139,7 +139,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Gold-AI-v0.12.4-Build-53-all-in-one
-          path: Gold-AI-v0.12.3-Build-52-ALL-IN-ONE.zip
+          path: Gold-AI-v0.12.4-Build-53-ALL-IN-ONE.zip
           if-no-files-found: error
           retention-days: 30
 
