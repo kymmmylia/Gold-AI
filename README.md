@@ -4,11 +4,33 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.11.8` (versionCode 47) — Stage 4.23 Advanced Multi-Timeframe Signal Validation
+- Version: `0.12.5` (versionCode 54) — Stage 4.29 Persistent Signal & Outcome Tracking
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current candidate — Stage 4.23 Advanced Multi-Timeframe Signal Validation (v0.11.8, Build 47)
+## Project continuity and GPT handover
+
+The canonical living project records are maintained in this repository and must be read before every stage or when continuing from another GPT account:
+
+- [Upgrade progress](docs/UPGRADE_PROGRESS.md) — chronological implementation and verification history.
+- [Living stage checklist](docs/STAGE_CHECKLIST.md) — current stage status, roadmap, QA and deployment checklist.
+- [Master GPT handover](docs/GPT_HANDOVER.md) — project boundaries, architecture decisions, known gaps and copy/paste continuation prompt.
+
+At every stage, update all three documents plus this README and the relevant stage audit before marking work complete. For every new signed APK, regenerate the Word checklist, full-source ZIP and All-in-One ZIP with the latest handover documents, build information and verified SHA-256 checksums.
+
+## Current candidate — Stage 4.29 Persistent Signal & Outcome Tracking (v0.12.5, Build 54)
+
+- Automatically records only fresh, qualified BUY/SELL decisions from Gold AI's existing M5 signal engine. WAIT, stale, conflicting or structurally invalid decisions are not captured.
+- Each M5 decision candle can create at most one record, preventing repeated refreshes or a same-candle direction flip from inflating the history.
+- Signal history is persisted locally in a dedicated store, separate from the user's manually created Trade Journal. Existing journal records, backup format and manual Mark Win / Mark Loss workflow remain unchanged.
+- Outcomes are evaluated only from subsequent completed M5 public-reference candles, using the existing conservative historical outcome resolver and a 12-bar observation horizon.
+- Outcomes are labelled WIN, LOSS, EXPIRED, AMBIGUOUS or DATA_GAP. Same-candle stop/target touches, conflicting duplicates, flagged anomalies and short missing intervals are excluded from win/loss counts.
+- A descriptive hit rate is withheld until at least 30 resolved WIN/LOSS records exist. This is historical reference-candle analysis, not a win probability, broker fill, executed trade or forecast.
+- The optional Stage 4.28 background monitor also updates pending outcomes when the user has opted in and fresh, consistent market evidence is available. Android may defer scheduled checks; continuous monitoring is not guaranteed.
+- Retains analysis/paper-research only. No broker order execution, no changes to signal scoring thresholds, no Gold Quant AI imports, and no claim of equivalence to the missing separate 28-feature model.
+- Version 0.12.5 / versionCode 54. CI run [49220148047](https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047) passed: 324 unit tests, debug and signed release builds, package/version/certificate/zipalign checks, source and All-in-One ZIP checksum verification, Build 53 → Build 54 in-place emulator update, and all three emulator suites (background monitor, navigation/tracker/Stats, Live Chart). Physical-phone acceptance remains pending.
+
+## Historical baseline — Stage 4.23 Advanced Multi-Timeframe Signal Validation (v0.11.8, Build 47)
 
 - Adds an explicit five-timeframe hierarchy: H4/H1 macro context, M30/M15 confirmation, and M5 setup; M1 remains optional and cannot repair or overrule a core conflict.
 - Requires both H4 and H1 to share the same directional macro bias, both M30 and M15 to confirm that bias, and the M5 setup direction to agree before the hierarchy can publish an actionable BUY/SELL bias.
@@ -441,3 +463,7 @@ For each update, verify the latest GitHub Actions run. Install the `Gold-AI-rele
 - Applies Android navigation-bar insets to prevent the bottom content from being covered by system navigation controls.
 - Adds regression coverage for weekend/session estimates, anomaly detection, separate spot/OHLC health states and the signal fail-closed guard.
 - Version 0.9.0 (versionCode 19) retains package `com.goldai.mobile`, existing analysis-only mode, existing paper journal and persistent release-signing configuration.
+
+### Latest Stage 4.29 verification note
+
+The tracker visibility smoke-test false negative was fixed by expanding the QA scroll search from 12 to 18 swipes (test-only change; no signal logic or thresholds changed). Full CI run [49228303397](https://github.com/kymmmylia/Gold-AI/actions/runs/49228303397) passed 324 unit tests and all three emulator suites (navigation, background monitor and Live Chart). The follow-up documentation/package run [49229673054](https://github.com/kymmmylia/Gold-AI/actions/runs/49229673054) also passed all four jobs. The latest candidate remains v0.12.5 Build 54. Actual-phone acceptance is still pending; emulator success is not phone acceptance.

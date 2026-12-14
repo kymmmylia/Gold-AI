@@ -1,5 +1,5 @@
 # Gold AI Android upgrades
-Work on gold-ai-upgrades only. Base df69c0f11bc62bdbdb7c26047eec69cdec467881 (signed premium Build 47).
+Base integration branch: `gold-ai-upgrades`. Work on the current approved Gold AI feature branch / PR; do not commit directly to the base branch unless explicitly approved. Current candidate branch at last check: `stage-4.29-persistent-signal-outcome-tracking` (PR #32, draft/open).
 ## Stage 4.23 • 0.11.9 Build 48
 Implemented separate scroll state on tab changes, immediate interval isolation, coalesced concurrent refreshes, grouped chart fetches, cached display calculations and frame-aware startup. Actions 49182574231 at 6ad8110 passed build, regression, signing/package verification and API 34 upgrade smoke from Build 47. Includes Stage 4.23 advanced MTF validation from e74fa4c, preserving the premium design from df69c0f. No additional change to trading rules. Real phone and extended performance checks remain open for Stage 5.
 ## Stage 4.24 • 0.12.0 Build 49
@@ -19,6 +19,60 @@ Actions 49205284793 at 2bb16ba passed 310 tests and upgrade smoke from 51. Sourc
 ## Stage 4.28 • 0.12.4 Build 53
 Tools → Background Monitor. Off by default. One persisted Android job with battery-not-low constraint, 15 min standard or 30 min saver. Android may defer execution. No continuous service or exact alarms. Reopen after a force-stop. Checks resume on the next cycle after network or provider failure. Connectivity is sampled, so short outages may be missed.
 Monitor uses shared Gold AI qualification, integrity and execution profile checks. Foreground reuses existing snapshots. Notify only qualified M5 decisions, fresh upcoming high-impact USD events and connection changes. Separate Android permission and channels. Device-local 100-event history includes muted events, distinct from journal and future outcome tracking. Turning off cancels scheduling, clears posted alerts and invalidates outstanding work.
-Build 53 at 620ce16, run 49212376931 passed 316 unit tests, signature, source and package checks. APK SHA-256 d5669da5156d3c0cb8aa7e1f2f5887da19f6a5da11e14d82e65eb0bbf580324c. Long combined emulator runs lost ADB at different steps. Run 49214348130 passed isolated navigation and chart checks against this signed artifact. Monitor screenshot captures lost ADB, so use UI tree and notification records for this check. For Build 54 use release artifact run 49212376931 as baseline, remove the Build 53 QA-only switch and keep split checks. Real-device battery, reboot, Doze/OEM behavior, long-running reliability and real qualified alert delivery remain open.
+Verify regression, actual 52 → 53 upgrade, opt-in, re-open, forced offline probes, permission and stop captures. Real-device battery, reboot, Doze/OEM behavior, long-running reliability and real qualified alert delivery remain open.
+## Stage 4.29 • 0.12.5 Build 54 — Persistent Signal & Outcome Tracking
+Adds a separate device-local store for fresh, qualified BUY/SELL M5 decisions. One record per M5 decision candle; WAIT, stale, conflicted and invalid-risk snapshots are not captured. The store is independent from the manual Trade Journal and does not alter its records, backup schema or manual outcome buttons.
+Pending records are evaluated from subsequent completed M5 public-reference candles through the existing conservative historical outcome resolver. The observation horizon is 12 completed M5 bars. Outcomes are WIN, LOSS, EXPIRED, AMBIGUOUS or DATA_GAP; same-bar stop/target touches, recent conflicting duplicates, flagged anomalies and short missing intervals are excluded from win/loss counts. A descriptive hit rate remains hidden until 30 resolved WIN/LOSS records exist.
+Foreground refreshes update the tracker. When Stage 4.28 background monitoring is explicitly enabled, background checks also update it only after fresh spot, M5 consistency and required timeframe evidence pass. No broker execution or additional market polling is added. Keeps the 75/100 qualification threshold, 65% MTF agreement, existing score weights and BUY/SELL/WAIT engine unchanged. Retains the newest 500 records in a separate local store.
+Candidate: v0.12.5 / versionCode 54. CI run [49220148047](https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047) passed 324 unit tests, debug and signed release builds, package/version/certificate/zipalign checks, source and All-in-One ZIP checksum verification, Build 53 → Build 54 in-place emulator update, and all three emulator suites (background monitor, navigation/tracker/Stats, Live Chart). Physical phone acceptance remains required. Stage 4.28's separate Build 53 smoke run previously encountered an ADB transport failure during airplane-mode recovery; this is recorded as a historical emulator limitation, not an app-engine failure.
+
 ## Next
-4.29 persistent signal and outcome tracking, then 4.30–4.33, Stage 5 audit and Stage 6 release. Keep com.goldai.mobile analysis only. Original 28-feature model equivalence remains unverified.
+4.30–4.33, Stage 5 audit and Stage 6 release. Keep com.goldai.mobile analysis only. Original 28-feature model equivalence remains unverified.
+
+
+## Living documentation and account-continuity contract — mandatory for every stage
+
+The canonical handover files are:
+- `docs/UPGRADE_PROGRESS.md` — chronological implementation/build evidence.
+- `docs/STAGE_CHECKLIST.md` — current stage status, completed work, next roadmap, test and deployment checklist.
+- `docs/GPT_HANDOVER.md` — project identity, strict constraints, current state, build/test commands, known risks and copy/paste prompt for a new GPT account.
+
+At the start of every stage, read all three files plus README and the relevant stage audit. Mark the stage IN PROGRESS in STAGE_CHECKLIST before code changes.
+
+Before marking any stage COMPLETE, update all three files in the same feature branch/PR, update README's current candidate, and update relevant stage audit/QA notes. Record exact scope, user decisions, version/versionCode/build, commit SHA, CI run links, test totals, signed build/package/certificate/zipalign/checksum evidence, emulator and physical-device acceptance separately, failures, unresolved items, next stage and real artifact links. Never invent results or mark a failed/pending check complete.
+
+For every new signed APK, regenerate a fresh Word (.docx) checklist from the latest Markdown documents and a full-source ZIP. The All-in-One ZIP must include the signed release APK, debug APK if available, full-source ZIP, BUILD-INFO, SHA256SUMS, latest Word checklist, latest STAGE_CHECKLIST.md, latest GPT_HANDOVER.md and relevant stage audit/release notes. Recalculate and verify all checksums after packaging and run a ZIP integrity test. Commit canonical Markdown documents to GitHub and provide actual downloadable APK, All-in-One ZIP and Word checklist links. If any packaging/document generation step is unavailable, record a concrete blocker and do not claim delivery complete.
+
+New GPT accounts must read README, UPGRADE_PROGRESS, STAGE_CHECKLIST and GPT_HANDOVER first, then verify live branch/PR/CI. Never rely only on ChatGPT Memory or this account's conversation history.
+
+## Historical chart smoke failures — superseded by successful reruns
+
+Run [49221538920](https://github.com/kymmmylia/Gold-AI/actions/runs/49221538920) and isolated attempt [49224870321](https://github.com/kymmmylia/Gold-AI/actions/runs/49224870321) did not complete the chart suite. Investigation showed the latter failure was a QA harness scroll-limit false negative: the tracker card was below the long Qualified Signal card and the test stopped after 12 swipes. The harness was corrected to 18 swipes in commit `3dc04f4`. The corrected full run [49228303397](https://github.com/kymmmylia/Gold-AI/actions/runs/49228303397) passed all emulator suites. Do not treat the historical failures as current blockers. Physical-device acceptance remains pending.
+
+Current PR at last check: [#32](https://github.com/kymmmylia/Gold-AI/pull/32), draft/open. Verify current state before any merge or release.
+
+## 2026-12-14 — Stage 4.29 post-sync chart smoke investigation
+
+- Confirmed the post-sync chart smoke failure was not the previously suspected screenshot timeout. Workflow run [49224870321, attempt 2](https://github.com/kymmmylia/Gold-AI/actions/runs/49224870321) passed build/signing, monitor and navigation; the chart job failed at the tracker visibility assertion after 12 scrolls.
+- Reviewed the uploaded `ui54-chart` artifact and `MainActivity.kt`: the tracker card is in `SignalsScreen` directly after the long Qualified Signal card. Screenshot evidence at the final failed iteration showed the bottom of the Qualified Signal card; the test had not scrolled far enough to reach the tracker. No app crash was recorded.
+- Corrected `qa/smoke.py` in commit `3dc04f4ecd7b975f888f47a89387b84a55458aac` to allow 18 scrolls and include visible UI labels in a failure message. This is a test-harness correction only; no app logic, scoring, thresholds or signal rules changed.
+- Corrected full CI run [49228303397](https://github.com/kymmmylia/Gold-AI/actions/runs/49228303397) passed all emulator suites. A follow-up documentation/package run [49229673054](https://github.com/kymmmylia/Gold-AI/actions/runs/49229673054) also passed all four jobs. Physical-device acceptance is still pending.
+- The Android workflow now generates a fresh Word handover and includes the current Markdown continuity records and stage audits in every signed All-in-One delivery ZIP, with checksums covering all included files.
+
+## 2026-12-14 — Stage 4.29 verification passed and portable delivery pipeline validated
+
+- Workflow run [49228303397](https://github.com/kymmmylia/Gold-AI/actions/runs/49228303397) completed successfully on commit `f33a1afe28d5faf1ae1eae1ae3c5adc9d4a7a854`.
+- Regression: 324 tests, zero skipped, zero errors and zero failures.
+- Debug and signed release builds passed. Package `com.goldai.mobile`, version `0.12.5`, versionCode `54`, release certificate SHA-256 and zipalign checks passed.
+- Emulator smoke suites all passed: six-screen navigation, background monitor/recovery, and Signals tracker plus Live Chart controls.
+- The QA harness scroll limit correction (12 to 18 scrolls) resolved the false-negative tracker assertion; no app logic or scoring thresholds were changed.
+- The workflow generated a current Word handover from 22 Markdown files and packaged it with the APKs, full-source ZIP, README, current continuity Markdown and stage audits. The internal SHA256SUMS manifest and ZIP integrity were verified locally.
+- Actual physical-device acceptance remains pending. PR #32 remains open/draft; no merge or public release was performed.
+
+## 2026-12-14 — Latest handover and delivery verification
+
+- Current branch commit `1d26897a2d04322073db96dad05c48e58030fb75` was verified by CI run [49229673054](https://github.com/kymmmylia/Gold-AI/actions/runs/49229673054); build, navigation, background-monitor and chart jobs all passed.
+- The signed release remains Gold AI v0.12.5 / versionCode 54 / Build 54 / package `com.goldai.mobile`; analysis-only mode and broker execution disabled.
+- The All-in-One ZIP includes the signed APK, debug APK, full-source ZIP, Word master checklist, README, current continuity documents, stage audit notes, BUILD-INFO and SHA256SUMS. ZIP integrity and every manifest checksum were verified.
+- PR #32 remains open/draft and has not been merged. No public release was performed.
+- Actual-phone acceptance remains pending. Stage 4.29 is not closed until the user verifies installation/update-over, six-screen navigation, Signal Outcome Tracker persistence, Live Chart interactions and the opt-in background monitor on the physical Android phone.

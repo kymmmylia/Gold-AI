@@ -1,8 +1,8 @@
-name: Gold AI Android APK — Stage 4.28 Background Monitor
+name: Gold AI Android APK — Stage 4.29 Persistent Signal & Outcome Tracking
 
 on:
   push:
-    branches: [ "main", "stage-4.13-performance-optimization", "stage-4.14-journal-integrity", "stage-4.15-journal-backup-restore", "stage-4.16-feed-circuit-breaker", "stage-4.17-signal-diagnostics", "stage-4.18.1-ohlc-anomaly-investigation", "stage-4.18.1.1-anomaly-empty-state", "stage-4.18.2-session-aware-feed-recovery", "stage-4.18.3-replay-data-integrity", "stage-4.18.4-source-anomaly-signal-protection", "stage-4.19.1-live-replay-evaluation-parity", "stage-4.19.2-completed-candle-stale-protection", "stage-4.19.3-buy-sell-wait-consistency", "stage-4.19.4-risk-plan-validation", "stage-4.19.5-live-signal-data-integrity", "stage-4.20.1-foreground-refresh-lifecycle", "stage-4.20.2-feed-recovery-signal-resilience", "stage-4.20.3-feed-recovery-diagnostics-dashboard", "stage-4.20.4-android-device-stability-audit", "stage-4.21-signal-engine-performance-stability", "stage-4.22-market-data-reliability", "stage-ui-premium-redesign", "gold-ai-upgrades" ]
+    branches: [ "main", "stage-4.13-performance-optimization", "stage-4.14-journal-integrity", "stage-4.15-journal-backup-restore", "stage-4.16-feed-circuit-breaker", "stage-4.17-signal-diagnostics", "stage-4.18.1-ohlc-anomaly-investigation", "stage-4.18.1.1-anomaly-empty-state", "stage-4.18.2-session-aware-feed-recovery", "stage-4.18.3-replay-data-integrity", "stage-4.18.4-source-anomaly-signal-protection", "stage-4.19.1-live-replay-evaluation-parity", "stage-4.19.2-completed-candle-stale-protection", "stage-4.19.3-buy-sell-wait-consistency", "stage-4.19.4-risk-plan-validation", "stage-4.19.5-live-signal-data-integrity", "stage-4.20.1-foreground-refresh-lifecycle", "stage-4.20.2-feed-recovery-signal-resilience", "stage-4.20.3-feed-recovery-diagnostics-dashboard", "stage-4.20.4-android-device-stability-audit", "stage-4.21-signal-engine-performance-stability", "stage-4.22-market-data-reliability", "stage-ui-premium-redesign", "gold-ai-upgrades", "stage-4.29-persistent-signal-outcome-tracking" ]
   pull_request:
     branches: [ "main", "stage-4.15-journal-backup-restore", "stage-4.16-feed-circuit-breaker" ]
   workflow_dispatch:
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    if: "!contains(github.event.head_commit.message, '[verify-build-53]')"
+    if: "!contains(github.event.head_commit.message, '[verify-build-54]')"
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -51,7 +51,7 @@ jobs:
           test -s "$KEY_PATH"
           echo "GOLD_AI_KEYSTORE_PATH=$KEY_PATH" >> "$GITHUB_ENV"
 
-      - name: Run full Gold AI regression suite for Stage 4.28
+      - name: Run full Gold AI regression suite for Stage 4.29
         run: gradle --no-daemon testDebugUnitTest
 
       - name: Verify regression reports
@@ -82,7 +82,7 @@ jobs:
           grep -Fi "Signer #1 certificate SHA-256 digest: 66405300e8ec94efef82718087d2f2534affb79e8bccbb2521710ee49863099f" signer.txt
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          printf '%s\n' "$BADGING" | grep -F "package: name='com.goldai.mobile' versionCode='53' versionName='0.12.4'"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.goldai.mobile' versionCode='54' versionName='0.12.5'"
 
       - name: Upload debug APK (testing only)
         uses: actions/upload-artifact@v4
@@ -96,11 +96,24 @@ jobs:
         if: ${{ env.GOLD_AI_KEYSTORE_BASE64 != '' && env.GOLD_AI_KEYSTORE_PASSWORD != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: Gold-AI-v0.12.4-Build-53-release-apk
+          name: Gold-AI-v0.12.5-Build-54-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
 
+      - name: Generate current Word master checklist and GPT handover
+        run: |
+          python3 -m venv "$RUNNER_TEMP/gold-ai-docx-venv"
+          "$RUNNER_TEMP/gold-ai-docx-venv/bin/pip" install --disable-pip-version-check python-docx
+          "$RUNNER_TEMP/gold-ai-docx-venv/bin/python" scripts/generate_handover_docx.py --output Gold-AI-Master-Stage-Checklist-and-GPT-Handover.docx
+
+      - name: Upload Word master checklist
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gold-AI-master-stage-checklist
+          path: Gold-AI-Master-Stage-Checklist-and-GPT-Handover.docx
+          if-no-files-found: error
+          retention-days: 30
       - name: Package complete source code
         shell: bash
         run: |
@@ -109,7 +122,7 @@ jobs:
       - name: Upload full source ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: Gold-AI-v0.12.4-Build-53-full-source
+          name: Gold-AI-v0.12.5-Build-54-full-source
           path: Gold-AI-full-source.zip
           if-no-files-found: error
           retention-days: 30
@@ -118,35 +131,43 @@ jobs:
         if: ${{ env.GOLD_AI_KEYSTORE_BASE64 != '' && env.GOLD_AI_KEYSTORE_PASSWORD != '' }}
         shell: bash
         run: |
-          mkdir -p delivery
-          cp app/build/outputs/apk/release/app-release.apk delivery/Gold-AI-v0.12.4-Build-53.apk
-          cp app/build/outputs/apk/debug/app-debug.apk delivery/Gold-AI-v0.12.4-Build-53-debug.apk
-          cp Gold-AI-full-source.zip delivery/Gold-AI-v0.12.4-Build-53-Full-Source.zip
-          cat > delivery/BUILD-INFO.txt <<'EOF'
+          mkdir -p delivery/docs
+          cp app/build/outputs/apk/release/app-release.apk delivery/Gold-AI-v0.12.5-Build-54.apk
+          cp app/build/outputs/apk/debug/app-debug.apk delivery/Gold-AI-v0.12.5-Build-54-debug.apk
+          cp Gold-AI-full-source.zip delivery/Gold-AI-v0.12.5-Build-54-Full-Source.zip
+          cp Gold-AI-Master-Stage-Checklist-and-GPT-Handover.docx delivery/
+          cp README.md delivery/
+          cp docs/UPGRADE_PROGRESS.md docs/STAGE_CHECKLIST.md docs/GPT_HANDOVER.md delivery/docs/
+          find docs -maxdepth 1 -type f -name 'STAGE_*.md' ! -name 'STAGE_CHECKLIST.md' -exec cp {} delivery/docs/ \;
+          cat > delivery/BUILD-INFO.txt <<EOF
           App: Gold AI
-          Version: 0.12.4
-          Version code: 53
-          Stage: Stage 4.28 Background Monitor — opt-in background monitoring and alert history
+          Version: 0.12.5
+          Version code: 54
+          Stage: Stage 4.29 Persistent Signal & Outcome Tracking
           Package: com.goldai.mobile
           Mode: analysis / paper research only
           Broker execution: disabled
           Physical-device UI acceptance: pending
+          Branch: ${GITHUB_REF_NAME}
+          Commit: ${GITHUB_SHA}
+          Workflow run: ${GITHUB_RUN_ID} (attempt ${GITHUB_RUN_ATTEMPT})
+          Included handover: README, UPGRADE_PROGRESS, STAGE_CHECKLIST, GPT_HANDOVER and stage audit Markdown files
+          Included Word document: Gold-AI-Master-Stage-Checklist-and-GPT-Handover.docx
           EOF
-          (cd delivery && sha256sum *.apk *.zip BUILD-INFO.txt > SHA256SUMS.txt)
-          (cd delivery && zip -9 -r "$GITHUB_WORKSPACE/Gold-AI-v0.12.4-Build-53-ALL-IN-ONE.zip" .)
-
+          (cd delivery && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
+          (cd delivery && zip -9 -r "$GITHUB_WORKSPACE/Gold-AI-v0.12.5-Build-54-ALL-IN-ONE.zip" .)
       - name: Upload all-in-one delivery ZIP
         if: ${{ env.GOLD_AI_KEYSTORE_BASE64 != '' && env.GOLD_AI_KEYSTORE_PASSWORD != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: Gold-AI-v0.12.4-Build-53-all-in-one
-          path: Gold-AI-v0.12.4-Build-53-ALL-IN-ONE.zip
+          name: Gold-AI-v0.12.5-Build-54-all-in-one
+          path: Gold-AI-v0.12.5-Build-54-ALL-IN-ONE.zip
           if-no-files-found: error
           retention-days: 30
 
   smoke:
     needs: build
-    if: always() && (needs.build.result == 'success' || (needs.build.result == 'skipped' && contains(github.event.head_commit.message, '[verify-build-53]')))
+    if: always() && (needs.build.result == 'success' || (needs.build.result == 'skipped' && contains(github.event.head_commit.message, '[verify-build-54]')))
     strategy:
       fail-fast: false
       matrix:
@@ -162,21 +183,21 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: Gold-AI-v0.12.3-Build-52-release-apk
-          run-id: 49205284793
+          name: Gold-AI-v0.12.4-Build-53-release-apk
+          run-id: 49212376931
           github-token: ${{ github.token }}
           path: baseline
       - uses: actions/download-artifact@v4
         with:
-          name: Gold-AI-v0.12.4-Build-53-release-apk
-          run-id: ${{ needs.build.result == 'skipped' && '49212376931' || github.run_id }}
+          name: Gold-AI-v0.12.5-Build-54-release-apk
+          run-id: ${{ needs.build.result == 'skipped' && '49218129080' || github.run_id }}
           github-token: ${{ github.token }}
           path: install
-      - if: needs.build.result == 'skipped'
-        run: echo "d5669da5156d3c0cb8aa7e1f2f5887da19f6a5da11e14d82e65eb0bbf580324c  $(find install -name '*.apk')" | sha256sum -c -
       - run: |
-          echo "24a2d92eb29e477de8ce068c8466899ce6686748f6133b3b49fbcd9530c8b9dc  $(find baseline -name '*.apk')" | sha256sum -c -
+          echo "d5669da5156d3c0cb8aa7e1f2f5887da19f6a5da11e14d82e65eb0bbf580324c  $(find baseline -name '*.apk')" | sha256sum -c -
           sudo setfacl -m u:$USER:rw /dev/kvm
+      - if: needs.build.result == 'skipped'
+        run: echo "a0c115befddc39b36b0e5a972cf907458fd8f3ab78e2d4008f68f69e779a993d  $(find install -name '*.apk')" | sha256sum -c -
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.suite == 'monitor' && 33 || 34 }}
@@ -190,6 +211,6 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ui53-${{ matrix.suite }}
+          name: ui54-${{ matrix.suite }}
           path: results
           retention-days: 2

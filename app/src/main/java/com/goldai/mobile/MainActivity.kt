@@ -230,6 +230,7 @@ private fun GoldAiApp() {
     }
     var journalEntries by remember { mutableStateOf(JournalRepository.load(context)) }
     var journalRecoveryAvailable by remember { mutableStateOf(JournalRepository.hasRecoveryBackup(context)) }
+    var trackedSignalEntries by remember { mutableStateOf(SignalOutcomeRepository.load(context)) }
     var quoteLoading by remember { mutableStateOf(false) }
     var chartLoading by remember { mutableStateOf(false) }
     var newsLoading by remember { mutableStateOf(false) }
@@ -269,6 +270,24 @@ private fun GoldAiApp() {
         else if (integrity.status == LiveSignalIntegrityStatus.BLOCKED)
             SignalQualificationEngine.invalidateDirectionalSignal(reviewed, integrity.detail)
         else reviewed
+    }
+    // Persist qualified signals separately from the manually maintained paper journal.
+    // Only validated, recent M5 decisions are captured; pending outcomes are rechecked
+    // whenever the foreground M5 snapshot changes or the app resumes.
+    LaunchedEffect(marketPollingEnabled, visibleSignal, multiTimeframeCandles["M5"], qualityByTimeframe["M5"]) {
+        if (!marketPollingEnabled) return@LaunchedEffect
+        val latestM5 = multiTimeframeCandles["M5"].orEmpty()
+        val latestM5Quality = qualityByTimeframe["M5"]
+        val updated = withContext(Dispatchers.IO) {
+            SignalOutcomeRepository.update(
+                context.applicationContext,
+                visibleSignal,
+                latestM5,
+                latestM5Quality,
+                Instant.now().epochSecond
+            )
+        }
+        trackedSignalEntries = updated
     }
     // Reuse the foreground snapshots. Enabling monitoring adds no foreground market polling.
     LaunchedEffect(monitor.token, marketPollingEnabled, visibleSignal, clockEpochSeconds / 30,
@@ -848,6 +867,7 @@ private fun GoldAiApp() {
                         marketSession = marketSession,
                         onTimeframe = ::selectInterval,
                         journalEntries = journalEntries,
+                        trackedSignalEntries = trackedSignalEntries,
                         confluence = confluence,
                         confluenceLoading = multiTimeframeLoading,
                         confluenceError = multiTimeframeError,
@@ -900,7 +920,7 @@ private fun GoldAiApp() {
                         },
                         onOpenNews = { selectedTab = "News" }
                     )
-                    "Stats" -> StatsScreen(journalEntries)
+                    "Stats" -> StatsScreen(journalEntries, trackedSignalEntries)
                     "News" -> NewsScreen(
                         events = newsEvents,
                         fetchedAtEpochMillis = newsLastSuccessfulFetchedAtEpochMillis,
@@ -1241,6 +1261,7 @@ private fun SignalsScreen(
     marketSession: MarketSessionSnapshot,
     onTimeframe: (String) -> Unit,
     journalEntries: List<PaperTrade>,
+    trackedSignalEntries: List<TrackedSignalRecord>,
     confluence: MultiTimeframeConfluenceSnapshot,
     confluenceLoading: Boolean,
     confluenceError: String?,
@@ -1258,6 +1279,7 @@ private fun SignalsScreen(
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         QualifiedSignalCard(qualifiedSignal, quote, confluence, confluenceLoading)
+        SignalOutcomeTrackerCard(trackedSignalEntries)
         val signalDiagnostics = remember(qualifiedSignal, confluence) {
             SignalDiagnosticsEngine.build(qualifiedSignal, confluence)
         }
@@ -1281,11 +1303,76 @@ private fun SignalsScreen(
         DataQualityCard(dataQuality, marketSession)
         MarketStructureCard(structure, dataQuality)
         PriceZonesCard(zones, dataQuality)
-        SectionHeading("Signal History", "Saved paper-journal records • not live trading signals")
+        SectionHeading("Paper Journal History", "Manual paper setups • separate from automatic signal tracking")
         if (journalEntries.isEmpty()) {
             EmptyState("No paper trades recorded", "Use Tools → Trade Journal to record a paper setup. No sample signals or fake win-rate figures are displayed.")
         } else {
             journalEntries.take(8).forEach { TradeRow(it, onOutcome = null) }
+        }
+    }
+}
+
+@Composable
+private fun SignalOutcomeTrackerCard(records: List<TrackedSignalRecord>) {
+    val pending = records.count { it.outcome == TrackedSignalOutcome.PENDING }
+    val wins = records.count { it.outcome == TrackedSignalOutcome.WIN }
+    val losses = records.count { it.outcome == TrackedSignalOutcome.LOSS }
+    val expired = records.count { it.outcome == TrackedSignalOutcome.EXPIRED }
+    val ambiguous = records.count { it.outcome == TrackedSignalOutcome.AMBIGUOUS }
+    val dataGaps = records.count { it.outcome == TrackedSignalOutcome.DATA_GAP }
+    val resolved = wins + losses
+    val observedRate = if (resolved >= 30) wins.toDouble() / resolved.toDouble() * 100.0 else null
+    CardSurface {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("SIGNAL OUTCOME TRACKER", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text("Automatic qualified M5 records • public OHLC reference only", color = Muted, fontSize = 8.sp)
+                }
+                StatusTag("AUTO / PAPER", false)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                MiniMetric("PENDING", pending.toString(), Modifier.weight(1f))
+                MiniMetric("WINS", wins.toString(), Modifier.weight(1f))
+                MiniMetric("LOSSES", losses.toString(), Modifier.weight(1f))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                MiniMetric("EXPIRED", expired.toString(), Modifier.weight(1f))
+                MiniMetric("AMBIGUOUS", ambiguous.toString(), Modifier.weight(1f))
+                MiniMetric("DATA GAP", dataGaps.toString(), Modifier.weight(1f))
+            }
+            if (records.isEmpty()) {
+                Text("No qualified M5 signals have been captured yet. WAIT decisions are not recorded.", color = Muted, fontSize = 9.sp)
+            } else {
+                records.take(4).forEach { record ->
+                    HorizontalDivider(color = Border)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("${record.side.label} • M5 • ${record.scorePercent}/100", color = White, fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                            StatusTag(record.outcome.name.replace('_', ' '), record.outcome == TrackedSignalOutcome.WIN)
+                        }
+                        Text(
+                            "Entry ${String.format(Locale.US, "%.2f", record.entryPrice)}  •  SL ${String.format(Locale.US, "%.2f", record.stopLoss)}  •  TP ${String.format(Locale.US, "%.2f", record.takeProfit)}",
+                            color = Muted,
+                            fontSize = 8.sp
+                        )
+                        Text(
+                            "Decision ${formatDate(record.decisionTimeEpochSeconds * 1_000L)}  •  ${record.barsHeld}/${SignalOutcomePolicy.FORWARD_HORIZON_BARS} bars",
+                            color = Muted,
+                            fontSize = 8.sp
+                        )
+                        Text(record.detail, color = Muted, fontSize = 8.sp)
+                    }
+                }
+                if (records.size > 4) Text("Showing the latest 4 of ${records.size} saved signals.", color = Muted, fontSize = 8.sp)
+            }
+            Text(
+                observedRate?.let { "Observed hit rate ${String.format(Locale.US, "%.1f", it)}% across $resolved resolved WIN/LOSS records. Descriptive history only." }
+                    ?: "Win rate hidden until 30 resolved WIN/LOSS outcomes. Ambiguous, expired and data-gap records are excluded.",
+                color = GoldBright,
+                fontSize = 8.sp
+            )
+            Text("This tracker evaluates reference candles, not broker fills or executed trades. It does not change BUY / SELL / WAIT qualification.", color = Muted, fontSize = 8.sp)
         }
     }
 }
@@ -3453,7 +3540,7 @@ private fun TradeRow(trade: PaperTrade, onOutcome: ((Long, Boolean) -> Unit)?) {
 }
 
 @Composable
-private fun StatsScreen(entries: List<PaperTrade>) {
+private fun StatsScreen(entries: List<PaperTrade>, trackedSignals: List<TrackedSignalRecord>) {
     var period by remember { mutableStateOf("30D") }
     val today = LocalDate.now()
     val filtered = remember(entries, period, today) { entries.filter { trade ->
@@ -3488,6 +3575,7 @@ private fun StatsScreen(entries: List<PaperTrade>) {
             }
             StatusTag("PAPER / DEMO", false)
         }
+        SignalOutcomeStatsCard(trackedSignals)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("7D", "30D", "90D", "YTD", "Total", "Today", "Yesterday").forEach { TabPill(it, period == it) { period = it } }
         }
@@ -3554,6 +3642,36 @@ private fun StatsScreen(entries: List<PaperTrade>) {
             filtered.sortedByDescending { it.createdAt }.take(15).forEach { TradeRow(it, onOutcome = null) }
         }
         Text("This is a paper-trading / analysis journal for educational purposes only. It does not guarantee future results, returns or profitability.", color = Muted, fontSize = 8.sp)
+    }
+}
+
+@Composable
+private fun SignalOutcomeStatsCard(records: List<TrackedSignalRecord>) {
+    val pending = records.count { it.outcome == TrackedSignalOutcome.PENDING }
+    val wins = records.count { it.outcome == TrackedSignalOutcome.WIN }
+    val losses = records.count { it.outcome == TrackedSignalOutcome.LOSS }
+    val resolved = wins + losses
+    val ambiguous = records.count { it.outcome == TrackedSignalOutcome.AMBIGUOUS }
+    val excluded = records.count { it.outcome == TrackedSignalOutcome.DATA_GAP || it.outcome == TrackedSignalOutcome.EXPIRED }
+    val observedRate = if (resolved >= 30) wins.toDouble() / resolved.toDouble() * 100.0 else null
+    CardSurface {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("AUTO SIGNAL TRACKING", color = GoldBright, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            Text("Separate from the manual Trade Journal. Outcomes are evaluated from subsequent validated M5 public-reference candles.", color = Muted, fontSize = 8.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                MiniMetric("PENDING", pending.toString(), Modifier.weight(1f))
+                MiniMetric("WINS", wins.toString(), Modifier.weight(1f))
+                MiniMetric("LOSSES", losses.toString(), Modifier.weight(1f))
+                MiniMetric("AMBIGUOUS", ambiguous.toString(), Modifier.weight(1f))
+            }
+            Text(
+                observedRate?.let { "Observed hit rate ${String.format(Locale.US, "%.1f", it)}% • $resolved resolved WIN/LOSS records." }
+                    ?: "No hit rate shown: $resolved resolved WIN/LOSS records; at least 30 are required.",
+                color = White,
+                fontSize = 9.sp
+            )
+            Text("${records.size} tracked • $excluded expired or excluded by data quality. No broker executions or win-rate guarantees.", color = Muted, fontSize = 8.sp)
+        }
     }
 }
 

@@ -87,6 +87,20 @@ class GoldMonitorJob : JobService() {
                 val signal = analysis.signal
                 val checkedAt = System.currentTimeMillis()
                 val live = LiveSignalIntegrityPolicy.assess(signal, quote, quality, analysis.confluence, checkedAt / 1000)
+                val trackableSignal = if (
+                    live.status == LiveSignalIntegrityStatus.PASS &&
+                    comparison.status == SpotOhlcConsistencyStatus.CONSISTENT
+                ) signal else SignalQualificationEngine.invalidateDirectionalSignal(
+                    signal,
+                    "Background outcome tracking requires a fresh, consistent spot quote and complete M5/H4/H1/M30/M15 evidence."
+                )
+                SignalOutcomeRepository.update(
+                    c,
+                    trackableSignal,
+                    bars["M5"].orEmpty(),
+                    quality["M5"],
+                    checkedAt / 1000
+                )
                 val alert = MonitorPolicy.signal(signal.side, signal.asOfEpochSeconds, checkedAt, live.status, comparison.status)
                 if (alert != null && profile == ExecutionCostProfileRepository.load(c)) {
                     alerts.add(alert)
