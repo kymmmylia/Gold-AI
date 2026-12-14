@@ -18,7 +18,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 - A descriptive hit rate is withheld until at least 30 resolved WIN/LOSS records exist. This is historical reference-candle analysis, not a win probability, broker fill, executed trade or forecast.
 - The optional Stage 4.28 background monitor also updates pending outcomes when the user has opted in and fresh, consistent market evidence is available. Android may defer scheduled checks; continuous monitoring is not guaranteed.
 - Retains analysis/paper-research only. No broker order execution, no changes to signal scoring thresholds, no Gold Quant AI imports, and no claim of equivalence to the missing separate 28-feature model.
-- Version 0.12.5 / versionCode 54. CI regression, signed release, in-place Build 53 → Build 54 upgrade and emulator smoke verification are pending.
+- Version 0.12.5 / versionCode 54. CI run [49220148047](https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047) passed: 324 unit tests, debug and signed release builds, package/version/certificate/zipalign checks, source and All-in-One ZIP checksum verification, Build 53 → Build 54 in-place emulator update, and all three emulator suites (background monitor, navigation/tracker/Stats, Live Chart). Physical-phone acceptance remains pending.
 
 ## Historical baseline — Stage 4.23 Advanced Multi-Timeframe Signal Validation (v0.11.8, Build 47)
 
