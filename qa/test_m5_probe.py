@@ -15,6 +15,32 @@ class XausProbeTests(unittest.TestCase):
         self.assertEqual(s["tail_age_seconds"], 273)
         self.assertEqual([step["delta"] for step in s["irregular_steps"]], [600, 127])
 
+    def test_documented_data_state_freshness_metadata_is_preserved(self):
+        payload = data(300, 600)
+        payload["data_state"].update({
+            "as_of": "2026-12-14T12:00:00Z",
+            "source": "upstream",
+            "age_seconds": 5
+        })
+        payload["updated_at"] = "2026-12-14T12:04:00Z"
+        observed = int(datetime(2026, 12, 14, 12, 5, tzinfo=timezone.utc).timestamp())
+
+        result = summarize(payload, observed)
+
+        self.assertEqual(result["data_state_as_of"], "2026-12-14T12:00:00Z")
+        self.assertEqual(result["data_state_source"], "upstream")
+        self.assertEqual(result["data_state_age_seconds"], 5)
+        self.assertEqual(result["data_state_as_of_age_seconds"], 300)
+        self.assertEqual(result["updated_at_age_seconds"], 60)
+
+    def test_invalid_freshness_timestamps_are_reported_without_crashing(self):
+        payload = data(300, 600)
+        payload["data_state"]["as_of"] = "not-a-timestamp"
+        payload["updated_at"] = " "
+        result = summarize(payload, 1_800_000_000)
+        self.assertEqual(result["data_state_as_of_age_seconds"], "INVALID")
+        self.assertEqual(result["updated_at_age_seconds"], "INVALID")
+
     def test_missing_and_malformed_do_not_fall_back_to_prior_point(self):
         for payload in [data(), data(300, None), data(300, True), data(300, 600.1),
                         data(300, "600"), data(300, 0), {"points": [{"t": 300}, {}]}]:

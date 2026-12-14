@@ -23,11 +23,35 @@ def timestamps(payload):
     return raw
 
 
+def metadata_age(value, observed):
+    if value is None or observed is None:
+        return None
+    if not isinstance(value, str) or not value.strip():
+        return "INVALID"
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            return "TIMEZONE_MISSING"
+        return int(observed - parsed.timestamp())
+    except (ValueError, OverflowError, OSError):
+        return "INVALID"
+
+
 def summarize(payload, observed=None):
     raw = timestamps(payload)
     steps = [(a, b) for a, b in zip(raw, raw[1:]) if b-a != 300]
-    state = payload.get("data_state") or {}
-    return dict(status=state.get("status"), updated_at=payload.get("updated_at"),
+    state = payload.get("data_state")
+    if not isinstance(state, dict):
+        state = {}
+    as_of = state.get("as_of")
+    updated_at = payload.get("updated_at")
+    return dict(status=state.get("status"),
+                data_state_as_of=as_of,
+                data_state_source=state.get("source"),
+                data_state_age_seconds=state.get("age_seconds"),
+                data_state_as_of_age_seconds=metadata_age(as_of, observed),
+                updated_at=updated_at,
+                updated_at_age_seconds=metadata_age(updated_at, observed),
                 rows=len(raw), malformed=0, duplicates=len(raw)-len(set(raw)),
                 out_of_order=sum(b < a for a, b in steps),
                 off_grid=sum(t % 300 != 0 for t in raw),
