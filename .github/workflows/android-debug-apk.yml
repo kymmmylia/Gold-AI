@@ -64,23 +64,23 @@ jobs:
           fetch-depth: 0
       - name: Require signed Android sources to match the tested commit
         run: |
-          git diff --exit-code c370f96e4fc02886a6090f2ac041a44b7bacc4cf HEAD -- . ':!docs/*' ':!README.md' ':!qa/*' ':!.github/workflows/android-debug-apk.yml'
+          git diff --exit-code c1b587010d315760b883b719f742d07a4a66d50c HEAD -- . ':!docs/*' ':!README.md' ':!qa/*' ':!.github/workflows/android-debug-apk.yml'
       - uses: actions/download-artifact@v4
         with:
           name: Gold-AI-v0.12.6-Build-55-release-apk
-          run-id: 49269483466
+          run-id: 49285889107
           github-token: ${{ github.token }}
           path: app/build/outputs/apk/release
       - uses: actions/download-artifact@v4
         with:
           name: Gold-AI-debug-apk
-          run-id: 49269483466
+          run-id: 49285889107
           github-token: ${{ github.token }}
           path: app/build/outputs/apk/debug
       - uses: actions/download-artifact@v4
         with:
           name: Gold-AI-Biquote-XAUUSD-probe
-          run-id: 49278281583
+          run-id: 49289331748
           github-token: ${{ github.token }}
           path: results
       - name: Check interval evidence from the pinned QA run
@@ -89,8 +89,8 @@ jobs:
           python3 qa/gap_evidence.py
       - name: Check exact previously verified APK bytes
         run: |
-          echo '60e055b0fde9f98f3e2dfaf7993d9c292ef46f0416b215175bf262f7207c5677  app/build/outputs/apk/release/app-release.apk' | sha256sum -c -
-          echo 'de0a3cf4c45a7d6167d3f8e345e7fdf3b590f95f6699cc4acf84b89145d0d1c0  app/build/outputs/apk/debug/app-debug.apk' | sha256sum -c -
+          echo '6e615c520293e945fbd848b3e7de267ef5209d02fc5fa28e42780ebb5d57fe7e  app/build/outputs/apk/release/app-release.apk' | sha256sum -c -
+          echo '7c6c0f582a7863ffcfb4bec685d02e28cb5040a8784674dfda3392739de15f12  app/build/outputs/apk/debug/app-debug.apk' | sha256sum -c -
       - name: Generate current Word master checklist and GPT handover
         run: |
           python3 -m venv "$RUNNER_TEMP/gold-ai-docx-venv"
@@ -128,7 +128,7 @@ jobs:
           cp Gold-AI-v0.12.6-Build-55-Full-Source.zip delivery/Gold-AI-v0.12.6-Build-55-Full-Source.zip
           cp Gold-AI-v0.12.6-Build-55-Master-Checklist-and-Handover.docx delivery/
           cp README.md delivery/
-          cp results/biquote-provider-probe.json results/interval-witnesses.json delivery/docs/
+          cp results/biquote-provider-probe.json results/xaus-m5-series.json results/interval-witnesses.json delivery/docs/
           cp docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md delivery/Gold-AI-v0.12.6-Build-55-Release-Notes.md
           cp docs/UPGRADE_PROGRESS.md docs/STAGE_CHECKLIST.md docs/GPT_HANDOVER.md delivery/docs/
           find docs -maxdepth 1 -type f -name 'STAGE_*.md' ! -name 'STAGE_CHECKLIST.md' -exec cp {} delivery/docs/ \;
@@ -142,7 +142,7 @@ jobs:
           Broker execution: disabled
           Physical-device UI acceptance: pending
           Branch: ${GITHUB_REF_NAME}
-          Signed APK commit: c370f96e4fc02886a6090f2ac041a44b7bacc4cf (run 49269483466)
+          Signed APK commit: c1b587010d315760b883b719f742d07a4a66d50c (run 49285889107)
           Handover and source commit: ${GITHUB_SHA}
           Workflow run: ${GITHUB_RUN_ID} (attempt ${GITHUB_RUN_ATTEMPT})
           Included handover: README, UPGRADE_PROGRESS, STAGE_CHECKLIST, GPT_HANDOVER and stage audit Markdown files

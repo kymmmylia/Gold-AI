@@ -213,3 +213,41 @@ Two Biquote-vs-XAUS comparisons were descriptive only: quote-time gaps were 86 s
 Biquote's terms allow in-product display, caching and derived analysis, but prohibit raw-feed redistribution and state that prices can be delayed, interrupted, incomplete, wrong or different from a particular market ([terms](https://api.biquote.io/terms.html)). No provider switch, code change to production feed, PR merge or broker execution was made.
 
 **Remaining gates:** verify XAUS candle-open timestamp semantics and obtain repeated aligned live M5 samples; investigate session/weekend gap endpoints without assuming all gaps are expected; repeat at a relevant session transition; obtain synchronized Market4You bid/ask midpoint evidence if available; complete separate Build 54 and Build 55 physical-phone acceptance. Stage 4.30 remains PARTIAL. Do not start Stage 4.31.
+
+
+## 14 December 2026 • XAUS timestamp persistence and age • Stage 4.30 PARTIAL
+
+**Signed Android snapshot.** Gold AI com.goldai.mobile v0.12.6 / versionCode 55. [Run 49285889107](https://github.com/kymmmylia/Gold-AI/actions/runs/49285889107) at `c1b587010d315760b883b719f742d07a4a66d50c` passed 345 Kotlin tests (zero failures, errors or skips) and 24 Python tests. The new H1 gap regression checks that an incomplete four-hour bucket is excluded and RECENT_GAP reaches H4. Debug, release, signature, package/version, zipalign and 29 extracted manifest checks passed. Original source, Word and All-in-One archive integrity passed. Certificate SHA-256 66405300e8ec94efef82718087d2f2534affb79e8bccbb2521710ee49863099f.
+
+[Signed APK](https://github.com/kymmmylia/Gold-AI/actions/runs/49285889107/artifacts/16751068151) · [Original Word](https://github.com/kymmmylia/Gold-AI/actions/runs/49285889107/artifacts/16750298812) · [Original source](https://github.com/kymmmylia/Gold-AI/actions/runs/49285889107/artifacts/16750833544) · [Original bundle](https://github.com/kymmmylia/Gold-AI/actions/runs/49285889107/artifacts/16750233749)
+
+**Emulators.** Navigation and Live Chart passed. Chart showed spot 12:42:30 UTC vs M5 close 12:37:43 UTC, UNVERIFIED. Monitor first lost ADB during a swipe (exit 255, emulator connection refused). [Isolated rerun](https://github.com/kymmmylia/Gold-AI/actions/runs/49285889107/job/151651859147) passed Build 54 → 55 install-over, ON • 30 MIN after restart and WAIT on the off-grid close. Android can defer jobs. Separate Build 54 and 55 phone checks remain pending.
+
+**Feed QA.** [Initial series](https://github.com/kymmmylia/Gold-AI/actions/runs/49285471990) was cancelled by another push after one sample. QA and Android now use separate concurrency groups. [Run 49287276421](https://github.com/kymmmylia/Gold-AI/actions/runs/49287276421) at `a54c34c3e8e274bc80b6b2a62f3c1795fe88c3d5` passed 27 tests. [Run 49289331748](https://github.com/kymmmylia/Gold-AI/actions/runs/49289331748) at `e75eec8badaafd69828eb1960b6ff68d2ed633d3` passed 29 tests including freshness metadata. These checks do not rebuild Android. [Latest JSON evidence](https://github.com/kymmmylia/Gold-AI/actions/runs/49289331748/artifacts/16752523089).
+
+| UTC observation | Raw final t (UTC) | Seconds off grid | Observed age (s) |
+| --- | --- | ---: | ---: |
+| 12:34:12 | 12:23:29 | 209 | 643 |
+| 12:36:57 | 12:26:24 | 84 | 633 |
+| 12:39:42 | 12:29:24 | 264 | 618 |
+| 12:45:43 | 12:35:32 | 32 | 611 |
+| 12:48:28 | 12:37:32 | 152 | 656 |
+| 12:51:13 | 12:40:03 | 3 | 670 |
+
+**Live acceptance failed.** All six responses were marked fresh with exactly one off-grid point each. In both series, the first two final timestamps disappeared inside later overlapping history while the preceding aligned timestamps persisted. In the second series, data_state.as_of matched the final t, source was upstream and reported age_seconds was zero despite the observed ages. No usable updated_at was supplied. The [XAUS API](https://xaus.com/api/) documents Unix seconds but does not establish a stable M5 open or the applicable session schedule. This is evidence of changing final timestamps, not proof of their intended meaning. Never drop, round or shift them. Keep UNVERIFIED / WAIT, 30 s pre-close and 90 s quote gates.
+
+XAUS irregular M5 steps included 21:55 → 23:00 UTC on 9 and 10 December and 11 December 21:55 → 13 December 23:10. These do not establish an official session rule. Do not substitute ScoreCM hours for the approximate app schedule.
+
+**Candidate only.** Biquote passed additional M5 transitions at 12:35 and 12:50 UTC. Run 49287276421 matched all 22 shared complete H1-derived and direct H4 buckets, with five direct-only buckets. The gap-endpoint check identified a missing D1 window [4 December 00:00, 6 December 00:00) UTC containing an observed H4 open on 4 December at 16:00. This was also present in run 49278281583. A weekend-only explanation is insufficient. No missing bar was synthesized. Mixed OHLC provenance and ScoreCM.com quotes do not demonstrate Market4You parity.
+
+**Next.** Obtain a documented XAUS definition of the final point, upstream age and applicable session window. Check at a documented transition and verify repeated aligned, current live bars. Investigate the D1 discrepancy and compare synchronized Market4You bid/ask midpoints if available. No score, provider or session change. Explicit approval required for any provider change. No Stage 4.31.
+
+Original inner file SHA-256 from 49285889107. Refreshed documentation changes Word and archive hashes. The refresh job verifies both APKs and logs the new hashes.
+
+```text
+7c6c0f582a7863ffcfb4bec685d02e28cb5040a8784674dfda3392739de15f12  delivery/Gold-AI-v0.12.6-Build-55-debug.apk
+6e615c520293e945fbd848b3e7de267ef5209d02fc5fa28e42780ebb5d57fe7e  delivery/Gold-AI-v0.12.6-Build-55.apk
+3efc1b5c5fc368b6f270857873c15735a9290ad39b0cb14c33900807fb612e67  delivery/Gold-AI-v0.12.6-Build-55-Master-Checklist-and-Handover.docx
+0a093a82bc672cf134ee6d1216517af401ec007c0958e23607b1c3d1e1eea06f  delivery/Gold-AI-v0.12.6-Build-55-Full-Source.zip
+5dbb99db06bee41fe6f8d58490afef61000b442b2e83566ad8a89cf9e33c200e  Gold-AI-v0.12.6-Build-55-ALL-IN-ONE.zip
+```

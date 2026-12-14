@@ -276,3 +276,12 @@ The Android CI workflow now generates a fresh Word handover from README, UPGRADE
 - [ ] Review the one-hour difference between the app's approximate session window and ScoreCM's published winter XAUUSD schedule; do not change session policy without the production provider's schedule.
 - [ ] Repeat at a documented session transition and obtain synchronized Market4You bid/ask evidence if available.
 - [ ] Physical Build 54 and Build 55 phone acceptance remain separate pending checks. No Stage 4.31.
+
+
+## 14 December 2026 • Stage 4.30 PARTIAL • latest evidence
+
+- [x] [Android 49285889107](https://github.com/kymmmylia/Gold-AI/actions/runs/49285889107) 345 Kotlin tests, 24 Python checks, signing, package, zipalign, emulator upgrade, navigation and chart. Monitor passed isolated rerun after ADB loss.
+- [x] [Feed QA 49289331748](https://github.com/kymmmylia/Gold-AI/actions/runs/49289331748) 29 tests. Two three-sample series show transient final timestamps. Reported zero age disagreed with observed 611–670 s in the latest series.
+- [x] Identify the 4 December H4 endpoint within a missing D1 window. No synthetic repair.
+- [ ] Establish production timestamp semantics and fresh aligned M5 samples. Verify session-transition behavior and D1 provenance. Obtain synchronized broker evidence if available.
+- [ ] Separate phone acceptance for Builds 54 and 55. No Stage 4.31 or provider change.

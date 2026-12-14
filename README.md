@@ -4,7 +4,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Last signed release baseline: `0.12.5` (versionCode 54) — Stage 4.29. Stage 4.30 signed candidate: `0.12.6` (versionCode 55); 344 tests and all emulator suites passed (run 49269483466). Evidence-only feed QA 49278281583 passed 18 Python tests and Biquote rollover checks, but XAUS live acceptance still failed. See the [Stage 4.30 audit](docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md).
+- Last signed release baseline: `0.12.5` (versionCode 54) — Stage 4.29. Stage 4.30 signed candidate: `0.12.6` (versionCode 55); 345 tests and all emulator suites passed (run 49269483466). Evidence-only feed QA 49278281583 passed 18 Python tests and Biquote rollover checks, but XAUS live acceptance still failed. See the [Stage 4.30 audit](docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md).
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
@@ -515,3 +515,8 @@ Build 55 now rejects fractional chart timestamps before conversion. Run 49262096
 ## Latest Stage 4.30 evidence • PARTIAL • 14 December 2026
 
 [Android Build 55 CI](https://github.com/kymmmylia/Gold-AI/actions/runs/49269483466) remains the latest signed build verification. [Evidence-only feed run 49278281583](https://github.com/kymmmylia/Gold-AI/actions/runs/49278281583) passed 18 Python QA tests and uploaded [Biquote evidence](https://github.com/kymmmylia/Gold-AI/actions/runs/49278281583/artifacts/16747471784). Biquote passed another M5 rollover; its H1-derived H4 diagnostic matched all 21 shared buckets. The XAUS production chart still returned one off-grid M5 tail (141-second offset) and four non-300-second adjacent steps. Biquote comparisons were not synchronized closely enough to establish Market4You parity. No production provider switch. Build 54 and 55 phone acceptance remain pending. Keep WAIT fail-closed and hold Stage 4.31. See the latest [Stage 4.30 audit](docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md).
+
+
+## Stage 4.30 PARTIAL • 14 December 2026
+
+[Build 55](https://github.com/kymmmylia/Gold-AI/actions/runs/49285889107/artifacts/16751068151) passed 345 Kotlin tests and all three emulator suites after a monitor rerun. [Feed QA](https://github.com/kymmmylia/Gold-AI/actions/runs/49289331748) passed 29 tests. XAUS reported zero age while its last timestamps were 611–670 seconds old. Keep WAIT. No provider change. See the [audit](docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md), [checklist](docs/STAGE_CHECKLIST.md), [progress](docs/UPGRADE_PROGRESS.md) and [handover](docs/GPT_HANDOVER.md).
