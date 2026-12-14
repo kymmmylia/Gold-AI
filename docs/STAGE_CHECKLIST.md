@@ -20,8 +20,8 @@ Repository: https://github.com/kymmmylia/Gold-AI
 Last fully green CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047
 Post-sync CI requiring chart rerun: https://github.com/kymmmylia/Gold-AI/actions/runs/49221538920
 Current PR at last check: https://github.com/kymmmylia/Gold-AI/pull/32
-Current branch at last check: `stage-4.29-persistent-signal-outcome-tracking`
-Current head at last check: `2261fdd72434b3858f3c36ee99e885ad7089188c`
+Current branch at last check: `stage-4.29-persistent-signal-outcome-tracking` (verify live branch tip before work)
+Stage 4.29 code candidate before continuity-doc commits: `2261fdd72434b3858f3c36ee99e885ad7089188c`; subsequent commits added living docs. Always query the live branch tip and PR head.
 
 ## Completed stage register
 
