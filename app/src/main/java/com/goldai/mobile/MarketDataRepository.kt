@@ -218,10 +218,10 @@ internal object MarketDataRepository {
 
         val rawCandles = buildList {
             for (index in 0 until points.length()) {
-                val point = points.optJSONObject(index) ?: continue
+                val point = points.optJSONObject(index) ?: throw IOException("Invalid chart row at index $index.")
                 add(
                     PriceCandle(
-                        timestampSeconds = point.optLong("t", 0L),
+                        timestampSeconds = chartTimestampSeconds(point),
                         open = point.optDouble("o", Double.NaN),
                         high = point.optDouble("h", Double.NaN),
                         low = point.optDouble("l", Double.NaN),
@@ -234,6 +234,17 @@ internal object MarketDataRepository {
 
         val snapshot = prepareProviderSnapshot(rawCandles, timeframe, minOf(requestedAt, Instant.now().epochSecond))
         return requireUsableProviderSnapshot(snapshot, timeframe.code)
+    }
+
+    // optLong can silently truncate a fractional time onto a valid candle boundary.
+    internal fun chartTimestampSeconds(point: JSONObject): Long {
+        val seconds = when (val value = point.opt("t")) {
+            is Int -> value.toLong()
+            is Long -> value
+            else -> throw IOException("Chart timestamp must be an integer Unix second.")
+        }
+        if (seconds <= 0L) throw IOException("Chart timestamp must be positive.")
+        return seconds // Keep off-grid seconds intact for the independent alignment gate.
     }
 
     /**

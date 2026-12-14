@@ -23,7 +23,7 @@ def parse_utc(value):
     dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if dt.tzinfo is None:
         raise ValueError("timestamp has no timezone")
-    return int(dt.timestamp())
+    return dt.timestamp()
 
 
 def get_json(path):
@@ -65,6 +65,7 @@ def main():
         tick_status, tick = get_json("/api/XAUUSD?allowStale=false")
         report["tick"] = tick
         tick_time = parse_utc(tick.get("timestamp") or tick.get("lastQuoteAt"))
+        now = time.time()
         tick_age = tick.get("quoteAgeSeconds")
         if tick_age is None:
             tick_age = now - tick_time
@@ -75,8 +76,9 @@ def main():
         check(report, "tick_symbol", str(tick.get("symbol", "")).upper() == "XAUUSD",
               {"symbol": tick.get("symbol")})
         check(report, "tick_price", math.isfinite(mid) and mid > 0, {"mid": mid})
-        check(report, "tick_fresh", tick.get("stale") is False and tick_age <= 90,
-              {"stale": tick.get("stale"), "quoteAgeSeconds": tick_age})
+        check(report, "tick_fresh", tick.get("stale") is False and 0 <= tick_age <= 90
+              and 0 <= now - tick_time <= 90,
+              {"observed_age": now - tick_time, "stale": tick.get("stale"), "quoteAgeSeconds": tick_age})
         check(report, "market_open", market_state == "open", {"marketState": market_state})
     except (HTTPError, URLError, TimeoutError, ValueError, TypeError, KeyError) as error:
         report["tick_error"] = repr(error)
@@ -104,6 +106,8 @@ def main():
         malformed = []
         for item in bars:
             try:
+                if type(item.get("isOpen")) is not bool:
+                    raise ValueError("missing or malformed isOpen")
                 stamp = parse_utc(item.get("openTime"))
                 o, h, low, close = (float(item[k]) for k in ("open", "high", "low", "close"))
                 valid = all(math.isfinite(x) and x > 0 for x in (o, h, low, close))
@@ -127,7 +131,7 @@ def main():
         ]
         last = closed[-1] if closed else None
         close_epoch = last["open_epoch"] + INTERVAL if last else None
-        close_age = now - close_epoch if close_epoch else None
+        close_age = time.time() - close_epoch if close_epoch else None
 
         report["ohlc"] = {
             "closed_bar_count": len(closed),

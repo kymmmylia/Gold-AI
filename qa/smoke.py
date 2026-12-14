@@ -75,7 +75,7 @@ def swipe_down():
  for attempt in range(3):
   try:
    ensure_device()
-   sh('input','swipe',360,180,360,1450,350)
+   sh('input','swipe',360,700,360,1300,650)
    return
   except Exception as error:
    last_error=error

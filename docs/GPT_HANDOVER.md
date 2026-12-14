@@ -1,7 +1,7 @@
 # GOLD AI — MASTER GPT HANDOVER
 
 Last verified: 14 December 2026
-Status: Stage 4.30 PARTIAL — v0.12.6 / versionCode 55 / Build 55 signed candidate; CI passed, live-feed timestamp acceptance open
+Status: Stage 4.30 PARTIAL — v0.12.6 / versionCode 55 / Build 55 parser CI pending, live-feed timestamp acceptance open
 Repository: https://github.com/kymmmylia/Gold-AI
 Current feature branch: `stage-4.30-m5-feed-timestamp-integrity` (stacked on Stage 4.29)
 Stage 4.29 PR #32: https://github.com/kymmmylia/Gold-AI/pull/32 (open/draft at last check)
@@ -137,7 +137,7 @@ The repository is the canonical source of truth; the Word file and All-in-One ZI
 
 You are continuing my existing **Gold AI Android application**. First read `README.md`, `docs/UPGRADE_PROGRESS.md`, `docs/STAGE_CHECKLIST.md`, and `docs/GPT_HANDOVER.md` from the GitHub repository, then verify live branch, PR, commits and GitHub Actions. Work only in https://github.com/kymmmylia/Gold-AI and package `com.goldai.mobile`. Never touch or combine with Gold Quant AI or any other project.
 
-Current baseline in this handover: v0.12.5 / versionCode 54 / Build 54 / Stage 4.29. The latest fully green CI run is 49228303397: 324 tests, signed build, packaging and all three emulator suites passed. The earlier tracker visibility false-negative was fixed by QA harness commit 3dc04f4. Physical-device acceptance is still pending. PR #32 was open/draft at last check; verify its current status and head SHA.
+Continue Stage 4.30 PARTIAL on `stage-4.30-m5-feed-timestamp-integrity` in draft PR #33 stacked on draft #32. Build 55 v0.12.6 (55) follows Build 54 v0.12.5 (54). Read docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md and verify the current head. Run 49262096832 at 87decdd81dfac46d2d6bff72013eb617598c8740 showed an off-grid M5 close. Biquote is a QA candidate only. Check the subsequent strict integer parser CI, monitor persistence, raw XAUS offsets, archive hashes and phone results. Require documented candle-open semantics, fresh metadata and aligned live bars. Never floor, shift or weaken the 30 s or 90 s gates. Keep WAIT on unverified data and hold Stage 4.31.
 
 Keep the app analysis/paper-research only; broker order execution stays disabled. The original separate 28-feature model specification/source is missing from this repository: do not claim parity or import Gold Quant AI code. Preserve all six screens, premium UI, BUY/SELL/WAIT safeguards, score weights/thresholds, live feed integrity, MTF/risk/news gates, journal data and backup schema, package ID, release signing identity and update-in-place compatibility.
 
@@ -190,8 +190,8 @@ Run 49228303397 generated the Word handover from 22 Markdown files and uploaded 
 ## Immediate continuation instructions for the next GPT
 
 1. Read README, UPGRADE_PROGRESS, STAGE_CHECKLIST, this handover and `docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md` first.
-2. Recheck live branch tip, PR #33/#32 and Actions. Current CI evidence is run 49241728231; do not reuse a stale SHA.
-3. Investigate XAUS `/api/v1/chart` `points[].t` semantics and `data_state` freshness. The public docs say Unix seconds and Yahoo Finance proxy, but do not define aligned bar-open semantics. Current parser reads `points[].t` and ignores `data_state`.
+2. Recheck live branch tip, PR #33/#32 and Actions. Historical CI evidence includes run 49241728231; do not reuse a stale SHA.
+3. Investigate XAUS `/api/v1/chart` `points[].t` semantics and `data_state` freshness. The public docs say Unix seconds and Yahoo Finance proxy, but do not define aligned bar-open semantics. The parser now requires fresh `data_state` and validates optional `updated_at`.
 4. Do not floor/shift provider timestamps or relax any integrity/freshness thresholds. If the provider cannot guarantee aligned candle-open timestamps and fresh chart responses, propose a source with a documented OHLC timestamp contract and test it before use.
 5. Keep Stage 4.30 PARTIAL and do not start Stage 4.31 until live-feed acceptance is resolved. Preserve analysis-only mode, broker execution disabled, signing identity, package ID and all manual journal/tracker data.
 6. After resolving the feed, update all canonical docs, regenerate Word/source/All-in-One packages, verify checksums, and ask the user to install Build 55 for physical-device acceptance. Do not merge PRs or publish without explicit user approval.
@@ -204,3 +204,12 @@ Run 49228303397 generated the Word handover from 22 Markdown files and uploaded 
 - The monitor smoke scroll-back assertion was also corrected to require both `Enable monitoring` and `30 min • Saver` before tapping. Previous monitor job failure was a QA scroll-position IndexError, not a product crash.
 - Next CI must confirm chart candles load and M5 close timestamp is available. If it remains off the 300-second boundary, keep WAIT and verify provider timestamp semantics. Do not round or shift timestamps.
 - Stage 4.30 remains PARTIAL; do not start Stage 4.31 until live-feed acceptance and M5 timestamp alignment are verified. Build 55 physical-phone acceptance and Stage 4.29 Build 54 phone closeout remain separate pending items.
+
+
+## Stage 4.30 • 14 December 2026 • Build 55 PARTIAL
+
+[Run 49259470798](https://github.com/kymmmylia/Gold-AI/actions/runs/49259470798) passed monitor enable and restart persistence (ON • 30 MIN). Chart capture lost ADB. [Run 49262096832](https://github.com/kymmmylia/Gold-AI/actions/runs/49262096832) on `87decdd81dfac46d2d6bff72013eb617598c8740` passed 342 tests with zero failures, errors or skips, debug and signed builds, package/version, certificate, zipalign, emulator install-over, navigation and chart. The monitor return swipe lost ADB (exit 255). The isolated rerun was cancelled. [Run 49264811206](https://github.com/kymmmylia/Gold-AI/actions/runs/49264811206) at 03e776b129bd4f4dd15b1635e100d8323b85788d introduced serial emulator suites, swipe retry and a Biquote probe. The follow-up keeps swipes within the monitor scroll area and checks reported and observed quote age, explicit isOpen and unrounded bar times. Biquote remains QA only. The chart showed spot 10:18:00Z vs M5 close 10:12:46Z (+314 s) on 14 December. UNVERIFIED was correct. This is a failed feed acceptance check despite passing UI assertions.
+
+The follow-up replaces truncating optLong with positive integer timestamp validation, preserves off-grid seconds, retries the return swipe and records an independent raw M5 sample in build logs. The sample is diagnostic only. Compare its tail offsets, gaps, duplicate and malformed counts with the emulator. A clean sample alone cannot establish candle-open semantics. The [XAUS schema](https://github.com/misix-git/xaus-api/blob/main/openapi.yaml) does not guarantee aligned opens. Require fresh data_state, validate supplied updated_at, keep the 60 s cache, 30 s pre-close and 90 s quote gates. Never normalize timestamps. Keep WAIT for unverified evidence.
+
+The updated workflow uses a tracked-source ZIP and versioned Word file, includes the audit as release notes, tests ZIPs, verifies extracted SHA256SUMS entries and prints final hashes. Local QA covered retry exhaustion/recovery, malformed and duplicate sample rows, workflow syntax and a temporary packaging fixture including corruption detection. New Android CI, actual package verification and separate Build 54 and 55 phone acceptance are pending. No Stage 4.31.

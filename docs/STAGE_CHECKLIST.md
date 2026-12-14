@@ -1,7 +1,7 @@
 # GOLD AI — LIVING STAGE CHECKLIST
 
 Last updated: 14 December 2026
-Current candidate: v0.12.6 / versionCode 55 / Build 55 (signed candidate; automated CI passed; live-feed acceptance open)
+Current candidate: v0.12.6 / versionCode 55 / Build 55 (new parser CI pending; live-feed acceptance open)
 Current stage: 4.30 — M5 Feed Timestamp Integrity (PARTIAL)
 Package: `com.goldai.mobile`
 Repository: https://github.com/kymmmylia/Gold-AI
@@ -222,3 +222,12 @@ The Android CI workflow now generates a fresh Word handover from README, UPGRADE
 - [ ] Complete Build 55 physical-device acceptance and regenerate/verify the final Word/All-in-One package after the latest canonical documentation update.
 
 **Stage 4.30 remains PARTIAL. Do not start Stage 4.31 until live chart feed and M5 timestamp acceptance pass.**
+
+
+## Stage 4.30 • raw timestamps and packaging • PARTIAL
+
+- [x] Run 49259470798 monitor persistence after restart. Chart ADB failure recorded separately.
+- [x] Run 49262096832 build and 342 tests, navigation and chart. Off-grid close 10:12:46Z correctly displayed UNVERIFIED.
+- [ ] Isolated monitor rerun cancelled. Verify monitor persistence and full regression after parser and swipe changes.
+- [ ] Inspect independent M5 sample and all six chart feeds. Establish documented open semantics and fresh aligned live comparison before 4.31.
+- [ ] Verify updated signed Build 55, install-over, extracted checksums and versioned deliverables. Complete Build 54 and Build 55 phone checks separately.

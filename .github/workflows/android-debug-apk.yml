@@ -118,25 +118,29 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/gold-ai-docx-venv"
           "$RUNNER_TEMP/gold-ai-docx-venv/bin/pip" install --disable-pip-version-check python-docx
-          "$RUNNER_TEMP/gold-ai-docx-venv/bin/python" scripts/generate_handover_docx.py --output Gold-AI-Master-Stage-Checklist-and-GPT-Handover.docx
+          "$RUNNER_TEMP/gold-ai-docx-venv/bin/python" scripts/generate_handover_docx.py --output Gold-AI-v0.12.6-Build-55-Master-Checklist-and-Handover.docx
 
       - name: Upload Word master checklist
         uses: actions/upload-artifact@v4
         with:
           name: Gold-AI-master-stage-checklist
-          path: Gold-AI-Master-Stage-Checklist-and-GPT-Handover.docx
+          path: Gold-AI-v0.12.6-Build-55-Master-Checklist-and-Handover.docx
           if-no-files-found: error
           retention-days: 30
+      - name: Observe raw XAUS M5 timing independently of emulator checks
+        run: python3 qa/m5_probe.py
       - name: Package complete source code
         shell: bash
         run: |
-          zip -r Gold-AI-full-source.zip . -x ".git/*" ".gradle/*" "*/build/*"
+          git archive --format=zip -o Gold-AI-v0.12.6-Build-55-Full-Source.zip HEAD
+          unzip -tq Gold-AI-v0.12.6-Build-55-Full-Source.zip
+          unzip -tq Gold-AI-v0.12.6-Build-55-Master-Checklist-and-Handover.docx
 
       - name: Upload full source ZIP
         uses: actions/upload-artifact@v4
         with:
           name: Gold-AI-v0.12.6-Build-55-full-source
-          path: Gold-AI-full-source.zip
+          path: Gold-AI-v0.12.6-Build-55-Full-Source.zip
           if-no-files-found: error
           retention-days: 30
 
@@ -147,9 +151,10 @@ jobs:
           mkdir -p delivery/docs
           cp app/build/outputs/apk/release/app-release.apk delivery/Gold-AI-v0.12.6-Build-55.apk
           cp app/build/outputs/apk/debug/app-debug.apk delivery/Gold-AI-v0.12.6-Build-55-debug.apk
-          cp Gold-AI-full-source.zip delivery/Gold-AI-v0.12.6-Build-55-Full-Source.zip
-          cp Gold-AI-Master-Stage-Checklist-and-GPT-Handover.docx delivery/
+          cp Gold-AI-v0.12.6-Build-55-Full-Source.zip delivery/Gold-AI-v0.12.6-Build-55-Full-Source.zip
+          cp Gold-AI-v0.12.6-Build-55-Master-Checklist-and-Handover.docx delivery/
           cp README.md delivery/
+          cp docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md delivery/Gold-AI-v0.12.6-Build-55-Release-Notes.md
           cp docs/UPGRADE_PROGRESS.md docs/STAGE_CHECKLIST.md docs/GPT_HANDOVER.md delivery/docs/
           find docs -maxdepth 1 -type f -name 'STAGE_*.md' ! -name 'STAGE_CHECKLIST.md' -exec cp {} delivery/docs/ \;
           cat > delivery/BUILD-INFO.txt <<EOF
@@ -165,10 +170,15 @@ jobs:
           Commit: ${GITHUB_SHA}
           Workflow run: ${GITHUB_RUN_ID} (attempt ${GITHUB_RUN_ATTEMPT})
           Included handover: README, UPGRADE_PROGRESS, STAGE_CHECKLIST, GPT_HANDOVER and stage audit Markdown files
-          Included Word document: Gold-AI-Master-Stage-Checklist-and-GPT-Handover.docx
+          Included Word document: Gold-AI-v0.12.6-Build-55-Master-Checklist-and-Handover.docx
           EOF
           (cd delivery && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
           (cd delivery && zip -9 -r "$GITHUB_WORKSPACE/Gold-AI-v0.12.6-Build-55-ALL-IN-ONE.zip" .)
+          unzip -tq Gold-AI-v0.12.6-Build-55-ALL-IN-ONE.zip
+          check_dir=$(mktemp -d)
+          unzip -q Gold-AI-v0.12.6-Build-55-ALL-IN-ONE.zip -d "$check_dir"
+          (cd "$check_dir" && sha256sum --strict -c SHA256SUMS.txt)
+          sha256sum delivery/Gold-AI-v0.12.6-Build-55*.apk delivery/Gold-AI-v0.12.6-Build-55*.docx delivery/Gold-AI-v0.12.6-Build-55*.zip Gold-AI-v0.12.6-Build-55-ALL-IN-ONE.zip
       - name: Upload all-in-one delivery ZIP
         if: ${{ env.GOLD_AI_KEYSTORE_BASE64 != '' && env.GOLD_AI_KEYSTORE_PASSWORD != '' }}
         uses: actions/upload-artifact@v4

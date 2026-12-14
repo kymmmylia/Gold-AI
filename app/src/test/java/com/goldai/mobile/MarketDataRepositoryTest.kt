@@ -9,6 +9,27 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MarketDataRepositoryTest {
+    @Test
+    fun chartTimePreservesIntegerSecondsIncludingOffGridAndLongValues() {
+        for (time in listOf(1800000000L, 1800000001L, 2400000000L)) {
+            assertEquals(time, MarketDataRepository.chartTimestampSeconds(JSONObject("""{"t":$time}""")))
+        }
+    }
+
+    @Test
+    fun chartTimeRejectsCoercionAndRecoversWithNextValidRow() {
+        for (row in listOf("{}", """{"t":null}""", """{"t":1800000000.5}""",
+            """{"t":"1800000000"}""", """{"t":false}""", """{"t":0}""", """{"t":-1}""")) {
+            try {
+                MarketDataRepository.chartTimestampSeconds(JSONObject(row))
+                throw AssertionError("Unexpectedly accepted $row")
+            } catch (_: IOException) {
+                // A malformed provider time must prevent accepting this response.
+            }
+        }
+        assertEquals(1800000300L, MarketDataRepository.chartTimestampSeconds(JSONObject().put("t", 1800000300)))
+    }
+
     @Test(expected = IOException::class)
     fun emptyValidatedCandleSnapshotIsAFeedFailure() {
         val empty = QuantDataPipeline.prepare(
