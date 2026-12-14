@@ -39,21 +39,57 @@ try:
  adb('logcat','-c')
  launch()
  fields=capture('startup')
- assert any('BUILD 51' in x for x,b in fields)
+ assert any('BUILD 52' in x for x,b in fields)
  sh('dumpsys','gfxinfo',pkg,'reset')
  for i,name in enumerate(['Signals','Live Chart','Tools','Stats','News','Outlook']):
   tap(name,i%2==0)
   fields=capture(name)
-  expected={'Signals':'CURRENT SIGNAL','Live Chart':'CANDLESTICK CHART','Tools':'Gold AI Toolkit','Stats':'Analysis Journal','News':'Market News','Outlook':'XAUUSD (GOLD)'}
+  expected={'Signals':'CURRENT SIGNAL','Live Chart':'PRICE CHART','Tools':'Gold AI Toolkit','Stats':'Analysis Journal','News':'Market News','Outlook':'XAUUSD (GOLD)'}
   assert any(expected[name] in x for x,b in fields),name
   if name=='Signals':
    assert any('7 evidence groups' in x for x,b in fields)
    assert any(re.fullmatch(r'(100|[0-9]{1,2})/100',x) for x,b in fields)
    assert any(x in ('BUY','SELL','WAIT') for x,b in fields)
+  if name=='Live Chart':
+   for attempt in range(3):
+    if any(x=='Full' for x,b in fields): break
+    fields=capture('chartLoad'+str(attempt))
+   if any(x=='Full' for x,b in fields):
+    tap('Full')
+    fields=capture('full')
+    assert any(x=='Exit' for x,b in fields)
+    tap('Line')
+    fields=capture('line')
+    assert any(x.startswith('Line') and ' bars ' in x for x,b in fields)
+    initial=int(next(re.search(r'(\d+) bars',x).group(1) for x,b in fields if ' bars ' in x and x.startswith('Line')))
+    tap('+')
+    fields=capture('zoom')
+    expected_zoom=min(initial,max(12,int(initial/1.5+0.5)))
+    assert any((' '+str(expected_zoom)+' bars ') in x for x,b in fields)
+    tap('Price plot')
+    fields=capture('cursor')
+    assert any('Open UTC' in x and ' H ' in x and ' C ' in x for x,b in fields)
+    x,y,r,t=next(b for label,b in fields if label=='Price plot')
+    sh('input','swipe',x+(r-x)//4,(y+t)//2,x+3*(r-x)//4,(y+t)//2,470)
+    fields=capture('pan')
+    if initial>expected_zoom:
+     assert any('History' in x for x,b in fields)
+    tap('Reset')
+    fields=capture('reset')
+    assert any('Latest' in x for x,b in fields)
+    assert not any('Open UTC' in x for x,b in fields)
+    tap('Candles')
+    fields=capture('candles')
+    assert any(x.startswith('Candles') and ' bars ' in x for x,b in fields)
+    tap('Exit')
+    fields=capture('inline')
+    assert any(x=='Full' for x,b in fields)
+   else:
+    (d/'chart-unverified.txt').write_text('No OHLC feed during interaction window.')
   if name=='Live Chart' and any(x=='M15' for x,b in fields):
    tap('M15')
    fields=capture('M15')
-   assert any('M15' in x and 'CANDLESTICK' in x for x,b in fields)
+   assert any('M15' in x and 'PRICE CHART' in x for x,b in fields)
   if name=='Live Chart':
    for step in range(5):
     if any('M5 close UTC' in x for x,b in fields): break

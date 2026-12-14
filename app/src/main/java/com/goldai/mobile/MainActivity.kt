@@ -1,5 +1,14 @@
 package com.goldai.mobile
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.heightIn
@@ -1370,14 +1379,15 @@ private fun LiveChartScreen(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("$timeframe  •  CANDLESTICK CHART", color = GoldBright, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        Text("$timeframe  •  PRICE CHART", color = GoldBright, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                         Text("FVG / order-block overlays appear only on trusted recent data", color = Muted, fontSize = 8.sp)
                     }
                     StatusTag(candleFreshness.name.replace("_", " "), candleFreshness == CandleFreshness.RECENT)
                     TextButton(onClick = onRefresh) { Icon(Icons.Outlined.Refresh, "Refresh chart", tint = GoldBright) }
                 }
                 when {
-                    candles.isNotEmpty() -> CandleChart(candles, if (overlaysTrusted) zones.activeZones else emptyList())
+                    candles.isNotEmpty() -> InteractiveChart(candles, timeframe, zones.activeZones,
+                        structure.events, overlaysTrusted && structure.isReady, candleFreshness)
                     isLoading -> ChartPlaceholder("Loading $timeframe candles…", loading = true)
                     else -> ChartPlaceholder(error ?: "CHART DATA UNAVAILABLE")
                 }
@@ -1389,9 +1399,9 @@ private fun LiveChartScreen(
                     )
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    MiniMetric("HIGH", candleHigh?.let { price(it) } ?: "—", Modifier.weight(1f))
-                    MiniMetric("LOW", candleLow?.let { price(it) } ?: "—", Modifier.weight(1f))
-                    MiniMetric("CANDLES", candles.size.toString(), Modifier.weight(1f))
+                    MiniMetric("FEED HIGH", candleHigh?.let { price(it) } ?: "—", Modifier.weight(1f))
+                    MiniMetric("FEED LOW", candleLow?.let { price(it) } ?: "—", Modifier.weight(1f))
+                    MiniMetric("FEED BARS", candles.size.toString(), Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -2282,22 +2292,130 @@ private fun SpotOhlcConsistencyCard(
 }
 
 @Composable
-private fun CandleChart(candles: List<PriceCandle>, zones: List<PriceZone>) {
-    val chartWindow = remember(candles) { candles.takeLast(75) }
+private fun InteractiveChart(
+    candles: List<PriceCandle>, timeframe: String, zones: List<PriceZone>,
+    events: List<StructureEvent>, trusted: Boolean, freshness: CandleFreshness
+) {
+    var view by remember(timeframe) { mutableStateOf(ChartViewport()) }
+    var full by remember(timeframe) { mutableStateOf(false) }
+    var line by remember { mutableStateOf(false) }
+    var levels by remember { mutableStateOf(true) }
+    val window = view.window(candles)
+    val selected = window.firstOrNull { it.timestampSeconds == view.cursor }
+    val seconds = MarketTimeframe.fromCode(timeframe)?.intervalSeconds ?: 0L
+    val gaps = remember(window, seconds) { window.zipWithNext().any { (a,b) -> !ChartEvidence.contiguous(a,b,seconds) } }
+    val history = window.last().timestampSeconds != candles.last().timestampSeconds
+    val enabled = trusted && levels && !gaps && !history
+    val content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TabPill(if (full) "Exit" else "Full", full) { full = !full }
+            TabPill("Candles", !line) { line = false }
+            TabPill("Line", line) { line = true }
+            TabPill("+", false) { view = view.transform(candles, 1.5f, if (history) .5f else 1f, 0) }
+            TabPill("−", false) { view = view.transform(candles, 1f / 1.5f, if (history) .5f else 1f, 0) }
+            TabPill("Reset", false) { view = ChartViewport() }
+            TabPill("Levels", levels) { levels = !levels }
+        }
+        val status = when {
+            !levels -> "Levels off"
+            gaps -> "Gap • levels hidden"
+            history -> "Levels hidden"
+            !trusted -> "Levels unverified"
+            else -> "FVG • OB • BOS • CHoCH"
+        }
+        val mode = if (line) "Line" else "Candles"
+        val position = if (history) "History" else "Latest"
+        Text("$mode  •  ${window.size} bars  •  $position  •  $status", color = if (enabled) Teal else GoldBright, fontSize = 10.sp)
+        if (selected != null) {
+            val utc = Instant.ofEpochSecond(selected.timestampSeconds).toString()
+            Text("Open UTC  $utc\nO ${price(selected.open)}   H ${price(selected.high)}   L ${price(selected.low)}   C ${price(selected.close)}",
+                color = White, fontSize = 10.sp, lineHeight = 14.sp)
+        } else {
+            Text("Pinch to zoom • drag sideways • tap a bar for OHLC", color = Muted, fontSize = 10.sp)
+        }
+        val gestures = Modifier
+            .semantics { contentDescription = "Price plot" }
+            .pointerInput(candles, timeframe) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var locked = false
+                    var pinch = false
+                    var fraction = 0f
+                    var scale = 1f
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.changes.any { it.isConsumed }) break
+                        val active = event.changes.filter { it.pressed }
+                        if (active.isEmpty()) {
+                            if (!locked && !pinch && size.width > 0)
+                                view = view.select(candles, down.position.x / size.width)
+                            break
+                        }
+                        if (size.width <= 0) break
+                        if (active.size >= 2) {
+                            pinch = true
+                            locked = true
+                        } else if (!locked) {
+                            val travel = active.first().position - down.position
+                            if (travel.getDistance() < viewConfiguration.touchSlop) continue
+                            if (abs(travel.y) >= abs(travel.x)) break
+                            locked = true
+                        }
+                        if (locked) {
+                            val before = view.window(candles).size
+                            fraction += event.calculatePan().x * before / size.width
+                            val shift = fraction.toInt()
+                            fraction -= shift
+                            scale = (scale * event.calculateZoom()).coerceIn(.25f, 4f)
+                            val anchor = active.map { it.position.x }.average().toFloat() / size.width
+                            val updated = view.transform(candles, scale, anchor, shift)
+                            if (updated.count != before) scale = 1f
+                            view = updated
+                            event.changes.forEach { it.consume() }
+                        }
+                    }
+                }
+            }
+        if (full) {
+            Box(Modifier.fillMaxWidth().weight(1f)) {
+                CandleChart(window, if (enabled) zones else emptyList(), if (enabled) events else emptyList(),
+                    selected, line, seconds, Modifier.fillMaxSize(), gestures)
+            }
+        } else {
+            CandleChart(window, if (enabled) zones else emptyList(), if (enabled) events else emptyList(),
+                selected, line, seconds, Modifier.fillMaxWidth().height(246.dp), gestures)
+        }
+    }
+    if (full) {
+        Dialog(onDismissRequest = { full = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(Modifier.fillMaxSize().background(Background).statusBarsPadding().navigationBarsPadding().padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("XAUUSD  •  $timeframe  •  ${freshness.name.replace('_', ' ')}", color = GoldBright, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                content()
+            }
+        }
+        Spacer(Modifier.height(360.dp))
+    } else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
+}
+
+@Composable
+private fun CandleChart(
+    visible: List<PriceCandle>, zones: List<PriceZone>, events: List<StructureEvent>,
+    selected: PriceCandle?, lineMode: Boolean, seconds: Long, modifier: Modifier, gestures: Modifier
+) {
     Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(246.dp)
+        modifier = modifier
             .background(Color(0xFF06131A), RoundedCornerShape(14.dp))
             .padding(start=5.dp, top=12.dp, end=49.dp, bottom=22.dp)
+            .then(gestures)
     ) {
-        val visible = chartWindow
-        if (visible.isEmpty()) return@Canvas
+        if (visible.isEmpty() || size.width <= 0f || size.height <= 0f) return@Canvas
         val minPrice = visible.minOf { it.low }
         val maxPrice = visible.maxOf { it.high }
         val range = (maxPrice - minPrice).coerceAtLeast(0.01)
         val spacing = size.width / visible.size
-        val bodyWidth = (spacing * 0.56f).coerceAtLeast(2f)
+        val bodyWidth = (spacing * 0.56f).coerceAtLeast(1f)
         val priceHeight = size.height * 0.82f
         val volumeHeight = size.height * 0.14f
         val maxVolume = visible.maxOfOrNull { it.volume }?.coerceAtLeast(1.0) ?: 1.0
@@ -2310,10 +2428,13 @@ private fun CandleChart(candles: List<PriceCandle>, zones: List<PriceZone>) {
         val lastY = y(visible.last().close)
         val time = DateTimeFormatter.ofPattern(if (visible.last().timestampSeconds - visible.first().timestampSeconds >= 345600L) "MMM d" else "HH:mm")
             .withZone(ZoneId.systemDefault())
-        for (tick in 0..3) {
-            val x = size.width * tick / 3f
+        val ticks = minOf(3, visible.lastIndex).coerceAtLeast(1)
+        for (tick in 0..ticks) {
+            if (visible.size == 1 && tick > 0) break
+            val tickIndex = visible.lastIndex * tick / ticks
+            val x = spacing * (tickIndex + .5f)
             drawLine(Border.copy(alpha=.5f), Offset(x,0f), Offset(x,size.height), 1f)
-            val label = time.format(Instant.ofEpochSecond(visible[visible.lastIndex*tick/3].timestampSeconds))
+            val label = time.format(Instant.ofEpochSecond(visible[tickIndex].timestampSeconds))
             canvas.drawText(label, (x-paint.measureText(label)/2).coerceIn(0f, (size.width-paint.measureText(label)).coerceAtLeast(0f)), size.height+14.dp.toPx(), paint)
         }
         for (line in 0..4) {
@@ -2325,19 +2446,14 @@ private fun CandleChart(candles: List<PriceCandle>, zones: List<PriceZone>) {
         drawRect(Teal,Offset(size.width,lastY-7.dp.toPx()),Size(46.dp.toPx(),14.dp.toPx()))
         paint.color = 0xff02161a.toInt()
         canvas.drawText(price(visible.last().close),size.width+3.dp.toPx(),lastY+3.dp.toPx(),paint)
-        val visibleZones = zones.filter { it.isActive && it.upperPrice >= minPrice && it.lowerPrice <= maxPrice }
+        val visibleZones = zones.filter { ChartEvidence.zoneStart(it, visible) != null && it.upperPrice >= minPrice && it.lowerPrice <= maxPrice }
         val chartZones = PriceZoneKind.values().flatMap { kind ->
             visibleZones.filter { it.kind == kind }
                 .sortedByDescending { it.createdTimestampSeconds }
                 .take(2)
         }
         chartZones.forEach { zone ->
-                val foundIndex = visible.indexOfFirst { it.timestampSeconds >= zone.startTimestampSeconds }
-                val startIndex = when {
-                    foundIndex >= 0 -> foundIndex
-                    zone.startTimestampSeconds < visible.first().timestampSeconds -> 0
-                    else -> -1
-                }
+                val startIndex = ChartEvidence.zoneStart(zone, visible) ?: return@forEach
                 if (startIndex >= 0) {
                     val zoneColor = when (zone.kind) {
                         PriceZoneKind.FAIR_VALUE_GAP ->
@@ -2395,18 +2511,55 @@ private fun CandleChart(candles: List<PriceCandle>, zones: List<PriceZone>) {
             val lowY = y(candle.low)
             val openY = y(candle.open)
             val closeY = y(candle.close)
-            drawLine(color, Offset(x, highY), Offset(x, lowY), 1.4f)
-            drawRect(
-                color = color,
-                topLeft = Offset(x - bodyWidth / 2f, minOf(openY, closeY)),
-                size = Size(bodyWidth, maxOf(abs(closeY - openY), 2f))
-            )
+            if (lineMode) {
+                val previous = visible.getOrNull(index - 1)
+                if (previous != null && ChartEvidence.contiguous(previous, candle, seconds)) {
+                    drawLine(Teal, Offset(x - spacing, y(previous.close)), Offset(x, closeY), 1.6.dp.toPx())
+                } else drawCircle(Teal, 1.8.dp.toPx(), Offset(x, closeY))
+            } else {
+                drawLine(color, Offset(x, highY), Offset(x, lowY), 1.4f)
+                drawRect(
+                    color = color,
+                    topLeft = Offset(x - bodyWidth / 2f, minOf(openY, closeY)),
+                    size = Size(bodyWidth, maxOf(abs(closeY - openY), 2f))
+                )
+            }
             val volumeBar = (candle.volume / maxVolume).toFloat() * volumeHeight
             drawRect(
                 color = color.copy(alpha = 0.38f),
                 topLeft = Offset(x - bodyWidth / 2f, size.height - volumeBar),
                 size = Size(bodyWidth, volumeBar)
             )
+        }
+        // Draw only confirmed breaks on the matching candle, never on an earlier swing.
+        val labels = mutableListOf<Offset>()
+        paint.color = 0xfff6d590.toInt()
+        if (priceHeight > 28.dp.toPx()) events.asReversed().forEach { event ->
+            if (labels.size >= 3 || event.type == StructureEventType.INITIAL_BREAK ||
+                !event.level.isFinite() || event.level !in minPrice..maxPrice) return@forEach
+            val i = visible.indexOfFirst { it.timestampSeconds == event.candleTimestampSeconds }
+            if (i < 0) return@forEach
+            val label = if (event.type == StructureEventType.BOS) "BOS" else "CHoCH"
+            val x = (i + .5f) * spacing
+            val levelY = y(event.level)
+            val labelX = (x - paint.measureText(label) / 2).coerceIn(0f, (size.width - paint.measureText(label)).coerceAtLeast(0f))
+            val labelY = (levelY - 7.dp.toPx()).coerceIn(12.dp.toPx(), priceHeight - 4.dp.toPx())
+            if (labels.any { abs(it.x-labelX) < 40.dp.toPx() && abs(it.y-labelY) < 15.dp.toPx() }) return@forEach
+            labels.add(Offset(labelX,labelY))
+            drawCircle(GoldBright, 2.dp.toPx(), Offset(x, levelY))
+            drawRect(Background.copy(alpha=.92f), Offset(labelX,labelY-10.dp.toPx()), Size(paint.measureText(label),13.dp.toPx()))
+            canvas.drawText(label,labelX,labelY,paint)
+        }
+        if (selected != null) {
+            val i = visible.indexOfFirst { it.timestampSeconds == selected.timestampSeconds }
+            if (i >= 0) {
+                val x = (i + .5f) * spacing
+                val cursorY = y(selected.close)
+                drawLine(White.copy(alpha=.78f), Offset(x,0f), Offset(x,size.height), 1.dp.toPx())
+                drawLine(White.copy(alpha=.78f), Offset(0f,cursorY), Offset(size.width,cursorY), 1.dp.toPx())
+                drawCircle(Background, 5.dp.toPx(), Offset(x,cursorY))
+                drawCircle(GoldBright, 3.dp.toPx(), Offset(x,cursorY))
+            }
         }
     }
 }

@@ -11,6 +11,10 @@ Require a price timestamp, reject future and regressing quotes, mark failed refr
 Actions 49191606103 at c73ff03 passed regression and 49 → 50 smoke after emulator disconnect and job retry. Delivery hashes checked. Paired captures showed 324s skew and a stale quote on retry. Physical device, sustained feed and session-transition monitoring remain for Stage 5.
 ## Stage 4.26 • 0.12.2 Build 51
 See STAGE_4_26_SIGNAL_AUDIT.md. Correct OHLC trend scoring and M5 open/close comparison. Validate component totals, required rows, risk geometry, news, costs and regime before publishing. Preserve raw feed conflicts, combine hourly anomaly evidence, distinguish limited baselines and suppress untrusted zone overlays.
-The original 28-feature model specification and source remain missing as documented in README. Do not claim model parity or import from another project. Check this commit's Actions regression, signed 50 → 51 smoke, source and hashes. Physical phone and long-duration verification remain open.
+The original 28-feature model specification and source remain missing as documented in README. Do not claim model parity or import from another project. Actions 49198470704 at 4827083 passed 304 tests and signed 50 → 51 smoke. Package, source and hashes verified. Physical phone and long-duration verification remain open.
+## Stage 4.27 • 0.12.3 Build 52
+Live Chart supports horizontal drag, pinch and button zoom, fullscreen, line/candle modes and tap crosshair with UTC open and OHLC. Reset returns to the latest 75 bars. The chart follows the newest completed bar until panned away. It retains a timestamp anchor while browsing older data. Timeframe changes reset the viewport. The axis uses device time.
+Levels shows active FVG and order blocks from their confirmation bar, plus up to three confirmed BOS/CHoCH markers. Hide projections for historical windows, gaps and untrusted data. Never join closes across gaps. Calculation, signing and local storage policies unchanged.
+Check Build 52 regression, upgrade smoke from 51 and actual interaction captures, including whether a live feed was available. Two-finger touch, physical-device acceptance and prolonged monitoring remain open.
 ## Next
-4.27 interactive chart, then 4.28–4.33, Stage 5 audit and Stage 6 release. Keep com.goldai.mobile analysis only.
+4.28 opt-in Android background monitoring, then 4.29–4.33, Stage 5 audit and Stage 6 release. Keep com.goldai.mobile analysis only. Original 28-feature model equivalence remains unverified.
