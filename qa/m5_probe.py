@@ -1,30 +1,97 @@
-"""One independent QA sample. Never used as app input or proof of candle semantics."""
+"""Observe XAUS timestamps without changing candles or asserting provider semantics."""
 import json
+import sys
 import time
+from datetime import datetime, timezone
+from pathlib import Path
 from urllib.request import urlopen
 
+URL = "https://xaus.com/api/v1/chart?symbol=xau&range=5d&interval=5m"
 
-def summarize(payload):
+
+def utc(epoch):
+    return datetime.fromtimestamp(epoch, timezone.utc).isoformat()
+
+
+def timestamps(payload):
     points = payload["points"]
     if not isinstance(points, list) or not points:
         raise ValueError("Missing M5 rows")
     raw = [p.get("t") if isinstance(p, dict) else None for p in points]
-    valid = [t for t in raw if type(t) is int and t > 0]
-    if not valid:
-        raise ValueError("No integer timestamps")
-    return dict(status=(payload.get("data_state") or {}).get("status"),
-                updated_at=payload.get("updated_at"), rows=len(raw),
-                malformed=len(raw)-len(valid), duplicates=len(valid)-len(set(valid)),
-                off_grid=sum(t % 300 != 0 for t in valid),
-                non_300_steps=sum(b-a != 300 for a, b in zip(valid, valid[1:])),
-                tail_seconds=valid[-8:], tail_offsets=[t % 300 for t in valid[-8:]])
+    if any(type(t) is not int or t <= 0 for t in raw):
+        raise ValueError("Malformed timestamp; no substitute tail")
+    return raw
+
+
+def summarize(payload, observed=None):
+    raw = timestamps(payload)
+    steps = [(a, b) for a, b in zip(raw, raw[1:]) if b-a != 300]
+    state = payload.get("data_state") or {}
+    return dict(status=state.get("status"), updated_at=payload.get("updated_at"),
+                rows=len(raw), malformed=0, duplicates=len(raw)-len(set(raw)),
+                out_of_order=sum(b < a for a, b in steps),
+                off_grid=sum(t % 300 != 0 for t in raw),
+                non_300_steps=len(steps),
+                irregular_steps=[dict(left=utc(a), right=utc(b), delta=b-a)
+                                 for a, b in steps[-12:]],
+                tail_seconds=raw[-8:], tail_offsets=[t % 300 for t in raw[-8:]],
+                tail_utc=utc(raw[-1]), observed_utc=utc(observed) if observed else None,
+                tail_age_seconds=observed-raw[-1] if observed else None)
+
+
+def compare(first, second):
+    """Only report a missing point if its exact time is inside the second range."""
+    a, b = timestamps(first), timestamps(second)
+    for data, rows in ((first, a), (second, b)):
+        if ((data.get("data_state") or {}).get("status") != "fresh"
+                or any(y <= x for x, y in zip(rows, rows[1:]))):
+            return {"observation": "INCONCLUSIVE"}
+    last = a[-1]
+    if last < b[0] or last > b[-1]:
+        result = "OUTSIDE_LATER_RANGE"
+    elif last == b[-1]:
+        result = "SAME_TAIL"
+    elif last in b:
+        result = "RETAINED_IN_HISTORY"
+    else:
+        result = "ABSENT_INSIDE_LATER_RANGE"
+    return dict(observation=result, first_tail_utc=utc(last), advance=b[-1]-last,
+                earlier_neighbor_retained=len(a) > 1 and a[-2] in b,
+                earlier_neighbor_next_utc=(utc(b[b.index(a[-2])+1])
+                    if len(a) > 1 and a[-2] in b[:-1] else None))
+
+
+def fetch():
+    with urlopen(URL, timeout=15) as response:
+        return json.load(response)
+
+
+def observe(count=3):
+    samples, comparisons, history = [], [], []
+    for index in range(count):
+        if index:
+            time.sleep(165)
+        try:
+            payload = fetch()
+            sample = summarize(payload, int(time.time()))
+            for earlier_index, earlier in history:
+                comparisons.append(dict(before=earlier_index, after=index,
+                                        **compare(earlier, payload)))
+            history.append((index, payload))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError) as error:
+            sample = dict(error=type(error).__name__, observed_utc=utc(time.time()))
+        samples.append(sample)
+        print("Independent XAUS M5 sample", index, json.dumps(sample), flush=True)
+    return dict(samples=samples, comparisons=comparisons,
+                scope="Raw timestamp observations only. No candle-open or session guarantee.")
 
 
 if __name__ == "__main__":
-    url = "https://xaus.com/api/v1/chart?symbol=xau&range=5d&interval=5m"
-    try:
-        with urlopen(url, timeout=15) as response:
-            sample = summarize(json.load(response))
-        print("Independent XAUS M5 sample", int(time.time()), json.dumps(sample))
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
-        print("::warning::Independent M5 sample unavailable: " + type(error).__name__)
+    if "--series" in sys.argv:
+        report = observe()
+        path = Path("results/xaus-m5-series.json")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        print("XAUS comparisons", json.dumps(report["comparisons"]))
+    else:
+        observe(1)
