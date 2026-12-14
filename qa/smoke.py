@@ -60,7 +60,7 @@ try:
  adb('logcat','-c')
  launch()
  fields=capture('startup')
- assert any('BUILD 54' in x for x,b in fields)
+ assert any('BUILD 55' in x for x,b in fields)
  sh('dumpsys','gfxinfo',pkg,'reset')
  expected={'Signals':'CURRENT SIGNAL','Live Chart':'PRICE CHART','Tools':'Gold AI Toolkit','Stats':'Analysis Journal','News':'Market News','Outlook':'XAUUSD (GOLD)'}
  if suite in ('all','chart'):
