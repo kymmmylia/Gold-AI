@@ -169,7 +169,7 @@ internal object SignalOutcomePolicy {
         if (record.id.isBlank() || record.timeframe != "M5") return false
         if (record.side == QualifiedSignalSide.WAIT) return false
         if (record.decisionTimeEpochSeconds <= 0L || record.createdAtEpochSeconds <= 0L) return false
-        if (record.scorePercent !in 0..100 || record.barsHeld !in 0..FORWARD_HORIZON_BARS) return false
+        if (record.scorePercent !in SignalQualificationEngine.QUALIFICATION_THRESHOLD..100 || record.barsHeld !in 0..FORWARD_HORIZON_BARS) return false
         if (!listOf(record.entryPrice, record.stopLoss, record.takeProfit, record.riskReward).all { it.isFinite() && it > 0.0 }) return false
         val plan = RiskPlanValidationPolicy.assess(
             record.side, record.entryPrice, record.stopLoss, record.takeProfit, record.riskReward
