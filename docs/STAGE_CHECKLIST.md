@@ -1,7 +1,7 @@
 # GOLD AI — LIVING STAGE CHECKLIST
 
 Last updated: 14 December 2026
-Current candidate: v0.12.6 / versionCode 55 / Build 55 (new parser CI pending; live-feed acceptance open)
+Current candidate: v0.12.6 / versionCode 55 / Build 55 (CI 49265128744 green; live-feed acceptance failed)
 Current stage: 4.30 — M5 Feed Timestamp Integrity (PARTIAL)
 Package: `com.goldai.mobile`
 Repository: https://github.com/kymmmylia/Gold-AI
@@ -231,3 +231,12 @@ The Android CI workflow now generates a fresh Word handover from README, UPGRADE
 - [ ] Isolated monitor rerun cancelled. Verify monitor persistence and full regression after parser and swipe changes.
 - [ ] Inspect independent M5 sample and all six chart feeds. Establish documented open semantics and fresh aligned live comparison before 4.31.
 - [ ] Verify updated signed Build 55, install-over, extracted checksums and versioned deliverables. Complete Build 54 and Build 55 phone checks separately.
+
+
+## Verified 14 December 2026 • 4.30 PARTIAL • supersedes earlier pending CI entries
+
+- [x] [49265128744](https://github.com/kymmmylia/Gold-AI/actions/runs/49265128744) • 23bb888243dd3068a65f7eaa29ae764f86c88d85 • 344 tests, debug and signed builds, package, certificate and zipalign.
+- [x] Emulator install-over, navigation, monitor persistence and Live Chart. All 29 manifest entries and ZIP integrity passed.
+- [x] Raw XAUS off-grid tail confirmed (127 s). UNVERIFIED and WAIT confirmed.
+- [ ] Live acceptance failed. Verify aligned candle-open semantics and fresh spot comparison. One passing Biquote probe is insufficient.
+- [ ] Separate Build 54 and 55 phone checks. Refresh portable files upon next signed build. Stage 4.31 remains pending.

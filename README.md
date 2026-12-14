@@ -4,7 +4,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Last signed release baseline: `0.12.5` (versionCode 54) — Stage 4.29. Stage 4.30 signed candidate: `0.12.6` (versionCode 55); timestamp parser regression and live acceptance pending. See the [Stage 4.30 audit](docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md).
+- Last signed release baseline: `0.12.5` (versionCode 54) — Stage 4.29. Stage 4.30 signed candidate: `0.12.6` (versionCode 55); 344 tests and all emulator suites passed. Live acceptance failed. See the [Stage 4.30 audit](docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md).
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
@@ -496,3 +496,6 @@ The post-sync chart smoke attempt exposed a QA harness scroll-limit issue: the s
 ## Stage 4.30 follow-up • PARTIAL
 
 Build 55 now rejects fractional chart timestamps before conversion. Run 49262096832 observed an off-grid M5 close and UNVERIFIED. Keep WAIT pending a verified provider contract and live acceptance. See the audit for test and device status.
+
+
+[Verified Build 55 CI](https://github.com/kymmmylia/Gold-AI/actions/runs/49265128744) passed automated checks. XAUS still returned a final timestamp 127 seconds off-grid. Biquote remains a QA candidate only. Stage 4.30 stays PARTIAL. See the [post-run evidence](docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md).

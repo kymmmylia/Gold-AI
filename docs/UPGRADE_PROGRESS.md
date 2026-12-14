@@ -125,3 +125,24 @@ The follow-up replaces truncating optLong with positive integer timestamp valida
 The updated workflow uses a tracked-source ZIP and versioned Word file, includes the audit as release notes, tests ZIPs, verifies extracted SHA256SUMS entries and prints final hashes. Local QA covered retry exhaustion/recovery, malformed and duplicate sample rows, workflow syntax and a temporary packaging fixture including corruption detection. New Android CI, actual package verification and separate Build 54 and 55 phone acceptance are pending. No Stage 4.31.
 
 Build identity for the cited run: com.goldai.mobile v0.12.6 (55), certificate SHA-256 66405300e8ec94efef82718087d2f2534affb79e8bccbb2521710ee49863099f. The prior workflow generated a manifest but did not check the extracted archive. Do not transfer previous hashes to the new candidate.
+
+
+## Verified Build 55 snapshot • 14 December 2026 • Stage 4.30 PARTIAL
+
+[Run 49265128744](https://github.com/kymmmylia/Gold-AI/actions/runs/49265128744) at `23bb888243dd3068a65f7eaa29ae764f86c88d85` supersedes the cancelled 49264811206. All four jobs passed for com.goldai.mobile v0.12.6 / versionCode 55. 344 tests, zero failures, errors or skips. Debug and signed APK, package, signing identity and zipalign passed. Build 54 → 55 emulator installation, navigation, monitor (ON • 30 MIN persisted after restart) and Live Chart passed. All three archive integrity tests and 29 extracted manifest entries passed. These artifacts include the Markdown and Word snapshot at the tested commit, before this post-run evidence entry.
+
+[Signed APK](https://github.com/kymmmylia/Gold-AI/actions/runs/49265128744/artifacts/16739994277) · [Word](https://github.com/kymmmylia/Gold-AI/actions/runs/49265128744/artifacts/16739264445) · [Source](https://github.com/kymmmylia/Gold-AI/actions/runs/49265128744/artifacts/16740158432) · [All-in-One](https://github.com/kymmmylia/Gold-AI/actions/runs/49265128744/artifacts/16741115163) · [Biquote probe](https://github.com/kymmmylia/Gold-AI/actions/runs/49265128744/artifacts/16740162608)
+
+**Live acceptance failed.** At 10:32:28 UTC, XAUS status fresh, updated_at null or absent. Of 892 rows, zero malformed or duplicate times and one off-grid timestamp, the final point at 10:22:07 UTC (127 s off-grid). Four adjacent deltas differed from 300 s. Chart smoke later showed spot 10:42:00 UTC vs M5 close 10:37:07 UTC, UNVERIFIED. Monitor recorded WAIT. The matching offset does not establish timestamp semantics. Do not adjust timestamps or treat fresh status as proof of a valid bar.
+
+Biquote QA at 10:29:27 UTC passed one snapshot (100 closed bars, last close 10:25 UTC). No production switch. Repeat across rollovers and session changes. Verify documented open/closed semantics, freshness, gaps, coverage for all required timeframes and provider use terms before proposing adoption. Preserve fail-closed gates. Build 54 and 55 physical phone checks remain separate and pending. Do not start 4.31.
+
+SHA-256 from the verified build job (inner files, not GitHub wrappers)
+
+```text
+c69a2869c01f7802f269e702505770be98d985cab0d10200b2c779834afd7535  delivery/Gold-AI-v0.12.6-Build-55-debug.apk
+f2eba65eca528688685abe32e3d6792842ba4dd6d2205aa463594057cd08600f  delivery/Gold-AI-v0.12.6-Build-55.apk
+ce4dad8539fe679edba4fd9a25c188a15b9a2cd8cf2a28d3659d131df784a109  delivery/Gold-AI-v0.12.6-Build-55-Master-Checklist-and-Handover.docx
+fef45abb990c231a070befea1d3f9b162edeeb1dd9fcda8bb8cb309f3fc2e68c  delivery/Gold-AI-v0.12.6-Build-55-Full-Source.zip
+858d87daf41b8126ffe48e8fd19ce86561727df0ec8b87c8e642a5de298d7878  Gold-AI-v0.12.6-Build-55-ALL-IN-ONE.zip
+```
