@@ -355,3 +355,19 @@ The Android CI workflow now generates a fresh Word handover from README, UPGRADE
 Latest PR run [49316176702](https://github.com/kymmmylia/Gold-AI/actions/runs/49316176702): attempt 2 build, monitor and navigation jobs passed; chart smoke retry was in progress at this documentation update. Attempt 1 chart smoke failed only after the emulator became unavailable during the offline-network probe; earlier chart UI assertions had passed. Recheck the final attempt before closing the QA item.
 
 **Do not start Stage 4.31 or merge PR #33.** Stage 4.30 remains PARTIAL until the XAUS/provider data contract, feed acceptance and physical-device gates are resolved.
+
+
+## Stage 4.30-S1 — XAUUSD upstream provider evaluation
+
+- [x] Recheck XAUS public contract: spot cached at edge for 60 seconds; first-party intraday sampled every five minutes; chart OHLCV timestamps/final-point semantics remain unresolved; chart limit 20 requests/min/IP.
+- [x] Review FXCM Java / ForexConnect API: published free options with demo/live credentials, live feed, historical prices, Linux support and 2–3 updates/sec/symbol. Exact retail XAUUSD eligibility for Malaysia remains unconfirmed.
+- [x] Review Twelve Data XAU/USD: commodity data and 1m+ history available; full WebSocket requires Pro; current individual Pro starts at USD 99/month; docs and support FAQ conflict on bid/ask WebSocket payload.
+- [x] Review Markets4you MT5: EAs and mobile real-time quotes are supported; no public retail REST/WebSocket API contract found in reviewed official pages. EA bridge would require always-on terminal/VPS and broker permission.
+- [x] Review OANDA v20 eligibility: v20 account excludes OANDA Global Markets; Malaysia division/API eligibility not established.
+- [x] Record provider comparison and selection gates in docs/STAGE_4_30_S1_PROVIDER_EVALUATION.md.
+- [ ] Obtain written FXCM confirmation of XAUUSD access, timestamps, historical bars, Malaysia account eligibility and private-app server relay terms.
+- [ ] If FXCM cannot meet the contract, obtain Twelve Data clarification of XAU/USD WebSocket bid/ask payload and confirm the plan/cost.
+- [ ] Compare a read-only demo stream against Markets4you MT5 for one active trading session.
+- [ ] User explicitly approves provider choice and any subscription/hosting cost.
+
+S1 status: desk research complete; provider selection and live test pending. No provider switch, backend, Android dependency or APK change. Keep XAUS reference/fallback only, preserve all current integrity gates and WAIT fail-closed. Do not start Stage 4.31.

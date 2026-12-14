@@ -157,3 +157,8 @@ Do not add the SignalR client to the production build or enable it by default un
 - [ ] Android WebSocket-only limitation and REST fallback are tested on real networks.
 - [ ] Existing 30-second and 90-second safeguards and all signal regressions pass.
 - [ ] Physical-phone acceptance passes before production enablement.
+
+
+## Upstream provider evaluation
+
+The Stage 4.30-S1 source-linked comparison is maintained in docs/STAGE_4_30_S1_PROVIDER_EVALUATION.md. Current first no-subscription candidate is FXCM Java/ForexConnect, subject to written confirmation of retail XAUUSD access and Malaysia/private-app terms. Twelve Data is the paid alternative (individual Pro from USD 99/month for full WebSocket; bid/ask WebSocket documentation conflict unresolved). Markets4you MT5 EA bridge is the broker-parity alternative but requires an always-on desktop/VPS. No provider is selected or switched.

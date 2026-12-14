@@ -551,3 +551,8 @@ Evidence-only run [49306797342](https://github.com/kymmmylia/Gold-AI/actions/run
 SignalR is approved for architecture investigation as a downstream push transport, not as a market-data source. The current Android app calls XAUS REST directly; the repository has no backend Hub or SignalR client dependency. XAUS's public documentation states spot is edge-cached for 60 seconds and the first-party intraday series is sampled every five minutes. SignalR over that REST feed would only rebroadcast the same cadence and would not create tick-level data.
 
 Read the [SignalR transport decision](docs/STAGE_4_30_SIGNALR_TRANSPORT_DECISION.md) and [XAUS provider clarification request](docs/XAUS_PROVIDER_CLARIFICATION_REQUEST.md). No server, paid hosting, SignalR Android dependency, provider change or production endpoint is enabled until the upstream feed contract and hosting decision are approved. Keep all current signal-integrity gates and WAIT fail-closed behaviour.
+
+
+## Stage 4.30-S1 — upstream provider evaluation
+
+The provider research pass is recorded in [docs/STAGE_4_30_S1_PROVIDER_EVALUATION.md](docs/STAGE_4_30_S1_PROVIDER_EVALUATION.md). FXCM Java/ForexConnect is the first no-subscription candidate to test with a demo account, subject to written confirmation of Malaysia XAUUSD access, bid/ask timestamps and private-app relay terms. Twelve Data is the paid alternative (full WebSocket currently requires individual Pro from USD 99/month, with a documented bid/ask payload conflict). Markets4you MT5 bridge offers broker parity but requires an always-on desktop/VPS. No provider has been selected or switched; keep XAUS as a reference/fallback only and preserve WAIT fail-closed behaviour.

@@ -372,3 +372,16 @@ Do not add a SignalR Android dependency or deploy a backend until the upstream s
 - `docs/XAUS_PROVIDER_CLARIFICATION_REQUEST.md` (draft only; not sent)
 
 No provider switch, production endpoint, paid hosting, APK dependency, signal threshold change or broker execution was introduced. Preserve all current gates and WAIT fail-closed behaviour. Stage 4.30 remains PARTIAL; Stage 4.31 remains on hold.
+
+
+## 14 December 2026 • Stage 4.30-S1 upstream provider research • SELECTION PENDING
+
+Completed desk research on upstream data choices. See docs/STAGE_4_30_S1_PROVIDER_EVALUATION.md for the full source-linked comparison.
+
+Recommended first candidate: FXCM Java/ForexConnect, because its official market-data pages list free API access with demo/live credentials, Linux support, live feed, historical prices and 2–3 updates per second per symbol. This is not yet approved: FXCM must confirm retail XAUUSD stream access for a Malaysia account, the exact bid/ask/timestamp payload, candle-history availability and permission to relay to the user's private app.
+
+Paid alternative: Twelve Data has XAU/USD commodity data and a WebSocket price stream, but full WebSocket access requires the individual Pro plan currently listed at USD 99/month. Its WebSocket docs show an XAU/USD bid/ask example while its support FAQ says bid/ask/OHLC are not currently available via WebSocket. Obtain written clarification before subscribing.
+
+Broker parity alternative: Markets4you MT5 supports EAs and mobile real-time quotes, but no public retail REST/WebSocket API contract was found in the reviewed official pages. A custom EA bridge would require a continuously running desktop MT5 terminal/VPS and broker permission.
+
+No provider switch, paid subscription, backend deployment, SignalR Android dependency or source-code change was made. XAUS remains reference/fallback only. Keep the 30-second pre-close and 90-second spot freshness gates, all MTF/risk protections and WAIT fail-closed. Stage 4.30 remains PARTIAL; Stage 4.31 stays on hold.

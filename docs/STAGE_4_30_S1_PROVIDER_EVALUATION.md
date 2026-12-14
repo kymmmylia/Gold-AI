@@ -1,0 +1,136 @@
+# Stage 4.30-S1 — XAUUSD upstream provider evaluation
+
+**Review date:** 14 December 2026  
+**Status:** Research pass complete; provider selection and live credential test are still pending.  
+**Product:** Gold AI only — com.goldai.mobile. This is not Gold Quant AI.
+
+## Executive decision
+
+SignalR remains a suitable downstream push transport, but the upstream provider must be solved first. The current XAUS feed is not suitable as the sole real-time trading-analysis source because its documented spot cache and five-minute sampled intraday series do not meet a continuously streaming tick requirement, and the chart feed's M5 timestamp/completion contract remains unresolved.
+
+**Best no-subscription candidate to test first:** FXCM's Java or ForexConnect API using a demo account, subject to written confirmation that XAUUSD streaming and historical candles are enabled for the user's jurisdiction/account and permitted for this private app. FXCM publishes free API options with demo/live credentials and quote rates up to 2–3 updates per second per symbol. This is a candidate, not an approved production provider.
+
+**Best simple vendor-agnostic alternative:** Twelve Data XAU/USD commodity feed. It has a documented WebSocket price stream and intraday candles, but full WebSocket access requires Pro (currently shown at USD 99/month for an individual plan); its public WebSocket documentation and support FAQ conflict on whether bid/ask is available. Do not subscribe until Twelve Data confirms the actual XAU/USD payload and terms.
+
+**Best broker-price parity option:** a read-only Markets4you MT5 Expert Advisor bridge, if Markets4you confirms that this is permitted. It would provide the closest match to the broker's own quotes, but needs an always-on desktop MT5 terminal or VPS; this conflicts with the phone-only / zero-additional-cost goal unless the user already has suitable infrastructure.
+
+No provider switch, paid plan, account creation, backend, or Android code change is authorized by this research note.
+
+## 1. Current XAUS source — retain only as reference/fallback
+
+Official documentation: https://xaus.com/api/
+
+Documented behaviour:
+
+- XAU/USD spot is continuously refreshed but cached at the edge for 60 seconds.
+- The first-party intraday series records one price point every five minutes; it is not OHLC.
+- Chart endpoint returns OHLCV points with Unix-second t, but the public contract does not define the final point's open/close meaning or explicitly guarantee final-candle status.
+- The chart endpoint is rate-limited to 20 requests per minute per IP.
+- XAUS states that its prices are indicative mid-market reference rates, not tradable quotes.
+
+The latest Gold AI evidence run https://github.com/kymmmylia/Gold-AI/actions/runs/49310468777 observed three M5 chart tails 615.78–683.06 seconds old and 110/177/235 seconds off the 300-second grid, even though the responses reported fresh / age zero. Keep the existing 30-second pre-close and 90-second spot freshness safeguards and WAIT fail-closed behaviour. Do not normalize timestamps or synthesize OHLC.
+
+**Decision:** XAUS may remain a separately labelled historical/reference fallback, but it is not accepted as the sole primary real-time XAUUSD source for directional signals.
+
+## 2. FXCM Java / ForexConnect — strongest no-subscription candidate
+
+Official sources:
+- https://www.fxcm.com/markets/algorithmic-trading/market-data/
+- https://www.fxcm.com/au/algorithmic-trading/market-data/
+
+Published details:
+
+- FXCM says its FX/CFD feeds are aggregated in real time to provide the best available bid and offer per symbol.
+- The market-data page describes live streaming through API and historical prices/candles for FX and CFD symbols.
+- Its API comparison lists Java and ForexConnect as free, requiring demo or live credentials, with Windows/macOS/Linux support and up to 2–3 updates per second per symbol. FIX is listed as free only with a 5,000 account balance and supports up to 250 updates per second.
+- XAUUSD appears in FXCM's published instrument coverage for its premium sentiment/volume datasets. The general feed covers CFDs, but this does not by itself prove that the exact XAUUSD symbol is enabled on the retail Java/ForexConnect API for every country/account.
+
+**Advantages:** no separate API subscription is listed for Java/ForexConnect; live bid/offer data is described; a Linux server can host the collector; 2–3 updates/second is sufficient for Gold AI's M1/M5 analysis and smooth quote updates, subject to real-feed tests.
+
+**Unresolved before selection:**
+
+1. Is XAUUSD available through the Java or ForexConnect live quote stream for a Malaysia-registered demo account?
+2. Does the stream provide bid, ask and provider timestamps for every update?
+3. Are historical XAUUSD candles available through the same API, and which timeframes and history depth?
+4. Are the API and feed free for a personal/private Android app, and can a server-side collector relay the data to that same user's device?
+5. Are there any country, account, session, symbol, connection or redistribution restrictions?
+
+**Recommendation:** request written confirmation and then test a demo account. Do not treat the API's published general CFD coverage or the premium XAUUSD list as proof that the retail stream is enabled for this user.
+
+## 3. Twelve Data — technically promising, paid full-stream candidate
+
+Official sources:
+- https://twelvedata.com/markets/300755/commodity/xau-usd
+- https://twelvedata.com/commodities
+- https://twelvedata.com/docs/websocket/websocket-getting-started
+- https://support.twelvedata.com/en/articles/5194610-websocket-faq
+- https://twelvedata.com/pricing
+- https://support.twelvedata.com/en/articles/12520817-forex-api-v2
+
+Published details:
+
+- XAU/USD is listed as a Gold Spot / US Dollar commodity aggregate. Commodity data is shown as real-time, with intraday history from 1 minute to 8 hours and 24/7 availability on the commodity page.
+- The commodity page advertises minutely REST updates and 170 ms average WebSocket streaming latency.
+- WebSocket documentation provides a real-time price event with a Unix timestamp and includes an XAU/USD sample containing price, bid and ask.
+- However, the WebSocket FAQ currently says bid/ask and OHLC are not offered through WebSocket. This is a material documentation conflict; obtain written confirmation of the actual XAU/USD payload before designing the feed adapter.
+- Pricing currently shows Basic at USD 0, Grow starting USD 29/month, and Pro starting USD 99/month. Commodity market data is not included in Basic; it is available from Grow. Full WebSocket access requires at least the individual Pro plan (or business Venture plan); Basic/Grow only have 8 trial WebSocket credits. The Pro 610 tier includes 500 WebSocket credits.
+- Individual plans are for personal/internal use: data must stay with the user or their own company/institution and not be shown outside. A publicly distributed product or data displayed to other users requires a business plan.
+
+**Advantages:** clear XAU/USD commodity listing, 1-minute+ historical candles, a WebSocket price stream, and a single provider for tick-style price events plus candle history.
+
+**Risks:** full WebSocket subscription cost, bid/ask documentation conflict, and the need to confirm whether the commodity WebSocket stream uses the same symbol contract and timestamp semantics as the XAU/USD example. Do not assume the advertised average latency is a guaranteed SLA.
+
+**Recommendation:** keep as the paid fallback candidate only. Do not buy a plan until the user explicitly approves the recurring cost and Twelve Data confirms the XAU/USD bid/ask/timestamp payload.
+
+## 4. Markets4you MT5 bridge — best broker parity, but not phone-only
+
+Official source: https://www.markets4you.com/en/metatrader5-platforms/
+
+The official platform page confirms MT5 real-time mobile quotes and support for Expert Advisors, but the reviewed public pages do not provide a documented retail REST or WebSocket market-data API.
+
+A custom, read-only MT5 Expert Advisor could forward the broker's XAUUSD bid/ask ticks and completed bars to a secure collector. This would likely give the closest match to the broker's own quotes, but it requires an always-on MT5 terminal on a Windows desktop or VPS, a secure authenticated outbound bridge, and written confirmation that this data forwarding is allowed. The mobile MT5 app alone is not a documented API bridge.
+
+**Recommendation:** do not build this path unless the user confirms an always-on PC/VPS is available and Markets4you confirms permission. It is not the default for the phone-only, free-build requirement.
+
+## 5. OANDA — not selected
+
+OANDA documents a streaming price endpoint that sends at most four price updates per second per instrument. However, the v20 API requires a v20 account and its own documentation explicitly excludes OANDA Global Markets accounts. OANDA's Malaysia-facing site markets XAU/USD, but that does not prove that the account available to a Malaysian resident is eligible for the v20 API. Do not build around OANDA without written confirmation of the user's account division and API eligibility.
+
+Sources:
+- https://developer.oanda.com/rest-live-v20/introduction/
+- https://developer.oanda.com/rest-live-v20/pricing-ep/
+- https://www.oanda.com/bvi-my/cfds/instruments/xau-usd/
+
+## 6. Comparison and recommendation
+
+| Candidate | Live XAUUSD stream | Bid/ask certainty | Cost indication | Fit |
+| --- | --- | --- | --- | --- |
+| XAUS | No tick stream documented; spot cached 60 s | Indicative mid only | Free | Reference/fallback only |
+| FXCM Java / ForexConnect | Published live feed; exact retail XAUUSD access must be confirmed | FXCM says best bid/offer; exact XAUUSD retail payload must be tested | API listed free with demo/live credentials | First no-subscription candidate |
+| Twelve Data | WebSocket price stream documented | Conflicting docs; support FAQ says no bid/ask | Full WS Pro from USD 99/month | Paid fallback |
+| Markets4you MT5 EA bridge | Broker MT5 quotes; needs desktop terminal/VPS | Broker quote, if confirmed | No API price established; VPS may cost | Best broker parity, not phone-only |
+| OANDA v20 | Streaming API documented | Account/instrument-specific | API account required | Eligibility uncertain for Malaysia |
+
+**Recommended next action:** request FXCM confirmation first, then run a read-only demo-feed test. Compare its XAUUSD timestamps and prices against the user's Markets4you MT5 quote for at least one full active trading session. Keep both feeds labelled separately; never blend their OHLC or silently switch signal inputs.
+
+If FXCM cannot provide the exact XAUUSD retail stream or terms, ask Twelve Data to resolve its bid/ask WebSocket documentation conflict and obtain the exact personal plan cost before considering it.
+
+## 7. S1 exit criteria
+
+- [ ] Provider confirms Malaysia account eligibility and XAUUSD symbol access.
+- [ ] Written confirmation of bid/ask or mid-only payload, provider timestamp meaning, update cadence and connection/session behaviour.
+- [ ] Written confirmation of API terms for private app use and server-side relay to the user's own device.
+- [ ] Historical OHLC availability, timeframe support, bar timestamp meaning and forming/final candle semantics verified.
+- [ ] API rate limits, connection limits, outage/reconnect rules and any recurring fees recorded.
+- [ ] Live demo test compares provider ticks against Markets4you MT5 without merging prices.
+- [ ] Provider selection and any subscription/hosting cost explicitly approved by the user.
+
+**No production provider switch until all relevant checks pass and the user explicitly approves.** Stage 4.30 remains PARTIAL. Stage 4.31 remains on hold.
+
+## 8. Implementation guardrails
+
+After S1 is approved, S2 may implement an isolated ASP.NET Core collector and typed SignalR Hub using deterministic fake-provider tests first. Do not enable a real upstream adapter until credentials and permission exist. The collector must preserve provider timestamp, server receipt timestamp, sequence, source identity, quote type and candle completion state.
+
+The Android client must remain analysis-only, use the existing canonical market-data and signal-integrity pipeline, and keep the 30-second pre-close / 90-second spot freshness safeguards. A healthy SignalR socket carrying stale upstream data must still display UNVERIFIED and keep BUY/SELL withdrawn to WAIT.
+
+No broker order endpoints, order execution, invented ticks, synthetic OHLC, timestamp rounding or provider mixing are permitted.

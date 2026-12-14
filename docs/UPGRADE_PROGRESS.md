@@ -334,3 +334,16 @@ Prepared `docs/XAUS_PROVIDER_CLARIFICATION_REQUEST.md` with questions about cand
 No SignalR dependency, backend, provider switch, paid service, APK change or trading execution was introduced. Keep current 30-second pre-close and 90-second spot freshness gates and WAIT fail-closed behaviour. Stage 4.30 remains PARTIAL; Stage 4.31 stays on hold.
 
 Latest PR run [49316176702](https://github.com/kymmmylia/Gold-AI/actions/runs/49316176702) attempt 2: build, monitor and navigation passed; chart retry was still running after attempt 1 lost its emulator during the offline-network probe. Recheck the final chart attempt.
+
+
+## 2026-12-14 — Stage 4.30-S1 XAUUSD upstream provider evaluation • RESEARCH COMPLETE / SELECTION PENDING
+
+Completed a public-documentation review of XAUS, FXCM, Twelve Data, Markets4you MT5 and OANDA. Full findings and sources are in docs/STAGE_4_30_S1_PROVIDER_EVALUATION.md.
+
+- XAUS: spot edge cache 60 s, first-party intraday sample every 5 min, indicative mid reference only, chart M5 tail contract still unverified. Retain as reference/fallback, not the sole real-time directional feed.
+- FXCM Java/ForexConnect: promising no-subscription candidate; official market-data page lists live feeds, historical prices, demo/live credentials, Linux support and 2–3 updates/sec/symbol. Exact retail XAUUSD access and Malaysia/private-app relay terms still require written confirmation.
+- Twelve Data: XAU/USD commodity, 1m+ candle history and WebSocket price stream; full WebSocket requires Pro individual plan (currently USD 99/month). Docs show an XAU/USD bid/ask example, but current FAQ says bid/ask/OHLC are not available via WebSocket. Clarification required before subscription.
+- Markets4you: MT5 supports EAs and mobile real-time quotes, but no public retail REST/WebSocket API contract was found in reviewed official pages. A custom EA bridge would require an always-on desktop/VPS and broker permission.
+- OANDA: v20 streaming exists but v20 account eligibility excludes OANDA Global Markets; Malaysia account division/API access remains uncertain.
+
+Recommendation is to test FXCM Java/ForexConnect with a demo account first, subject to written XAUUSD/API eligibility confirmation, and compare against Markets4you MT5 without mixing provider prices. No provider was selected or switched. No credentials, subscription, backend, SignalR client or Android code was added. Stage 4.30 remains PARTIAL and Stage 4.31 remains on hold.
