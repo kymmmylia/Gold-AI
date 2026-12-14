@@ -48,7 +48,13 @@ try:
   assert any(expected[name] in x for x,b in fields),name
   if name=='Outlook':
    assert any('MARKET INTELLIGENCE' in x for x,b in fields)
+   for scroll_step in range(4):
+    if any('PRIMARY REASON' in x for x,b in fields): break
+    swipe()
+    fields=capture('outlook-intelligence-'+str(scroll_step))
    assert any('PRIMARY REASON' in x for x,b in fields)
+   for metric in ('SESSION','SPOT','M5 OHLC','MTF','REGIME','DECISION'):
+    assert any(x==metric for x,b in fields),metric
   if name=='Signals':
    assert any('7 evidence groups' in x for x,b in fields)
    assert any(re.fullmatch(r'(100|[0-9]{1,2})/100',x) for x,b in fields)
