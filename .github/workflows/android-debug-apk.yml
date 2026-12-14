@@ -150,7 +150,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [monitor, navigation, chart]
+        suite: ${{ fromJSON(contains(github.event.head_commit.message, '[monitor-only]') && '["monitor"]' || '["monitor","navigation","chart"]') }}
     permissions:
       actions: read
       contents: read

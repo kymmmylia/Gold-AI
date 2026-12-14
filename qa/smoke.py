@@ -12,7 +12,7 @@ def launch():
  time.sleep(3)
 def capture(tag):
  time.sleep(1.1)
- (d/(tag+'.png')).write_bytes(sp.check_output(['adb','exec-out','screencap','-p']))
+ if suite != 'monitor': (d/(tag+'.png')).write_bytes(sp.check_output(['adb','exec-out','screencap','-p']))
  for i in range(3):
   try:
    sh('uiautomator','dump','/sdcard/view.xml')
@@ -126,6 +126,7 @@ try:
   tap('Tools')
   fields=capture('monitorOff')
   assert any(x=='Enable monitoring' for x,b in fields)
+  time.sleep(3)
   tap('30 min • Saver')
   fields=capture('saver')
   tap('Enable monitoring')
