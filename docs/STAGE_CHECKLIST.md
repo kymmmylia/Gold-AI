@@ -247,8 +247,18 @@ The Android CI workflow now generates a fresh Word handover from README, UPGRADE
 - [x] Two independent Biquote snapshots returned fresh XAUUSD ticks from ScoreCM.com and 100 closed M5 bars each.
 - [x] Both snapshots passed closed-bar UTC alignment, uniqueness, OHLC validity and recent-30-bar continuity checks.
 - [x] XAUS raw M5 sample and emulator comparison still fail the timestamp-integrity acceptance gate; Gold AI correctly remains UNVERIFIED / WAIT.
-- [ ] Verify Biquote forming-bar timestamps and strict isOpen semantics across an actual M5 rollover.
+- [x] Verify Biquote forming-bar timestamps and strict isOpen semantics across an actual M5 rollover.
 - [ ] Compare Biquote and XAUS spot quotes at aligned timestamps; record source, age and percentage difference. Do not invent a price-deviation threshold.
 - [ ] Assess ScoreCM.com versus Market4You price differences and provider terms; do not silently switch production sources.
 - [ ] Obtain explicit user approval before any production data-provider change.
 - [ ] Physical-device acceptance for Build 55 and separate Build 54 closeout remain pending. Stage 4.31 remains blocked.
+
+
+## Stage 4.30 • 14 December 2026 • PARTIAL
+
+- [x] [49269483466](https://github.com/kymmmylia/Gold-AI/actions/runs/49269483466) 344 Android tests and 8 QA tests, signed Build 55, package, signing, zipalign, archives and emulator upgrade, monitor persistence, navigation and chart.
+- [x] [49275158979](https://github.com/kymmmylia/Gold-AI/actions/runs/49275158979) 13 QA tests. Biquote 10:55 and 11:25 UTC rollover observations passed. Three fresh comparison pairs had 14–73 s skew. One stale XAUS quote excluded.
+- [x] Review provider terms and inspect all seven native intervals.
+- [ ] Establish exact-time broker comparison and classify M30/H1/H4/D1 gaps. Validate H1-derived H4 separately.
+- [ ] XAUS live acceptance still fails. Keep WAIT and retain existing provider pending explicit approval.
+- [ ] Build 54 and 55 phone tests. No 4.31 yet.

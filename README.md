@@ -505,3 +505,8 @@ Build 55 now rejects fractional chart timestamps before conversion. Run 49262096
 
 - XAUS M5 timestamps remain untrusted: the raw 892-row sample included one off-grid tail timestamp (127 seconds off the five-minute boundary) and four non-300-second adjacent steps. The app preserves the raw timestamp and blocks directional output.
 - Biquote is a candidate only. Two independent snapshots passed basic tick/OHLC checks, but both were taken before the next M5 rollover. Its documented XAUUSD tick source is ScoreCM.com, not Market4You. A two-snapshot rollover and same-window XAUS price comparison is now part of QA; no production provider switch is made without evidence and explicit user approval.
+
+
+## Latest Stage 4.30 evidence • PARTIAL • 14 December 2026
+
+[Signed Build 55](https://github.com/kymmmylia/Gold-AI/actions/runs/49269483466/artifacts/16741817290) passed all four CI jobs. XAUS still returned an off-grid M5 tail, so UNVERIFIED / WAIT remains required. [Biquote QA](https://github.com/kymmmylia/Gold-AI/actions/runs/49275158979) confirmed a second M5 rollover. Session gaps, Market4You comparison and phone acceptance remain open. No production provider change. See the [audit](docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md), [checklist](docs/STAGE_CHECKLIST.md), [progress](docs/UPGRADE_PROGRESS.md) and [handover](docs/GPT_HANDOVER.md).

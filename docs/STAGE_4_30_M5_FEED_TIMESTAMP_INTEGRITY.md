@@ -102,3 +102,29 @@ Two independent Biquote QA snapshots were recorded in runs [49264811206](https:/
 The Biquote API reference documents UTC bar-open timestamps and an explicit isOpen flag for the forming candle. Its terms permit use inside an app but describe the feed as indicative, potentially different from a particular market, and without an SLA. Its XAUUSD tick source is ScoreCM.com, not the user's Market4You broker. No production switch is authorized or implemented.
 
 Next QA adds strict validation for every openTime and isOpen value, a second sample just after the next M5 boundary, rollover/isOpen transition checks, and a same-window comparison of Biquote with XAUS spot. The cross-source percentage difference is descriptive only until a defensible acceptance threshold is agreed. Stage 4.30 remains PARTIAL; keep WAIT fail-closed and do not start Stage 4.31.
+
+
+## 14 December 2026 • Two observed M5 rollovers • PARTIAL
+
+[Build 55 run 49269483466](https://github.com/kymmmylia/Gold-AI/actions/runs/49269483466) at `c370f96e4fc02886a6090f2ac041a44b7bacc4cf` passed all four jobs. Gold AI com.goldai.mobile v0.12.6 (versionCode 55) passed 344 Android unit tests (zero skips, failures or errors), 8 Python QA tests, debug and signed release builds, certificate, package/version and zipalign checks. Build 54 → 55 install-over, navigation, Live Chart and background monitor passed on emulators. ON • 30 MIN persisted on restart. All 29 extracted manifest entries and source, Word and delivery archive integrity checks passed. Android can defer scheduled work. Physical Build 54 and 55 checks remain separate and pending.
+
+[Signed APK](https://github.com/kymmmylia/Gold-AI/actions/runs/49269483466/artifacts/16741817290) · [Original Word](https://github.com/kymmmylia/Gold-AI/actions/runs/49269483466/artifacts/16742156776) · [Original source](https://github.com/kymmmylia/Gold-AI/actions/runs/49269483466/artifacts/16741068750) · [Original bundle](https://github.com/kymmmylia/Gold-AI/actions/runs/49269483466/artifacts/16740973853) · [First rollover](https://github.com/kymmmylia/Gold-AI/actions/runs/49269483466/artifacts/16742455849)
+
+**Production XAUS feed acceptance failed.** The independent chart response had one off-grid tail among 897 rows (111 s offset). Chart smoke showed 11:05:30 UTC spot vs 11:00:51 UTC M5 close, UNVERIFIED. Monitor logged WAIT. A later independent response marked fresh had one off-grid tail among 902 rows (190 s offset). No rounding, discarding the tail to promote an earlier bar, or relaxing the 30 s pre-close or 90 s freshness guards.
+
+[Evidence-only run 49275158979](https://github.com/kymmmylia/Gold-AI/actions/runs/49275158979) at `55fedf9835f8e4a9775b0d680307b7e8e0aa7879` passed 13 Python tests. It did not rebuild Android. Strict QA now rejects submicrosecond candle fractions, absent, multiple, future or nonadjacent forming bars in open sessions, and stale or invalid quote pairs. [Second rollover evidence](https://github.com/kymmmylia/Gold-AI/actions/runs/49275158979/artifacts/16745555735).
+
+Biquote M5 passed two individual rollover observations at 10:55 and 11:25 UTC. In each, the forming bar became the latest closed bar and the close advanced 300 s. All four samples had 100 closed bars. These are isolated observations, not a continuous session test. Price differences below are absolute, relative to XAUS. Gaps between quote times limit interpretation.
+
+| Sample UTC | ScoreCM.com via Biquote age (s) | XAUS age (s) | Quote gap (s) | Difference |
+| --- | ---: | ---: | ---: | ---: |
+| 10:53:30 | 2.05 | 33.23 | 30 | 0.017962% |
+| 10:55:15 | 0.79 | 106.49 | — | excluded, stale XAUS |
+| 11:24:43 | 1.13 | 74.68 | 73 | 0.020377% |
+| 11:25:15 | 1.40 | 16.00 | 14 | 0.013915% |
+
+The seven-interval probe observed 100 closed bars and one current forming bar per interval with no duplicate, off-grid, malformed or invalid OHLC rows. Nonstandard steps in the last 30 closed bars were M1/M5/M15 zero, M30/H1/H4 one each and D1 five. Session breaks were not classified. Direct H4 evidence does not validate Gold AI’s existing H1-to-H4 aggregation.
+
+[API reference](https://biquote.io/docs/) and [terms](https://api.biquote.io/terms.html) checked 14 December. In-app display, caching and derived analysis are permitted subject to upstream rights. No raw-feed redistribution or guaranteed tradable prices. Data is indicative without an SLA. No timestamp-matched Market4You bid/ask observations were available. ScoreCM.com cannot establish broker parity. No price-deviation cutoff was inferred.
+
+Next, capture gap endpoints, distinguish provider outages from documented session breaks, check H1 aggregation and repeat at a session transition. Compare synchronized Market4You bid/ask midpoint observations if provided. Keep the production XAUS feed and WAIT safeguards. Obtain explicit approval before any provider change. No Stage 4.31 until live acceptance is resolved.

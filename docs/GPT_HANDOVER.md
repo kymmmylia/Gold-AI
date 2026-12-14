@@ -137,7 +137,7 @@ The repository is the canonical source of truth; the Word file and All-in-One ZI
 
 You are continuing my existing **Gold AI Android application**. First read `README.md`, `docs/UPGRADE_PROGRESS.md`, `docs/STAGE_CHECKLIST.md`, and `docs/GPT_HANDOVER.md` from the GitHub repository, then verify live branch, PR, commits and GitHub Actions. Work only in https://github.com/kymmmylia/Gold-AI and package `com.goldai.mobile`. Never touch or combine with Gold Quant AI or any other project.
 
-Continue Stage 4.30 PARTIAL on `stage-4.30-m5-feed-timestamp-integrity` in draft PR #33 stacked on draft #32. Build 55 v0.12.6 (55) follows Build 54 v0.12.5 (54). Read docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md and verify the current head. Run 49262096832 at 87decdd81dfac46d2d6bff72013eb617598c8740 showed an off-grid M5 close. Biquote is a QA candidate only. Read the verified Build 55 snapshot below. CI 49265128744 passed, but XAUS was 127 s off-grid. Repeat the Biquote QA probe across rollovers and verify provider terms, semantics and timeframe coverage. Phone checks remain pending. Require documented candle-open semantics, fresh metadata and aligned live bars. Never floor, shift or weaken the 30 s or 90 s gates. Keep WAIT on unverified data and hold Stage 4.31.
+Continue Stage 4.30 PARTIAL on `stage-4.30-m5-feed-timestamp-integrity` in draft PR #33 stacked on draft #32. Build 55 v0.12.6 (55) follows Build 54 v0.12.5 (54). Read docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md and verify the current head. Read the latest two-rollover entry below. Build 55 run 49269483466 passed automated checks. XAUS remains off-grid. Run 49275158979 is QA only. Biquote uses ScoreCM.com. Investigate interval gaps and session transitions, H1-derived H4 and synchronized Market4You evidence. Do not change providers without explicit user approval. Build 54 and 55 phone checks remain pending. Require documented candle-open semantics, fresh metadata and aligned live bars. Never floor, shift or weaken the 30 s or 90 s gates. Keep WAIT on unverified data and hold Stage 4.31.
 
 Keep the app analysis/paper-research only; broker order execution stays disabled. The original separate 28-feature model specification/source is missing from this repository: do not claim parity or import Gold Quant AI code. Preserve all six screens, premium UI, BUY/SELL/WAIT safeguards, score weights/thresholds, live feed integrity, MTF/risk/news gates, journal data and backup schema, package ID, release signing identity and update-in-place compatibility.
 
@@ -234,3 +234,31 @@ Biquote QA at 10:29:27 UTC passed one snapshot (100 closed bars, last close 10:2
 - Biquote candidate: two snapshots at 10:27:36Z and 10:29:29Z both passed basic checks (100 closed M5 bars, zero closed-bar off-grid times, duplicates, malformed OHLC rows or recent-30-bar gaps). Tick source was ScoreCM.com. Both snapshots preceded the same 10:30 M5 rollover, so they are not rollover proof. Biquote docs define UTC openTime and isOpen, but terms say data is indicative, may differ from a specific market, and has no SLA. It is not Market4You price parity.
 - Immediate next action: run the expanded QA-only probe that takes one Biquote/XAUS spot pair, waits until just after the next M5 boundary, takes a second pair, verifies bar rollover/isOpen transition, records timestamp-aligned price difference without an invented threshold, and uploads JSON evidence. No production provider switch without repeatable evidence and explicit user approval.
 - Keep Stage 4.30 PARTIAL. Do not start Stage 4.31. Keep analysis-only mode, broker execution disabled, package/signing identity and all manual journal data. Physical Build 54 and Build 55 phone checks remain separate pending items.
+
+
+## 14 December 2026 • Two observed M5 rollovers • PARTIAL
+
+[Build 55 run 49269483466](https://github.com/kymmmylia/Gold-AI/actions/runs/49269483466) at `c370f96e4fc02886a6090f2ac041a44b7bacc4cf` passed all four jobs. Gold AI com.goldai.mobile v0.12.6 (versionCode 55) passed 344 Android unit tests (zero skips, failures or errors), 8 Python QA tests, debug and signed release builds, certificate, package/version and zipalign checks. Build 54 → 55 install-over, navigation, Live Chart and background monitor passed on emulators. ON • 30 MIN persisted on restart. All 29 extracted manifest entries and source, Word and delivery archive integrity checks passed. Android can defer scheduled work. Physical Build 54 and 55 checks remain separate and pending.
+
+[Signed APK](https://github.com/kymmmylia/Gold-AI/actions/runs/49269483466/artifacts/16741817290) · [Original Word](https://github.com/kymmmylia/Gold-AI/actions/runs/49269483466/artifacts/16742156776) · [Original source](https://github.com/kymmmylia/Gold-AI/actions/runs/49269483466/artifacts/16741068750) · [Original bundle](https://github.com/kymmmylia/Gold-AI/actions/runs/49269483466/artifacts/16740973853) · [First rollover](https://github.com/kymmmylia/Gold-AI/actions/runs/49269483466/artifacts/16742455849)
+
+**Production XAUS feed acceptance failed.** The independent chart response had one off-grid tail among 897 rows (111 s offset). Chart smoke showed 11:05:30 UTC spot vs 11:00:51 UTC M5 close, UNVERIFIED. Monitor logged WAIT. A later independent response marked fresh had one off-grid tail among 902 rows (190 s offset). No rounding, discarding the tail to promote an earlier bar, or relaxing the 30 s pre-close or 90 s freshness guards.
+
+[Evidence-only run 49275158979](https://github.com/kymmmylia/Gold-AI/actions/runs/49275158979) at `55fedf9835f8e4a9775b0d680307b7e8e0aa7879` passed 13 Python tests. It did not rebuild Android. Strict QA now rejects submicrosecond candle fractions, absent, multiple, future or nonadjacent forming bars in open sessions, and stale or invalid quote pairs. [Second rollover evidence](https://github.com/kymmmylia/Gold-AI/actions/runs/49275158979/artifacts/16745555735).
+
+Biquote M5 passed two individual rollover observations at 10:55 and 11:25 UTC. In each, the forming bar became the latest closed bar and the close advanced 300 s. All four samples had 100 closed bars. These are isolated observations, not a continuous session test. Price differences below are absolute, relative to XAUS. Gaps between quote times limit interpretation.
+
+| Sample UTC | ScoreCM.com via Biquote age (s) | XAUS age (s) | Quote gap (s) | Difference |
+| --- | ---: | ---: | ---: | ---: |
+| 10:53:30 | 2.05 | 33.23 | 30 | 0.017962% |
+| 10:55:15 | 0.79 | 106.49 | — | excluded, stale XAUS |
+| 11:24:43 | 1.13 | 74.68 | 73 | 0.020377% |
+| 11:25:15 | 1.40 | 16.00 | 14 | 0.013915% |
+
+The seven-interval probe observed 100 closed bars and one current forming bar per interval with no duplicate, off-grid, malformed or invalid OHLC rows. Nonstandard steps in the last 30 closed bars were M1/M5/M15 zero, M30/H1/H4 one each and D1 five. Session breaks were not classified. Direct H4 evidence does not validate Gold AI’s existing H1-to-H4 aggregation.
+
+[API reference](https://biquote.io/docs/) and [terms](https://api.biquote.io/terms.html) checked 14 December. In-app display, caching and derived analysis are permitted subject to upstream rights. No raw-feed redistribution or guaranteed tradable prices. Data is indicative without an SLA. No timestamp-matched Market4You bid/ask observations were available. ScoreCM.com cannot establish broker parity. No price-deviation cutoff was inferred.
+
+Next, capture gap endpoints, distinguish provider outages from documented session breaks, check H1 aggregation and repeat at a session transition. Compare synchronized Market4You bid/ask midpoint observations if provided. Keep the production XAUS feed and WAIT safeguards. Obtain explicit approval before any provider change. No Stage 4.31 until live acceptance is resolved.
+
+For a portable refresh, use the successful refresh-build55 job at the documentation commit. BUILD-INFO distinguishes the tested APK commit from the newer source and documentation snapshot. Match the pinned APK hashes in UPGRADE_PROGRESS. Do not apply this pinned refresh to later Android code.
