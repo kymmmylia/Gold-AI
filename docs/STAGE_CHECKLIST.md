@@ -177,3 +177,15 @@ The Android CI workflow now generates a fresh Word handover from README, UPGRADE
 - [ ] Complete signed Build 55, package/signature/zipalign, Build 54-to-55 install-over and all three emulator suites.
 - [ ] Generate and verify current Word handover, source ZIP and All-in-One ZIP after successful CI.
 - [ ] Keep Stage 4.29 actual-phone acceptance as a separate pending release task.
+
+## Stage 4.30 — Build 55 release metadata correction
+
+- [x] 330 regression tests passed with zero skips, errors or failures in run 49240177738.
+- [x] Debug APK build passed.
+- [x] Signed release APK build passed.
+- [x] Existing signing certificate SHA-256 matched the known Gold AI certificate.
+- [x] zipalign verification passed.
+- [x] Corrected stale package/version assertion from Build 54 / v0.12.5 to Build 55 / v0.12.6.
+- [x] Updated BuildConfig.RELEASE_STAGE to Stage 4.30, emulator smoke assertion to BUILD 55, and the verified Build 54 baseline SHA-256.
+- [ ] Rerun full CI and verify package metadata, Build 54-to-55 install-over and all three emulator suites.
+- [ ] Generate current Word handover, full-source ZIP and All-in-One ZIP only after all release gates pass.
