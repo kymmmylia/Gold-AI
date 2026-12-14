@@ -1,9 +1,9 @@
 # GOLD AI — MASTER GPT HANDOVER
 
 Last verified: 14 December 2026
-Status: Stage 4.30 PARTIAL — v0.12.6 / versionCode 55 / Build 55. Latest PR CI run 49306810427 passed 345 Kotlin tests, 42 Python tests, signed build checks and all three emulator suites. Latest feed QA run 49306797342 passed 42 tests but three XAUS M5 samples remained 641.12–659.54 seconds old and 38/222/74 seconds off-grid; all reported fresh/age 0 with no usable updated_at. Production chart timestamp semantics remain unverified; keep WAIT and do not switch providers.
+Status: Stage 4.30 PARTIAL — v0.12.6 / versionCode 55 / Build 55. Latest PR CI run 49310485840 passed 345 Kotlin tests, signed build checks, Build 54 → 55 install-over and all three emulator suites after an isolated monitor retry. Latest feed QA run 49310468777 passed 42 Python tests but three XAUS M5 tails remained 615.78–683.06 seconds old and 110/177/235 seconds off-grid; all reported fresh/age 0 with no usable updated_at. Production chart timestamp semantics remain unverified; keep WAIT and do not switch providers.
 Repository: https://github.com/kymmmylia/Gold-AI
-Current feature branch: `stage-4.30-m5-feed-timestamp-integrity` (latest branch-sync commit before this evidence/documentation update: `20f0866b253484bc04d251908202bfe6cdbed398`; always recheck live branch head; stacked on Stage 4.29)
+Current feature branch: `stage-4.30-m5-feed-timestamp-integrity` (latest reviewed commit before this documentation refresh: `15f8bc69d2da0522f59e66b6ab8a768a1b58b701`; always recheck live branch head; stacked on Stage 4.29)
 Stage 4.29 PR #32: https://github.com/kymmmylia/Gold-AI/pull/32 (open/draft at last check)
 Stage 4.30 PR #33: https://github.com/kymmmylia/Gold-AI/pull/33 (open/draft)
 Stage 4.30 base branch: `stage-4.29-persistent-signal-outcome-tracking`
@@ -358,3 +358,74 @@ Evidence-only run [49293935091](https://github.com/kymmmylia/Gold-AI/actions/run
 - [PR CI run 49306810427](https://github.com/kymmmylia/Gold-AI/actions/runs/49306810427) passed 345 Kotlin tests, 42 Python tests, signed package checks, Build 54 → 55 install-over, and all three emulator suites. The emulator kept WAIT/UNVERIFIED on the off-grid M5 timestamp.
 - Latest artifacts: [signed APK](https://github.com/kymmmylia/Gold-AI/actions/runs/49306810427/artifacts/16762122152), [All-in-One ZIP](https://github.com/kymmmylia/Gold-AI/actions/runs/49306810427/artifacts/16762401998), [full source ZIP](https://github.com/kymmmylia/Gold-AI/actions/runs/49306810427/artifacts/16762548008), [Word handover](https://github.com/kymmmylia/Gold-AI/actions/runs/49306810427/artifacts/16761823349).
 - Physical-device acceptance remains pending separately for Builds 54 and 55. PR #33 remains open/draft; no merge or public release. Stage 4.30 remains PARTIAL; do not start Stage 4.31.
+
+
+## 14 December 2026 • Latest XAUS cross-endpoint evidence and Build 55 verification • Stage 4.30 PARTIAL
+
+### Evidence-only run 49310468777
+
+[Run 49310468777](https://github.com/kymmmylia/Gold-AI/actions/runs/49310468777) passed 42 Python QA tests and uploaded the complete independent evidence bundle.
+
+At 14:34:20 UTC, the cross-endpoint probe recorded:
+
+| Endpoint | Observed data age | Provider-reported age | HTTP Age | Key evidence |
+| --- | ---: | ---: | ---: | --- |
+| Spot | 80.00 s | 37 s | 43 s | `updated_at` age 43.34 s |
+| First-party intraday | 244.24 s | 244 s | 0 s | 12 samples, 9 nonstandard steps, 16 s tail offset |
+| Chart M5 | 683.48 s | 0 s | 20 s | 940 rows, one off-grid tail (177 s), four non-300-second steps |
+
+The intraday series reported `interval_seconds=300`, but it is a sampled price series, not OHLC. The chart M5 tail was 439 seconds older than the intraday tail; the spot quote was 164 seconds newer than the intraday tail. Chart `data_state.status` was `fresh` with age zero, `as_of` was 683.48 seconds old, and `updated_at` was absent. A recent HTTP Date and low HTTP Age do not establish that the underlying candle is current.
+
+Three sequential raw M5 samples remained invalid for live acceptance:
+
+| Sample | Final M5 point UTC | Receipt UTC | Tail age | Offset from 300-second grid |
+| --- | --- | --- | ---: | ---: |
+| 0 | 14:22:57 | 14:34:20 | 683.06 s | 177 s |
+| 1 | 14:26:50 | 14:37:05 | 615.78 s | 110 s |
+| 2 | 14:28:55 | 14:39:51 | 656.53 s | 235 s |
+
+Each response had one off-grid final point, four non-300-second adjacent steps, zero malformed/duplicate/out-of-order timestamps, `data_state.status=fresh`, reported age zero and no usable `updated_at`. Earlier tail timestamps disappeared from later overlapping responses while their preceding aligned bar remained. Do not infer candle-open, candle-close or forming-bar semantics from this behaviour.
+
+### Biquote remains a QA candidate only
+
+The same run observed a Biquote M5 rollover: the latest closed bar was 261.16 seconds old before rollover and 19.65 seconds old after rollover. Both snapshots contained 100 closed bars, one forming bar, no off-grid open times, malformed OHLC, duplicate open times or gaps in the latest 30 closed bars. The prior forming bar became the latest closed bar after the five-minute transition.
+
+The two XAUS comparisons had quote-time gaps of 80 and 77 seconds and absolute price differences of 0.10014% and 0.046383%. They are descriptive only, not synchronized Market4You bid/ask comparisons. Biquote identifies ScoreCM.com as its tick source, has mixed OHLC provenance and no SLA. It does not establish Market4You parity. No production provider switch is authorized or made.
+
+The interval-gap witness still records a D1 gap from 4 December 00:00 UTC to 6 December 00:00 UTC containing an H4 open at 4 December 16:00 UTC. The cause remains unresolved; do not infer that all such gaps are normal session breaks.
+
+### Latest signed Android verification — run 49310485840
+
+[PR CI run 49310485840](https://github.com/kymmmylia/Gold-AI/actions/runs/49310485840) completed successfully on attempt 2. Attempt 1's monitor smoke lost its disposable emulator during the airplane-mode network probe; the isolated monitor rerun on attempt 2 passed. This was an emulator transport failure, not an application crash.
+
+- 345 Kotlin tests; zero skipped, errors or failures.
+- Debug and signed release APK builds passed.
+- Package identity `com.goldai.mobile`, version `0.12.6`, versionCode `55`.
+- Existing release certificate SHA-256 `66405300e8ec94efef82718087d2f2534affb79e8bccbb2521710ee49863099f` and zipalign checks passed.
+- Build 54 → Build 55 emulator install-over passed.
+- Navigation and Live Chart emulator suites passed, including fullscreen, line/candle switch, zoom, pan, reset, OHLC cursor and timeframe selection.
+- Background monitor passed opt-in at 30 minutes, persistence after restart, switch to 15 minutes, offline and restored-internet event history, stop action and OFF persistence after restart.
+- Live Chart observed spot UTC `14:48:30Z` against M5 close UTC `14:42:59Z` (+331 s). It displayed `UNVERIFIED`; the Signals screen remained `WAIT`. This is correct fail-closed behaviour, not live-feed acceptance.
+- All-in-One ZIP CRC and extracted SHA256SUMS verification passed.
+
+Artifacts from run 49310485840:
+- [Signed Build 55 APK](https://github.com/kymmmylia/Gold-AI/actions/runs/49310485840/artifacts/16762384771)
+- [All-in-One ZIP (pre-refresh documentation snapshot)](https://github.com/kymmmylia/Gold-AI/actions/runs/49310485840/artifacts/16764376335)
+- [Full source ZIP](https://github.com/kymmmylia/Gold-AI/actions/runs/49310485840/artifacts/16763133892)
+- [Word master checklist (pre-refresh documentation snapshot)](https://github.com/kymmmylia/Gold-AI/actions/runs/49310485840/artifacts/16764031643)
+- [Monitor smoke evidence](https://github.com/kymmmylia/Gold-AI/actions/runs/49310485840/artifacts/16764454473)
+- [Chart smoke evidence](https://github.com/kymmmylia/Gold-AI/actions/runs/49310485840/artifacts/16766845309)
+
+PR #33 remains open and draft; its latest CI state is clean. It has not been merged.
+
+### Acceptance decision and next gates
+
+Stage 4.30 remains **PARTIAL**. Do not start Stage 4.31, merge PR #33, switch production providers, normalize or discard raw timestamps, synthesize OHLC, or change the existing 30-second pre-close, 90-second spot freshness, scoring, session or risk thresholds.
+
+Required before Stage 4.30 can close:
+1. Written XAUS clarification of chart `points[].t` semantics, final-point completion state, chart-specific `updated_at`, `data_state` scope and applicable session/gap calendar.
+2. Repeated aligned, fresh OHLC samples across a provider-documented session transition.
+3. Synchronized Market4You bid/ask midpoint observations if available; ScoreCM.com/Biquote comparisons are not a substitute.
+4. Separate actual-phone acceptance of Build 54 and Build 55. Emulator results do not close the physical-device gate.
+
+Keep the live directional signal fail-closed to `WAIT` whenever quote/candle alignment or required timeframe integrity cannot be verified.

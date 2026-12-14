@@ -306,3 +306,16 @@ No provider switch, timestamp normalization, synthetic OHLC, session-policy chan
 The Biquote probe returned PASS_CANDIDATE for its limited rollover tests, but its documented ScoreCM.com source does not establish Market4You parity. No provider switch was made.
 
 [PR CI run 49306810427](https://github.com/kymmmylia/Gold-AI/actions/runs/49306810427) passed 345 Kotlin tests, 42 Python tests, signed Build 55 package/certificate/zipalign checks, Build 54 → 55 emulator install-over and all three emulator suites. The Live Chart emulator retained UNVERIFIED and the Signals screen retained WAIT. The latest signed APK, All-in-One ZIP, full-source ZIP and Word handover were generated and checksum/ZIP-integrity verified. Actual-phone acceptance for Builds 54 and 55 remains pending. Stage 4.30 remains PARTIAL; hold Stage 4.31.
+
+
+## 2026-12-14 — Stage 4.30 latest feed evidence and Build 55 CI retry • PARTIAL
+
+Evidence-only run [49310468777](https://github.com/kymmmylia/Gold-AI/actions/runs/49310468777) passed 42 Python QA tests. The cross-endpoint sample recorded spot age 80.00 s, first-party intraday tail age 244.24 s and chart M5 tail age 683.48 s. The chart tail was 439 s older than the intraday tail. Chart `data_state` said fresh/age 0 while its `as_of` was 683.48 s old and `updated_at` was absent. Three sequential M5 tails were 14:22:57Z, 14:26:50Z and 14:28:55Z; their ages were 683.06 s, 615.78 s and 656.53 s, with grid offsets 177/110/235 s. Every sample had one off-grid tail and four non-300-second adjacent steps. Earlier tail timestamps disappeared inside later overlapping responses while the preceding aligned bar remained.
+
+Biquote passed two limited M5 rollover snapshots (closed-bar age 261.16 s before and 19.65 s after rollover), but its ScoreCM.com tick source and 77–80 s quote-time gaps do not establish Market4You parity. Price differences of 0.10014% and 0.046383% are descriptive only. No production provider switch.
+
+PR CI [49310485840](https://github.com/kymmmylia/Gold-AI/actions/runs/49310485840) passed on attempt 2: 345 Kotlin tests, zero skips/errors/failures, debug and signed builds, package/version/certificate/zipalign checks, Build 54 → 55 emulator install-over, and monitor/navigation/chart suites. The first monitor attempt lost ADB during the airplane-mode probe; the isolated retry passed. Monitor ON 30 MIN persisted after restart, 15 MIN selection worked, offline/restored history was recorded, and stopping the monitor persisted after restart. Chart smoke showed spot 14:48:30Z vs M5 close 14:42:59Z (+331 s), UNVERIFIED; Signals stayed WAIT. This confirms the safety gate, not feed acceptance.
+
+Artifacts: [signed APK](https://github.com/kymmmylia/Gold-AI/actions/runs/49310485840/artifacts/16762384771), [All-in-One ZIP snapshot](https://github.com/kymmmylia/Gold-AI/actions/runs/49310485840/artifacts/16764376335), [source ZIP](https://github.com/kymmmylia/Gold-AI/actions/runs/49310485840/artifacts/16763133892), [Word checklist snapshot](https://github.com/kymmmylia/Gold-AI/actions/runs/49310485840/artifacts/16764031643).
+
+PR #33 remains open/draft and unmerged. Stage 4.30 remains PARTIAL; actual-phone acceptance for Builds 54/55 and written XAUS timestamp/session semantics remain pending. Hold Stage 4.31, preserve raw timestamps and all existing guards, keep WAIT fail-closed.

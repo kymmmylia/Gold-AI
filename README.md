@@ -4,7 +4,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Last signed release baseline: `0.12.5` (versionCode 54) — Stage 4.29. Stage 4.30 signed QA candidate: `0.12.6` (versionCode 55). PR verification [49306810427](https://github.com/kymmmylia/Gold-AI/actions/runs/49306810427) passed 345 Kotlin tests, 42 Python tests and all three emulator suites. Actual-phone acceptance and XAUS live-feed acceptance remain pending. See the [Stage 4.30 audit](docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md).
+- Last signed release baseline: `0.12.5` (versionCode 54) — Stage 4.29. Stage 4.30 signed QA candidate: `0.12.6` (versionCode 55). PR verification [49310485840](https://github.com/kymmmylia/Gold-AI/actions/runs/49310485840) passed 345 Kotlin tests and all three emulator suites after an isolated monitor retry. Feed QA [49310468777](https://github.com/kymmmylia/Gold-AI/actions/runs/49310468777) passed 42 Python tests but confirmed the XAUS M5 chart remains stale/off-grid. Actual-phone and live-feed acceptance remain pending. See the [Stage 4.30 audit](docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md).
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
@@ -28,7 +28,7 @@ At every stage, update all three documents plus this README and the relevant sta
 - A descriptive hit rate is withheld until at least 30 resolved WIN/LOSS records exist. This is historical reference-candle analysis, not a win probability, broker fill, executed trade or forecast.
 - The optional Stage 4.28 background monitor also updates pending outcomes when the user has opted in and fresh, consistent market evidence is available. Android may defer scheduled checks; continuous monitoring is not guaranteed.
 - Retains analysis/paper-research only. No broker order execution, no changes to signal scoring thresholds, no Gold Quant AI imports, and no claim of equivalence to the missing separate 28-feature model.
-- Stage 4.30 Build 55 remains v0.12.6 / versionCode 55. PR CI [49306810427](https://github.com/kymmmylia/Gold-AI/actions/runs/49306810427) passed 345 Kotlin tests, 42 Python tests, signed package/certificate/zipalign checks, Build 54-to-55 install-over and all three emulator suites (monitor, navigation and Live Chart). The emulator showed an off-grid M5 timestamp, correctly displayed UNVERIFIED and retained WAIT. Build 55 remains a QA candidate, not a production-approved feed release; actual-phone acceptance remains pending.
+- Stage 4.30 Build 55 remains v0.12.6 / versionCode 55. PR CI [49310485840](https://github.com/kymmmylia/Gold-AI/actions/runs/49310485840) passed 345 Kotlin tests, signed package/certificate/zipalign checks, Build 54-to-55 install-over and all three emulator suites (monitor, navigation and Live Chart) after an isolated monitor retry. The emulator showed an off-grid M5 timestamp, correctly displayed UNVERIFIED and retained WAIT. Build 55 remains a QA candidate, not a production-approved feed release; actual-phone acceptance remains pending.
 
 ## Historical baseline — Stage 4.23 Advanced Multi-Timeframe Signal Validation (v0.11.8, Build 47)
 
@@ -535,3 +535,10 @@ The live [XAUS API documentation](https://xaus.com/api/) defines chart `t` only 
 ## Latest repeated XAUS evidence • 14 December 2026
 
 Evidence-only run [49306797342](https://github.com/kymmmylia/Gold-AI/actions/runs/49306797342) passed 42 Python QA tests. Three sequential chart M5 tails remained 641.12–659.54 seconds old and 38/222/74 seconds off the five-minute grid, with one off-grid tail and four non-300-second steps in each response. All three responses still said `fresh` and age zero, with no usable `updated_at`. The independent cross-endpoint sample observed spot age 67.5 seconds, first-party intraday tail age 379.6 seconds and chart M5 tail age 659.8 seconds. Keep WAIT; no provider change. See the [Stage 4.30 audit](docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md).
+
+
+## Latest Stage 4.30 checkpoint • 14 December 2026 • PARTIAL
+
+[Feed QA 49310468777](https://github.com/kymmmylia/Gold-AI/actions/runs/49310468777) passed 42 Python tests, but three XAUS M5 tails were 615.78–683.06 seconds old and 110/177/235 seconds off-grid. The chart response said fresh/age zero while its final point was old and `updated_at` was absent. The chart tail was 439 seconds older than the first-party intraday tail. Biquote passed limited M5 rollover checks but uses ScoreCM.com pricing and does not establish Market4You parity. No provider switch.
+
+[Build 55 CI 49310485840](https://github.com/kymmmylia/Gold-AI/actions/runs/49310485840) passed 345 Kotlin tests, signed package/certificate/zipalign checks, Build 54 → 55 emulator install-over, monitor/navigation/chart smoke and archive checksum verification after an isolated monitor retry. Live Chart displayed UNVERIFIED at +331 s spot/M5 time skew and Signals remained WAIT. This is correct fail-closed behaviour, not feed acceptance. Physical Build 54/55 acceptance remains pending. Keep Stage 4.30 PARTIAL and hold Stage 4.31.
