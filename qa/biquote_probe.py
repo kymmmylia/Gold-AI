@@ -293,7 +293,9 @@ def fetch_sample(report, label):
         )
         if not isinstance(bars, list):
             raise ValueError("OHLC response does not contain a bars array")
-        summary = summarize_bars(bars, time.time())
+        observed = time.time()
+        summary = summarize_bars(bars, observed)
+        sample["closed_run"] = closed_run(summary, observed)
         closed = summary["closed"]
         latest = summary["latest_closed"]
         latest_open = summary["latest_open"]
@@ -544,6 +546,42 @@ def compare_h1_h4_aggregation():
     except Exception as exc:
         return {"status": "UNAVAILABLE", "error": repr(exc)}
 
+def closed_run(summary, now):
+    """Describe consecutive observed closes. Never waive a gap or infer its cause."""
+    rows = summary["closed"]
+    if (not rows or summary["malformed"] or summary["bad_ohlc"] or
+            summary["off_grid"] or summary["duplicates"] or
+            rows[-1]["open_epoch"] + INTERVAL > now):
+        return {"status": "INCONCLUSIVE"}
+    start = len(rows) - 1
+    while start and rows[start]["open_epoch"] - rows[start - 1]["open_epoch"] == INTERVAL:
+        start -= 1
+    return {
+        "status": "OBSERVED",
+        "consecutive_closed": len(rows) - start,
+        "first_open_utc": datetime.fromtimestamp(rows[start]["open_epoch"], timezone.utc).isoformat(),
+        "preceding_gap": describe_gap(rows[start - 1], rows[start], INTERVAL) if start else None,
+        "current_forming_bar": summary["current_forming_bar"],
+    }
+
+
+def activity(first, second):
+    """Record movement independently of historical continuity and acceptance."""
+    if not second:
+        return "INCONCLUSIVE"
+    for item in (first, second):
+        if (item.get("closed_run", {}).get("status") != "OBSERVED" or
+                item.get("tick_time_epoch") is None or not item.get("tick_source")):
+            return "INCONCLUSIVE"
+    if first["tick_source"] != second["tick_source"]:
+        return "SOURCE_CHANGED"
+    if (second["tick_time_epoch"] > first["tick_time_epoch"] and
+            second["latest_closed_open_epoch"] - first["latest_closed_open_epoch"] == INTERVAL and
+            first["closed_run"]["current_forming_bar"] and second["closed_run"]["current_forming_bar"]):
+        return "TICK_AND_M5_ADVANCED"
+    return "ADVANCE_NOT_CONFIRMED"
+
+
 def transition_context(first, second):
     """Classify only actual receipt coverage, never infer that a broker closed."""
     result = {"scope": "ScoreCM winter schedule context only. No XAUS session inference."}
@@ -594,50 +632,41 @@ def main():
 
     first = fetch_sample(report, "before_rollover")
     report["samples"] = [first]
-    second = None
-    # During the last M5 window before a reference boundary, retain the second
-    # observation even if the first tick is unavailable. Never relax the checks.
-    reference = datetime.now(timezone.utc)
-    near_boundary = reference.hour in (21, 22) and reference.minute >= 55
-    if near_boundary or (first.get("checks_passed") and first.get("market_state") == "open"):
-        wait_seconds = INTERVAL - (time.time() % INTERVAL) + 15
-        report["rollover_wait_seconds"] = round(wait_seconds, 2)
-        time.sleep(wait_seconds)
-        second = fetch_sample(report, "after_rollover")
-        report["samples"].append(second)
-        first_closed = first.get("latest_closed_open_epoch")
-        second_closed = second.get("latest_closed_open_epoch")
-        if first_closed is not None and second_closed is not None:
-            advance = second_closed - first_closed
-            add_check(report, "closed_m5_bar_advanced_one_window", advance == INTERVAL,
-                      {"first_latest_closed_open": first_closed,
-                       "second_latest_closed_open": second_closed,
-                       "advance_seconds": advance})
-        else:
-            add_check(report, "closed_m5_bar_advanced_one_window", False,
-                      {"first_latest_closed_open": first_closed,
-                       "second_latest_closed_open": second_closed})
-        first_open = first.get("latest_open_bar_epoch")
-        if first_open is not None:
-            add_check(report, "forming_bar_transitioned_to_closed",
-                      second_closed == first_open,
-                      {"first_forming_bar_open": first_open,
-                       "second_latest_closed_open": second_closed})
-        if first.get("tick_source") and second.get("tick_source"):
-            add_check(report, "tick_source_stable",
-                      first["tick_source"] == second["tick_source"],
-                      {"first": first["tick_source"], "second": second["tick_source"]})
-        report["sample_interval_seconds"] = round(
-            parse_iso_utc(second["sampled_at_utc"]) - parse_iso_utc(first["sampled_at_utc"]), 2
-        )
+    # Even a stale tick or a recent gap needs a second observation.
+    wait_seconds = INTERVAL - (time.time() % INTERVAL) + 15
+    report["rollover_wait_seconds"] = round(wait_seconds, 2)
+    time.sleep(wait_seconds)
+    second = fetch_sample(report, "after_rollover")
+    report["samples"].append(second)
+    first_closed = first.get("latest_closed_open_epoch")
+    second_closed = second.get("latest_closed_open_epoch")
+    if first_closed is not None and second_closed is not None:
+        advance = second_closed - first_closed
+        add_check(report, "closed_m5_bar_advanced_one_window", advance == INTERVAL,
+                  {"first_latest_closed_open": first_closed,
+                   "second_latest_closed_open": second_closed,
+                   "advance_seconds": advance})
     else:
-        report["rollover_status"] = "NOT_RUN_FIRST_SAMPLE_NOT_READY_OR_MARKET_CLOSED"
-
+        add_check(report, "closed_m5_bar_advanced_one_window", False,
+                  {"first_latest_closed_open": first_closed,
+                   "second_latest_closed_open": second_closed})
+    first_open = first.get("latest_open_bar_epoch")
+    if first_open is not None:
+        add_check(report, "forming_bar_transitioned_to_closed",
+                  second_closed == first_open,
+                  {"first_forming_bar_open": first_open,
+                   "second_latest_closed_open": second_closed})
+    if first.get("tick_source") and second.get("tick_source"):
+        add_check(report, "tick_source_stable",
+                  first["tick_source"] == second["tick_source"],
+                  {"first": first["tick_source"], "second": second["tick_source"]})
+    report["sample_interval_seconds"] = round(
+        parse_iso_utc(second["sampled_at_utc"]) - parse_iso_utc(first["sampled_at_utc"]), 2
+    )
+    report["observed_activity_only"] = activity(first, second)
     failed = [row["name"] for row in report["checks"] if not row["passed"]]
     if first.get("market_state") != "open":
         report["status"] = "INCONCLUSIVE_MARKET_NOT_OPEN"
-    elif second is None:
-        report["status"] = "INCONCLUSIVE_SECOND_SAMPLE_NOT_RUN"
     elif failed:
         report["status"] = "REJECTED"
     else:

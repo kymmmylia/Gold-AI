@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import patch
-from biquote_probe import transition_context, compare_quotes, coverage_snapshot, fetch_xaus_quote
+from biquote_probe import closed_run, activity, transition_context, compare_quotes, coverage_snapshot, fetch_xaus_quote
 from datetime import datetime, timezone
 
 from biquote_probe import parse_utc, parse_bar, summarize_bars, aggregate_h1_to_h4, compare_h4_buckets
@@ -196,6 +196,51 @@ class BiquoteProbeTests(unittest.TestCase):
             result = transition_context(first, dict(tick_received_utc="2026-12-14T"+time+"Z"))
             self.assertEqual(result["tick_received_utc"], expected)
             self.assertEqual(result["ohlc_received_utc"], "MISSING")
+
+
+    def test_closed_run_after_break_preserves_recent_gap(self):
+        rows = [bar(0), bar(3900), bar(4200), bar(4500, True)]
+        summary = summarize_bars(rows, 4500)
+        run = closed_run(summary, 4500)
+        self.assertEqual(run["consecutive_closed"], 2)
+        self.assertEqual(run["preceding_gap"], summary["recent_gaps"][0])
+        self.assertEqual(run["preceding_gap"]["missing_intervals_estimate"], 12)
+
+    def test_closed_run_rejects_unusable_history(self):
+        for rows in ([], [bar(0), bar(0)], [bar(1)], [bar(0), {}], [bar(600)]):
+            with self.subTest(rows=rows):
+                self.assertEqual(closed_run(summarize_bars(rows, 600), 600)["status"], "INCONCLUSIVE")
+
+    def test_activity_is_independent_of_acceptance(self):
+        run = closed_run(summarize_bars([bar(0), bar(300, True)], 300), 300)
+        self.assertIsNone(run["preceding_gap"])
+        first = dict(closed_run=run, tick_time_epoch=300, latest_closed_open_epoch=0,
+                     tick_source="test", checks_passed=False)
+        second = dict(first, tick_time_epoch=600, latest_closed_open_epoch=300)
+        self.assertEqual(activity(first, second), "TICK_AND_M5_ADVANCED")
+        self.assertFalse(first["checks_passed"])
+        self.assertEqual(activity(first, None), "INCONCLUSIVE")
+        self.assertEqual(activity(first, dict(second, tick_source="other")), "SOURCE_CHANGED")
+        for change in (dict(tick_time_epoch=300), dict(latest_closed_open_epoch=600),
+                       dict(closed_run=dict(run, current_forming_bar=False))):
+            self.assertEqual(activity(first, dict(second, **change)), "ADVANCE_NOT_CONFIRMED")
+
+
+    def test_failed_first_sample_still_gets_second_observation(self):
+        import biquote_probe as probe
+        def sample(report, label):
+            passed = label == "after_rollover"
+            probe.add_check(report, "recent_30_bar_continuity", passed, {}, label)
+            return dict(checks_passed=passed, market_state="open", sampled_at_utc=stamp(300 if passed else 0),
+                        cross_source_comparison={"status": "INCONCLUSIVE"})
+        with (patch.object(probe, "get_json", return_value=(200, {})),
+              patch.object(probe, "fetch_sample", side_effect=sample) as fetch,
+              patch.object(probe.time, "sleep"), patch.object(probe, "coverage_snapshot", return_value={}),
+              patch.object(probe, "compare_h1_h4_aggregation", return_value={}),
+              patch.object(probe, "OUT") as out, patch("builtins.print")):
+            probe.main()
+            self.assertEqual(fetch.call_count, 2)
+            self.assertIn('"status": "REJECTED"', out.write_text.call_args.args[0])
 
 
 if __name__ == "__main__":
