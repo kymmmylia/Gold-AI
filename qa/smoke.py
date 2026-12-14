@@ -70,6 +70,18 @@ def tap(name,last=False):
  rows=[b for x,b in fields if x==name]
  x,y,r,s=rows[-1 if last else 0]
  sh('input','tap',(x+r)//2,(y+s)//2)
+def swipe_down():
+ last_error=None
+ for attempt in range(3):
+  try:
+   ensure_device()
+   sh('input','swipe',360,180,360,1450,350)
+   return
+  except Exception as error:
+   last_error=error
+   print('Swipe-down retry',attempt+1,repr(error),flush=True)
+   time.sleep(2)
+ raise last_error
 def swipe():
  last_error=None
  for attempt in range(3):
@@ -200,6 +212,10 @@ try:
    diagnostics_seen=diagnostics_seen or any('LIVE FEED DIAGNOSTICS' in x for x,b in fields)
    diagnostic_issues.extend([x for x,b in fields if 'Last provider issue:' in x or 'Last issue (recovered):' in x])
    diagnostic_summary.extend([x for x,b in fields if 'LIVE FEED DIAGNOSTICS' in x or 'RECOVERY HISTORY' in x or 'PROVIDER FAILURES' in x or 'M5' in x])
+   summary_text=' '.join(dict.fromkeys(diagnostic_summary))
+   if ('LIVE FEED DIAGNOSTICS' in summary_text and 'RECOVERY HISTORY' in summary_text and
+       'PROVIDER FAILURES' in summary_text and 'M5' in summary_text):
+    break
    swipe()
    fields=capture('feedDiagnostics'+str(attempt))
   diagnostics_seen=diagnostics_seen or any('LIVE FEED DIAGNOSTICS' in x for x,b in fields)
@@ -208,12 +224,11 @@ try:
   print('Feed diagnostic issue details',list(dict.fromkeys(diagnostic_issues)),flush=True)
   print('Feed diagnostic summary',list(dict.fromkeys(diagnostic_summary)),flush=True)
   assert diagnostics_seen, 'Feed diagnostics dashboard was not reachable by scrolling the Tools screen.'
-  for attempt in range(18):
+  for attempt in range(10):
    if (any(x=='BACKGROUND MONITOR' for x,b in fields) and
        any(x=='Enable monitoring' for x,b in fields) and
        any(x=='30 min • Saver' for x,b in fields)): break
-   ensure_device()
-   sh('input','swipe',360,700,360,1300,650)
+   swipe_down()
    fields=capture('feedDiagnosticsTop'+str(attempt))
   assert (any(x=='BACKGROUND MONITOR' for x,b in fields) and
           any(x=='Enable monitoring' for x,b in fields) and

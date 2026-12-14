@@ -65,6 +65,20 @@ jobs:
           assert totals["tests"] > totals["skipped"] and not totals["errors"] and not totals["failures"]
           PYTEST
 
+      - name: Probe Biquote XAUUSD feed contract (non-blocking candidate)
+        if: github.event_name == 'push'
+        continue-on-error: true
+        run: python3 qa/biquote_probe.py
+
+      - name: Upload Biquote XAUUSD probe evidence
+        if: always() && github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gold-AI-Biquote-XAUUSD-probe
+          path: results/biquote-provider-probe.json
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
 
@@ -169,6 +183,7 @@ jobs:
     if: needs.build.result == 'success'
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         suite: ${{ fromJSON(contains(github.event.head_commit.message, '[monitor-only]') && '["monitor"]' || '["monitor","navigation","chart"]') }}
     permissions:
