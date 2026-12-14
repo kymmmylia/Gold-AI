@@ -224,3 +224,47 @@ Reviewed the live [XAUS API documentation](https://xaus.com/api/) and the linked
 5. Physical-device acceptance for Builds 54 and 55 remains separate and pending.
 
 Stage 4.30 remains **PARTIAL**. The automated implementation/build/emulator checks pass; the production XAUS candle contract and live-feed acceptance do not.
+
+## 14 December 2026 • Repeated XAUS cross-endpoint evidence and final Build 55 emulator verification • PARTIAL
+
+### Latest evidence-only run 49306797342
+
+[Run 49306797342](https://github.com/kymmmylia/Gold-AI/actions/runs/49306797342) passed 42 Python QA tests and recorded a new cross-endpoint comparison at 14:16:37 UTC:
+
+| Endpoint | Observed data age | Reported age | HTTP Age | Tail/grid evidence |
+| --- | ---: | ---: | ---: | --- |
+| Spot | 67.50 s | 19 s | 49 s | updated_at age 48.96 s |
+| First-party intraday | 379.62 s | 106 s | 274 s | 12 points; 10 nonstandard steps; 18 s tail offset |
+| Chart M5 | 659.78 s | 0 s | 56 s | 937 rows; one off-grid tail; four non-300-second steps; 38 s offset |
+
+The spot-to-intraday tail difference was 312 s; the intraday-to-chart M5 tail difference was 280 s. Both intraday and chart responses lacked a usable `updated_at`. The chart payload reported `data_state.status=fresh` and age zero while its final point was 659.78 s old. The intraday payload also reported a smaller age than the wall-clock age of its `as_of`/tail. These are observed response values, not a conclusion about the provider's internal cause.
+
+Three sequential M5 samples remained unaligned and old:
+
+| Sample | Final M5 point UTC | Receipt UTC | Tail age | Offset from 300 s grid |
+| --- | --- | --- | ---: | ---: |
+| 0 | 14:05:38 | 14:16:37.540 | 659.54 s | 38 s |
+| 1 | 14:08:42 | 14:19:23.117 | 641.12 s | 222 s |
+| 2 | 14:11:14 | 14:22:08.608 | 654.61 s | 74 s |
+
+All three reported `data_state.status=fresh`, `age_seconds=0`, no usable `updated_at`, one off-grid final point and four non-300-second adjacent steps. The tail advanced 184 s and then 152 s between samples spaced approximately 165 s apart; do not infer candle-open, candle-close or forming-bar semantics from this pattern. The response transport Date was close to receipt, while HTTP Age was 55/33/16 seconds across the three M5 samples. A recent transport response still did not establish a current, aligned OHLC point.
+
+The same run's Biquote probe returned `PASS_CANDIDATE` for its limited rollover checks. Its documented tick source is ScoreCM.com, and it does not establish Market4You parity or production-feed acceptance. No provider change.
+
+### Latest signed Android and emulator verification
+
+[PR CI run 49306810427](https://github.com/kymmmylia/Gold-AI/actions/runs/49306810427) passed 345 Kotlin tests and 42 Python tests, debug and signed release builds, package/version/certificate/zipalign checks, Build 54 → 55 install-over, and all three emulator suites (monitor, navigation and Live Chart). The Live Chart emulator displayed UNVERIFIED for the off-grid M5 point; the Signals screen retained WAIT. It observed spot UTC `14:30:30Z`, M5 close UTC `14:24:56Z` and a +334 s spot-minus-close difference. This is correct fail-closed behaviour, not feed acceptance.
+
+Artifacts from the latest verified run:
+- [Signed Build 55 APK](https://github.com/kymmmylia/Gold-AI/actions/runs/49306810427/artifacts/16762122152)
+- [All-in-One ZIP](https://github.com/kymmmylia/Gold-AI/actions/runs/49306810427/artifacts/16762401998)
+- [Full source ZIP](https://github.com/kymmmylia/Gold-AI/actions/runs/49306810427/artifacts/16762548008)
+- [Word master checklist](https://github.com/kymmmylia/Gold-AI/actions/runs/49306810427/artifacts/16761823349)
+
+Build 55 remains a QA candidate, not a production-approved release. Actual-phone acceptance for Build 55 and the separate Build 54 closeout remain pending.
+
+### Acceptance decision
+
+Stage 4.30 remains **PARTIAL**. Do not mark complete, start Stage 4.31, switch the production provider, normalize timestamps, discard the final point, synthesize OHLC, or change session/score/risk thresholds. Preserve the 30-second pre-close and 90-second spot freshness gates and keep WAIT fail-closed.
+
+Next evidence required: written XAUS definitions for chart timestamp semantics, final-point completion state, chart-specific `updated_at`, `data_state` scope and session/gap calendar; repeated aligned samples across a documented transition; synchronized Market4You bid/ask midpoint evidence if available; and actual-phone acceptance of Builds 54 and 55.

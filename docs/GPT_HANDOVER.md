@@ -1,7 +1,7 @@
 # GOLD AI — MASTER GPT HANDOVER
 
 Last verified: 14 December 2026
-Status: Stage 4.30 PARTIAL — v0.12.6 / versionCode 55 / Build 55. PR CI run 49302158216 passed 345 Kotlin tests, 42 Python tests, signed build checks and all three emulator suites. Raw XAUS M5 probe run 49302146499 observed a 672.61-second-old final point, 112 seconds off-grid and four non-300-second steps; data_state was fresh/age 0 while as_of was 672.61 seconds old and updated_at was absent. Production chart timestamp semantics remain unverified; keep WAIT and do not switch providers.
+Status: Stage 4.30 PARTIAL — v0.12.6 / versionCode 55 / Build 55. Latest PR CI run 49306810427 passed 345 Kotlin tests, 42 Python tests, signed build checks and all three emulator suites. Latest feed QA run 49306797342 passed 42 tests but three XAUS M5 samples remained 641.12–659.54 seconds old and 38/222/74 seconds off-grid; all reported fresh/age 0 with no usable updated_at. Production chart timestamp semantics remain unverified; keep WAIT and do not switch providers.
 Repository: https://github.com/kymmmylia/Gold-AI
 Current feature branch: `stage-4.30-m5-feed-timestamp-integrity` (latest branch-sync commit before this evidence/documentation update: `20f0866b253484bc04d251908202bfe6cdbed398`; always recheck live branch head; stacked on Stage 4.29)
 Stage 4.29 PR #32: https://github.com/kymmmylia/Gold-AI/pull/32 (open/draft at last check)
@@ -349,3 +349,12 @@ Evidence-only run [49293935091](https://github.com/kymmmylia/Gold-AI/actions/run
 - The live [XAUS API page](https://xaus.com/api/) says chart `t` is Unix seconds but does not define open/close semantics or a completed-bar guarantee. It defines `data_state` as the core gold-price state, not per-candle freshness. Its `/intraday` endpoint is five-minute `t,p` samples, not OHLC. The checked-in [OpenAPI YAML](https://github.com/misix-git/xaus-api/blob/main/openapi.yaml) is version 1.5 while the live docs changelog lists v1.7; the published contract needs clarification.
 - Do not round, floor, shift or discard the final chart point; do not synthesize OHLC from intraday samples. Keep the production provider unchanged pending explicit approval. Biquote's ScoreCM.com tick source does not establish Market4You parity.
 - Next: obtain written XAUS timestamp/session/metadata semantics; repeat raw interval samples across a documented transition; compare synchronized Market4You bid/ask midpoints if available; complete separate physical-phone acceptance for Builds 54 and 55. Keep the 30-second pre-close and 90-second spot gates unchanged. Stage 4.30 remains PARTIAL; hold Stage 4.31.
+
+
+## 14 December 2026 • Latest repeated XAUS evidence and verified Build 55 package • PARTIAL
+
+- [Feed evidence run 49306797342](https://github.com/kymmmylia/Gold-AI/actions/runs/49306797342) passed 42 Python tests. Three sequential XAUS M5 tails were 659.54 s, 641.12 s and 654.61 s old, with offsets 38 s, 222 s and 74 s from the 300-second grid. Each response reported fresh/age 0, lacked updated_at, had one off-grid final point and four non-300-second steps. Cross-endpoint evidence recorded spot age 67.50 s, intraday tail age 379.62 s and chart M5 tail age 659.78 s. The chart tail was 280 s older than the intraday tail.
+- Biquote returned PASS_CANDIDATE for limited rollover checks only. It uses ScoreCM.com, not Market4You; no production-feed acceptance or provider parity is established.
+- [PR CI run 49306810427](https://github.com/kymmmylia/Gold-AI/actions/runs/49306810427) passed 345 Kotlin tests, 42 Python tests, signed package checks, Build 54 → 55 install-over, and all three emulator suites. The emulator kept WAIT/UNVERIFIED on the off-grid M5 timestamp.
+- Latest artifacts: [signed APK](https://github.com/kymmmylia/Gold-AI/actions/runs/49306810427/artifacts/16762122152), [All-in-One ZIP](https://github.com/kymmmylia/Gold-AI/actions/runs/49306810427/artifacts/16762401998), [full source ZIP](https://github.com/kymmmylia/Gold-AI/actions/runs/49306810427/artifacts/16762548008), [Word handover](https://github.com/kymmmylia/Gold-AI/actions/runs/49306810427/artifacts/16761823349).
+- Physical-device acceptance remains pending separately for Builds 54 and 55. PR #33 remains open/draft; no merge or public release. Stage 4.30 remains PARTIAL; do not start Stage 4.31.

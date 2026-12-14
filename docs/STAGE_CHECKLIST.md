@@ -1,7 +1,7 @@
 # GOLD AI — LIVING STAGE CHECKLIST
 
 Last updated: 14 December 2026
-Current candidate: v0.12.6 / versionCode 55 / Build 55 (PR CI 49302158216 passed 345 Kotlin tests, 42 Python tests and all three emulator suites; actual-phone and XAUS live-feed acceptance remain pending)
+Current candidate: v0.12.6 / versionCode 55 / Build 55 (PR CI 49306810427 passed 345 Kotlin tests, 42 Python tests and all three emulator suites; actual-phone and XAUS live-feed acceptance remain pending)
 Current stage: 4.30 — M5 Feed Timestamp Integrity (PARTIAL)
 Package: `com.goldai.mobile`
 Repository: https://github.com/kymmmylia/Gold-AI
@@ -17,9 +17,9 @@ Repository: https://github.com/kymmmylia/Gold-AI
 - [ ] PR #32 final review and merge decision; it was open/draft at last check. Do not merge without user approval.
 - [ ] Stage 4.29 closeout after remaining evidence is reviewed.
 
-Latest Stage 4.30 signed Android CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49302158216
-Latest Stage 4.30 cross-endpoint feed QA: https://github.com/kymmmylia/Gold-AI/actions/runs/49293935091
-Latest raw XAUS M5 probe: https://github.com/kymmmylia/Gold-AI/actions/runs/49302146499
+Latest Stage 4.30 signed Android CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49306810427
+Latest Stage 4.30 cross-endpoint feed QA: https://github.com/kymmmylia/Gold-AI/actions/runs/49306797342
+Latest raw XAUS M5 probe series: https://github.com/kymmmylia/Gold-AI/actions/runs/49306797342
 Latest Stage 4.29 fully green CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49229673054
 Previous fully green CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047
 Previous post-sync CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49221538920
@@ -310,3 +310,13 @@ The Android CI workflow now generates a fresh Word handover from README, UPGRADE
 - [ ] Obtain synchronized Market4You bid/ask midpoint evidence if available. Biquote's ScoreCM.com feed is not proof of Market4You parity.
 - [ ] Complete actual-phone acceptance separately for Build 54 and Build 55. Emulator success is not physical-device acceptance.
 - [ ] Keep the 30-second pre-close and 90-second spot freshness gates unchanged. No provider switch without explicit user approval. Do not start Stage 4.31 until Stage 4.30 live-feed acceptance is resolved.
+
+
+## Latest Stage 4.30 evidence • 14 December 2026
+
+- [x] [Feed QA 49306797342](https://github.com/kymmmylia/Gold-AI/actions/runs/49306797342) passed 42 Python tests and captured three sequential XAUS M5 samples. All tails were 641.12–659.54 seconds old, off-grid by 38/222/74 seconds, with one off-grid tail and four non-300-second adjacent steps per response.
+- [x] The cross-endpoint sample in the same run recorded spot age 67.50 s, first-party intraday tail age 379.62 s and chart M5 tail age 659.78 s. The chart tail was 280 s older than the intraday tail.
+- [x] [PR CI 49306810427](https://github.com/kymmmylia/Gold-AI/actions/runs/49306810427) passed 345 Kotlin tests, 42 Python tests, signed Build 55 checks and all three emulator suites. Chart smoke retained WAIT/UNVERIFIED.
+- [ ] Obtain written XAUS chart timestamp/final-bar/metadata/session semantics. Keep provider unchanged and preserve raw timestamps.
+- [ ] Obtain synchronized Market4You bid/ask evidence if available; Biquote ScoreCM.com data is not broker parity.
+- [ ] Complete separate physical-phone acceptance for Builds 54 and 55. Hold Stage 4.31 until Stage 4.30 live-feed acceptance is resolved.
