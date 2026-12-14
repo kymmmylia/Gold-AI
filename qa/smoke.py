@@ -30,15 +30,14 @@ def capture(tag):
  ensure_device()
  time.sleep(1.1)
  if suite != 'monitor': (d/(tag+'.png')).write_bytes(sp.check_output(['adb','exec-out','screencap','-p'],timeout=20))
- for i in range(5):
+ for i in range(3):
   try:
-   ensure_device()
    sh('uiautomator','dump','/sdcard/view.xml')
    data=sh('cat','/sdcard/view.xml')
    root=ET.fromstring(data)
    break
   except Exception:
-   time.sleep(2)
+   time.sleep(1)
  else: raise RuntimeError('UI tree unavailable')
  (d/(tag+'.xml')).write_text(data)
  fields=[(n.get('text') or n.get('content-desc'),list(map(int,re.findall(r'\d+',n.get('bounds'))))) for n in root.iter('node')]
@@ -49,17 +48,9 @@ def tap(name,last=False):
  rows=[b for x,b in fields if x==name]
  x,y,r,s=rows[-1 if last else 0]
  sh('input','tap',(x+r)//2,(y+s)//2)
-def safe_swipe(x1,y1,x2,y2):
- for attempt in range(3):
-  try:
-   ensure_device()
-   sh('input','swipe',x1,y1,x2,y2,470)
-   return
-  except Exception:
-   time.sleep(2)
- raise RuntimeError('ADB swipe failed after reconnect attempts')
 def swipe():
- safe_swipe(550,1450,550,1050)
+ ensure_device()
+ sh('input','swipe',550,1450,550,1050,470)
 try:
  sh('wm','size','720x1600' if suite=='monitor' else '1080x2340')
  sh('wm','density','290' if suite=='monitor' else '440')
@@ -84,12 +75,12 @@ try:
     assert any(x in ('BUY','SELL','WAIT') for x,b in fields)
     for attempt in range(12):
      if any('SIGNAL OUTCOME TRACKER' in x for x,b in fields): break
-     safe_swipe(550,1450,550,1050)
+     sh('input','swipe',550,1450,550,1050,470)
      fields=capture('signalsTracker'+str(attempt))
     assert any('SIGNAL OUTCOME TRACKER' in x for x,b in fields)
     for attempt in range(12):
      if any('CURRENT SIGNAL' in x for x,b in fields): break
-     safe_swipe(550,1050,550,1450)
+     sh('input','swipe',550,1050,550,1450,470)
      fields=capture('signalsTop'+str(attempt))
    if name=='Stats':
     assert any('AUTO SIGNAL TRACKING' in x for x,b in fields)
