@@ -46,7 +46,10 @@ internal enum class FxcmDemoQuoteRejectReason {
     MISSING_PROVIDER_TIMESTAMP,
     INVALID_RECEIPT_TIMESTAMP,
     FUTURE_PROVIDER_TIMESTAMP,
-    STALE_PROVIDER_TIMESTAMP
+    STALE_PROVIDER_TIMESTAMP,
+    INACTIVE_SESSION,
+    OUT_OF_ORDER,
+    DUPLICATE_QUOTE
 }
 
 internal sealed class FxcmDemoQuoteAssessment {
@@ -69,10 +72,13 @@ internal object FxcmDemoReadOnlyPolicy {
     const val MAX_QUOTE_AGE_MILLIS = 90_000L
 
     fun normalizeSymbol(value: String): String =
-        value.trim().uppercase().filterNot { it == '/' || it == '-' || it == '_' || it.isWhitespace() }
+        when (val symbol = value.trim().uppercase()) {
+            "XAU/USD", "XAU-USD", "XAU_USD", "XAU USD" -> "XAUUSD"
+            else -> symbol
+        }
 
     fun isTargetSymbol(value: String): Boolean =
-        normalizeSymbol(value) == "XAUUSD"
+        value.trim().all { it.code in 32..126 } && normalizeSymbol(value) == "XAUUSD"
 
     fun assess(raw: FxcmDemoRawQuote): FxcmDemoQuoteAssessment {
         if (!isTargetSymbol(raw.instrument)) {
@@ -181,5 +187,87 @@ internal object FxcmDemoOperationGuard {
         check(isAllowed(operation)) {
             "FXCM demo integration is read-only; operation $operation is prohibited."
         }
+    }
+}
+
+
+
+/**
+ * Local callback state for one isolated demo adapter. Call connected only after
+ * the SDK confirms a Demo session. A listener must retain its original token.
+ * No network, credentials, persistence or production feed dependencies.
+ */
+internal class FxcmDemoQuoteSession {
+    class Token internal constructor()
+
+    private var active: Token? = null
+    private var latest: FxcmDemoValidatedQuote? = null
+    private var lastAccepted: FxcmDemoValidatedQuote? = null
+
+    @Synchronized
+    fun connected(environment: String): Token? {
+        latest = null
+        lastAccepted = null
+        active = if (environment == FxcmDemoReadOnlyPolicy.CONNECTION_NAME) Token() else null
+        return active
+    }
+
+    @Synchronized
+    fun disconnected(token: Token) {
+        if (token !== active) return
+        active = null
+        latest = null
+        lastAccepted = null
+    }
+
+    @Synchronized
+    fun onQuote(token: Token, raw: FxcmDemoRawQuote): FxcmDemoQuoteAssessment {
+        if (token !== active) {
+            return FxcmDemoQuoteAssessment.Rejected(
+                FxcmDemoQuoteRejectReason.INACTIVE_SESSION, "Inactive FXCM demo session."
+            )
+        }
+        val result = FxcmDemoReadOnlyPolicy.assess(raw)
+        if (result is FxcmDemoQuoteAssessment.Rejected) {
+            latest = null
+            return result
+        }
+        val quote = (result as FxcmDemoQuoteAssessment.Accepted).quote
+        val previous = lastAccepted
+        if (previous != null) {
+            if (quote.providerTimeEpochMillis < previous.providerTimeEpochMillis ||
+                quote.receivedAtEpochMillis < previous.receivedAtEpochMillis
+            ) {
+                latest = null
+                return FxcmDemoQuoteAssessment.Rejected(
+                    FxcmDemoQuoteRejectReason.OUT_OF_ORDER, "Demo quote time regressed."
+                )
+            }
+            // A repeated tick must never refresh its receipt time. Distinct
+            // prices can share a provider timestamp when time resolution is low.
+            if (quote.providerTimeEpochMillis == previous.providerTimeEpochMillis &&
+                quote.bid == previous.bid && quote.ask == previous.ask
+            ) {
+                return FxcmDemoQuoteAssessment.Rejected(
+                    FxcmDemoQuoteRejectReason.DUPLICATE_QUOTE, "Repeated demo quote."
+                )
+            }
+        }
+        lastAccepted = quote
+        latest = quote
+        return result
+    }
+
+    @Synchronized
+    fun current(token: Token, nowMillis: Long): FxcmDemoValidatedQuote? {
+        if (token !== active) return null
+        val quote = latest ?: return null
+        if (nowMillis < quote.receivedAtEpochMillis ||
+            nowMillis - quote.providerTimeEpochMillis > FxcmDemoReadOnlyPolicy.MAX_QUOTE_AGE_MILLIS
+        ) {
+            latest = null
+            return null
+        }
+        return quote
     }
 }

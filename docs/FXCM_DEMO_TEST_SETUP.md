@@ -51,3 +51,8 @@ This is not yet a live FXCM connector. The proprietary ForexConnect SDK binaries
 - Do not change XAUS as the current source.
 - Do not add paid data, hosting, VPS or subscription.
 - Do not claim the FXCM feed is live, connected or accepted until a real demo session produces captured evidence.
+
+
+### Callback lifetime
+
+The SDK-independent FxcmDemoQuoteSession must only receive a confirmed Demo connection. Capture its token in that session’s listener and use the same token for quote and disconnect callbacks. Clear the connection on loss. A later connection starts empty. Read current with the local epoch time in milliseconds to enforce expiry. A repeated provider time and identical bid/ask cannot extend freshness. This helper has no SDK calls, subscriptions, persistence or production routing.

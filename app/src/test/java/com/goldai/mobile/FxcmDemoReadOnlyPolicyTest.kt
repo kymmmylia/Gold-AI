@@ -142,4 +142,72 @@ class FxcmDemoReadOnlyPolicyTest {
     fun requireAllowedRejectsOrderPlacement() {
         FxcmDemoOperationGuard.requireAllowed(FxcmDemoOperation.PLACE_ORDER)
     }
+
+    @Test
+    fun malformedSeparatorsAndLookalikesAreNotAliases() {
+        for (symbol in listOf("X/AUUSD", "XAU//USD", "XA UUSD", "XAU/ USD", "XAU\nUSD", "XAUUſD")) {
+            assertFalse(FxcmDemoReadOnlyPolicy.isTargetSymbol(symbol))
+        }
+        assertTrue(FxcmDemoReadOnlyPolicy.isTargetSymbol("xau-usd"))
+    }
+
+    @Test
+    fun reconnectDoesNotReuseQuotesOrAcceptOldCallbacks() {
+        val session = FxcmDemoQuoteSession()
+        val first = requireNotNull(session.connected("Demo"))
+        session.onQuote(first, raw())
+        session.disconnected(first)
+        assertTrue(session.current(first, receivedAt) == null)
+        val second = requireNotNull(session.connected("Demo"))
+        assertTrue(session.current(second, receivedAt) == null)
+        session.onQuote(second, raw())
+        session.disconnected(first)
+        val late = session.onQuote(first, raw(bid = 0.0))
+        assertEquals(FxcmDemoQuoteRejectReason.INACTIVE_SESSION,
+            (late as FxcmDemoQuoteAssessment.Rejected).reason)
+        assertTrue(session.current(second, receivedAt) != null)
+        assertTrue(session.connected("Real") == null)
+        assertTrue(session.current(second, receivedAt) == null)
+    }
+
+    @Test
+    fun duplicateDoesNotExtendLifetimeAndExpiredValueCannotRevive() {
+        val session = FxcmDemoQuoteSession()
+        val key = requireNotNull(session.connected("Demo"))
+        session.onQuote(key, raw())
+        val replay = session.onQuote(key, raw(received = receivedAt + 100))
+        assertEquals(FxcmDemoQuoteRejectReason.DUPLICATE_QUOTE,
+            (replay as FxcmDemoQuoteAssessment.Rejected).reason)
+        assertEquals(receivedAt, requireNotNull(session.current(key, receivedAt + 89_000)).receivedAtEpochMillis)
+        assertTrue(session.current(key, receivedAt + 89_001) == null)
+        assertTrue(session.current(key, receivedAt) == null)
+    }
+
+    @Test
+    fun invalidAndRegressingCallbacksClearTheViewUntilRecovery() {
+        val session = FxcmDemoQuoteSession()
+        val key = requireNotNull(session.connected("Demo"))
+        session.onQuote(key, raw())
+        session.onQuote(key, raw(providerTime = null))
+        assertTrue(session.current(key, receivedAt) == null)
+        val older = session.onQuote(key, raw(providerTime = receivedAt - 1001))
+        assertEquals(FxcmDemoQuoteRejectReason.OUT_OF_ORDER,
+            (older as FxcmDemoQuoteAssessment.Rejected).reason)
+        assertTrue(session.current(key, receivedAt) == null)
+        assertTrue(session.onQuote(key, raw(providerTime = receivedAt)) is FxcmDemoQuoteAssessment.Accepted)
+        assertTrue(session.current(key, receivedAt) != null)
+    }
+
+    @Test
+    fun receiptRegressionOrLocalClockRollbackFailsClosed() {
+        val session = FxcmDemoQuoteSession()
+        val key = requireNotNull(session.connected("Demo"))
+        session.onQuote(key, raw())
+        val regression = session.onQuote(key, raw(received = receivedAt - 1))
+        assertEquals(FxcmDemoQuoteRejectReason.OUT_OF_ORDER,
+            (regression as FxcmDemoQuoteAssessment.Rejected).reason)
+        session.onQuote(key, raw(providerTime = receivedAt))
+        assertTrue(session.current(key, receivedAt - 1) == null)
+        assertTrue(session.current(key, receivedAt) == null)
+    }
 }

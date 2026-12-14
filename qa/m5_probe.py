@@ -118,7 +118,9 @@ def fetch(url=URL):
 def adjacent_intervals():
     """Observe each endpoint separately, with its own actual receive time."""
     observations = {}
-    for interval, span, seconds in (("1m", "1d", 60), ("15m", "5d", 900)):
+    for interval, span, seconds in (("1m", "1d", 60), ("15m", "5d", 900),
+                                    ("30m", "1mo", 1800), ("1h", "3mo", 3600),
+                                    ("1d", "1y", 86400)):
         try:
             url = f"https://xaus.com/api/v1/chart?symbol=xau&range={span}&interval={interval}"
             payload, observed, transport = fetch(url)
@@ -131,7 +133,11 @@ def adjacent_intervals():
                 reported_age_s=state.get("age_seconds"), tail_utc=utc(raw[-1]),
                 tail_age_s=observed-raw[-1], offset_s=raw[-1] % seconds,
                 off_grid=sum(t % seconds != 0 for t in raw),
-                duplicates=len(raw)-len(set(raw)), transport=transport)
+                duplicates=len(raw)-len(set(raw)), transport=transport,
+                rows=len(raw), last_raw_seconds=raw[-8:],
+                non_increasing=sum(b <= a for a, b in zip(raw, raw[1:])),
+                recent_irregular_steps=[dict(left=utc(a), right=utc(b), delta=b-a)
+                    for a, b in zip(raw, raw[1:]) if b-a != seconds][-6:])
         except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError) as exc:
             observations[interval] = {"error": type(exc).__name__}
     return observations

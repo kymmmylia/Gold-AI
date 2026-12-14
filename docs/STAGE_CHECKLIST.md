@@ -1,7 +1,7 @@
 # GOLD AI — LIVING STAGE CHECKLIST
 
-Last updated: 14 December 2026 • latest feed evidence 49310468777; PR CI 49316176702 attempt 2 in progress
-Current candidate: v0.12.6 / versionCode 55 / Build 55 (PR CI 49310485840 passed 345 Kotlin tests and all three emulator suites after isolated monitor retry; feed QA 49310468777 passed 42 Python tests but XAUS M5 live-feed acceptance failed; actual-phone acceptance pending)
+Last updated: 15 December 2026 MYT • Stage 4.30 PARTIAL
+Current candidate: v0.12.6 / versionCode 55 / Build 55. Live XAUS and separate physical Build 54 and 55 checks pending.
 Current stage: 4.30 — M5 Feed Timestamp Integrity (PARTIAL)
 Package: `com.goldai.mobile`
 Repository: https://github.com/kymmmylia/Gold-AI
@@ -391,3 +391,9 @@ S1 status: desk research complete; provider selection and live test pending. No 
 - [ ] Real-device reconnect/session test passes; keep FXCM test-only and XAUS unchanged until explicit provider migration approval.
 
 **S1.1 status:** policy and unit-test boundary implemented; live FXCM connection not yet possible without the SDK archive, EULA and demo login. No APK release is declared from this substage.
+
+
+### Stage 4.30-S1.1 demo callback handling • IN PROGRESS
+
+- [ ] Verify exact symbol aliases, session isolation, old callbacks, duplicate receipt protection, clock rollback and expiry in CI.
+- [ ] SDK integration, account/EULA, actual quotes and reconnect on a phone remain pending. The isolated policy cannot establish a live connection.

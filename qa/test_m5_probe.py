@@ -117,7 +117,18 @@ class XausProbeTests(unittest.TestCase):
         self.assertEqual(obs["15m"]["off_grid"], 1)
 
     def test_interval_failure_does_not_mask_following_valid_response(self):
-        with patch("m5_probe.fetch", side_effect=[TimeoutError(), (data(900, 1800), 1900, {})]):
+        with patch("m5_probe.fetch", side_effect=[TimeoutError()] + [(data(900, 1800), 1900, {})] * 4):
             obs = adjacent_intervals()
         self.assertEqual(obs["1m"]["error"], "TimeoutError")
         self.assertEqual(obs["15m"]["tail_age_s"], 100)
+
+    def test_higher_intervals_preserve_raw_steps_and_do_not_request_synthetic_h4(self):
+        with patch("m5_probe.fetch", return_value=(data(3600, 7200, 10800, 10801), 10900, {})) as get:
+            obs = adjacent_intervals()
+        self.assertEqual(set(obs), {"1m", "15m", "30m", "1h", "1d"})
+        self.assertEqual(len(get.call_args_list), 5)
+        self.assertEqual(obs["1h"]["last_raw_seconds"], [3600, 7200, 10800, 10801])
+        self.assertEqual(obs["1h"]["offset_s"], 1)
+        self.assertEqual(obs["1h"]["recent_irregular_steps"][-1]["delta"], 1)
+        self.assertEqual(obs["1d"]["offset_s"], 10801)
+        self.assertEqual(obs["30m"]["rows"], 4)
