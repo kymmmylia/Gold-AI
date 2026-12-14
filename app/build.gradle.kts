@@ -16,9 +16,9 @@ android {
         applicationId = "com.goldai.mobile"
         minSdk = 26
         targetSdk = 35
-        versionCode = 48
-        versionName = "0.11.9"
-        buildConfigField("String", "RELEASE_STAGE", "\"Stage 4.23 — Update-Compatible Build 48\"")
+        versionCode = 49
+        versionName = "0.12.0"
+        buildConfigField("String", "RELEASE_STAGE", "\"Stage 4.23.1 — GPT Astra UI Refinement\"")
     }
 
     signingConfigs {
