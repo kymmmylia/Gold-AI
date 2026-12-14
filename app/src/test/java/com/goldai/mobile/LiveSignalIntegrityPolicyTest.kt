@@ -77,6 +77,22 @@ class LiveSignalIntegrityPolicyTest {
         bias: ConfluenceBias = ConfluenceBias.BULLISH
     ): MultiTimeframeConfluenceSnapshot {
         val rows = MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES.map(::row)
+        val fullyAligned = !conflict && bias != ConfluenceBias.NEUTRAL &&
+            rows.all { it.isReady && it.dataFreshness == CandleFreshness.RECENT && it.direction == bias }
+        val hierarchy = MultiTimeframeHierarchySnapshot(
+            macroBias = if (fullyAligned) bias else ConfluenceBias.NEUTRAL,
+            confirmationBias = if (fullyAligned) bias else ConfluenceBias.NEUTRAL,
+            setupBias = if (fullyAligned) bias else ConfluenceBias.NEUTRAL,
+            alignmentStatus = when {
+                conflict -> MultiTimeframeAlignmentStatus.CONFLICTED
+                fullyAligned -> MultiTimeframeAlignmentStatus.CONFIRMED
+                else -> MultiTimeframeAlignmentStatus.UNCONFIRMED
+            },
+            conflictTypes = if (conflict) listOf(MultiTimeframeConflictType.WEIGHTED_DIVERGENCE) else emptyList(),
+            conflictTimeframes = if (conflict) rows.map { it.timeframe } else emptyList(),
+            isFullyAligned = fullyAligned,
+            detail = if (fullyAligned) "Test hierarchy aligned." else "Test hierarchy is not fully aligned."
+        )
         return MultiTimeframeConfluenceSnapshot(
             rows = rows,
             bias = bias,
@@ -88,7 +104,8 @@ class LiveSignalIntegrityPolicyTest {
             conflictDetected = conflict,
             isReady = true,
             message = "Test confluence",
-            warning = "Test only"
+            warning = "Test only",
+            hierarchy = hierarchy
         )
     }
 

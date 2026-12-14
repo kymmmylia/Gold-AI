@@ -1462,7 +1462,7 @@ private fun QualifiedSignalCard(
             Text("Rule evidence only • not win probability", color = Muted, fontSize = 9.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 InsightTile("TREND", confluence.actionableBias.label.uppercase(), confluence.actionableBias == ConfluenceBias.BULLISH, Modifier.weight(1f))
-                InsightTile("ALIGNMENT", "${confluence.agreementPercent}% MTF", confluence.hasRecentCoreData && !confluence.conflictDetected, Modifier.weight(1f))
+                InsightTile("ALIGNMENT", confluence.hierarchy.alignmentStatus.name, confluence.hierarchy.isFullyAligned, Modifier.weight(1f))
             }
             Text("MULTI-TIMEFRAME ALIGNMENT", color = White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1673,39 +1673,60 @@ private fun MultiTimeframeConfluenceCard(
     error: String?,
     onRefresh: () -> Unit
 ) {
+    val hierarchyStatus = snapshot.hierarchy.alignmentStatus
+    val hierarchyConfirmed = hierarchyStatus == MultiTimeframeAlignmentStatus.CONFIRMED
+    val hierarchyColor = when (hierarchyStatus) {
+        MultiTimeframeAlignmentStatus.CONFIRMED -> Teal
+        MultiTimeframeAlignmentStatus.CONFLICTED -> Red
+        MultiTimeframeAlignmentStatus.UNCONFIRMED -> Warning
+        MultiTimeframeAlignmentStatus.UNAVAILABLE -> Muted
+    }
     CardSurface {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("MULTI-TIMEFRAME CONFLUENCE", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                    Text("H4 / H1 macro • M30 / M15 confirm • M5 setup • M1 refine", color = Muted, fontSize = 8.sp)
+                    Text("H4/H1 macro → M30/M15 confirmation → M5 setup • M1 optional", color = Muted, fontSize = 7.sp)
                 }
                 StatusTag(
                     when {
-                        snapshot.conflictDetected -> "CONFLICT"
-                        snapshot.hasRecentCoreData -> "ANALYZED"
+                        hierarchyStatus == MultiTimeframeAlignmentStatus.CONFLICTED -> "CONFLICT"
+                        hierarchyConfirmed -> "ALIGNED"
+                        hierarchyStatus == MultiTimeframeAlignmentStatus.UNCONFIRMED -> "UNCONFIRMED"
                         snapshot.isReady -> "DELAYED"
                         isLoading -> "LOADING"
                         else -> "PARTIAL"
                     },
-                    snapshot.hasRecentCoreData && !snapshot.conflictDetected
+                    hierarchyConfirmed
                 )
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 MiniMetric("ACTIONABLE BIAS", snapshot.actionableBias.label.uppercase(), Modifier.weight(1f))
                 MiniMetric("AGREEMENT", if (snapshot.isReady) "${snapshot.agreementPercent}%" else "—", Modifier.weight(1f))
-                MiniMetric("READY TF", "${snapshot.readyTimeframeCount}/6", Modifier.weight(1f))
+                MiniMetric("CORE READY", "${snapshot.readyRequiredTimeframeCount}/5", Modifier.weight(1f))
             }
-            Text(snapshot.message, color = White, fontSize = 9.sp, fontWeight = FontWeight.Medium)
-            if (!snapshot.hasRecentCoreData || snapshot.conflictDetected) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                MiniMetric("MACRO", snapshot.hierarchy.macroBias.label.uppercase(), Modifier.weight(1f))
+                MiniMetric("CONFIRM", snapshot.hierarchy.confirmationBias.label.uppercase(), Modifier.weight(1f))
+                MiniMetric("SETUP", snapshot.hierarchy.setupBias.label.uppercase(), Modifier.weight(1f))
+            }
+            Text(snapshot.hierarchy.detail, color = hierarchyColor, fontSize = 8.sp, fontWeight = FontWeight.SemiBold)
+            if (snapshot.message != snapshot.hierarchy.detail) {
+                Text(snapshot.message, color = White, fontSize = 8.sp, fontWeight = FontWeight.Medium)
+            }
+            if (!hierarchyConfirmed) {
                 Text(
-                    "Weighted context: ${snapshot.bias.label} (non-actionable). ${when {
-                        snapshot.conflictDetected -> "Opposing timeframe evidence requires WAIT."
-                        !snapshot.isReady -> "Required core timeframes are incomplete; wait for full confirmation."
-                        else -> "One or more core timeframes are delayed; wait for recent completed candles."
-                    }}",
+                    "Weighted context: ${snapshot.bias.label} (non-actionable). All five core timeframes must align before a BUY or SELL can qualify.",
                     color = Warning,
                     fontSize = 8.sp
+                )
+            }
+            if (snapshot.hierarchy.conflictTypes.isNotEmpty()) {
+                Text(
+                    "CONFLICT EVIDENCE  •  ${snapshot.hierarchy.conflictTypes.joinToString(" / ") { it.label }}",
+                    color = Red,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
             HorizontalDivider(color = Border)
@@ -1716,12 +1737,12 @@ private fun MultiTimeframeConfluenceCard(
                         Text(
                             "Structure ${row.structureBias.label}  •  OHLC ${row.priceActionTrend}  •  FVG/OB ${row.activeBullishZones}/${row.activeBearishZones}",
                             color = Muted,
-                            fontSize = 8.sp
+                            fontSize = 7.sp
                         )
                         Text(
                             "${row.latestEventLabel}  •  ${row.latestSweepLabel}  •  ${row.dataFreshness.name}",
                             color = Muted.copy(alpha = 0.82f),
-                            fontSize = 8.sp
+                            fontSize = 7.sp
                         )
                     }
                     StatusTag(
@@ -1731,7 +1752,7 @@ private fun MultiTimeframeConfluenceCard(
                 }
             }
             if (error != null) Text(error, color = Warning, fontSize = 8.sp)
-            Text(snapshot.warning, color = Muted, fontSize = 8.sp)
+            Text(snapshot.warning, color = Muted, fontSize = 7.sp)
             TextButton(onClick = onRefresh, modifier = Modifier.align(Alignment.End)) {
                 Text(if (isLoading) "REFRESHING…" else "↻ REFRESH TIMEFRAMES", color = Gold, fontSize = 8.sp, fontWeight = FontWeight.Bold)
             }

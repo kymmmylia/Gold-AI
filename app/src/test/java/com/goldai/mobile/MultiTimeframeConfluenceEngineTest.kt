@@ -52,6 +52,11 @@ class MultiTimeframeConfluenceEngineTest {
         assertEquals(ConfluenceBias.BULLISH, result.bias)
         assertEquals(100, result.agreementPercent)
         assertFalse(result.conflictDetected)
+        assertEquals(MultiTimeframeAlignmentStatus.CONFIRMED, result.hierarchy.alignmentStatus)
+        assertTrue(result.hierarchy.isFullyAligned)
+        assertEquals(ConfluenceBias.BULLISH, result.hierarchy.macroBias)
+        assertEquals(ConfluenceBias.BULLISH, result.hierarchy.confirmationBias)
+        assertEquals(ConfluenceBias.BULLISH, result.hierarchy.setupBias)
     }
 
     @Test
@@ -63,6 +68,9 @@ class MultiTimeframeConfluenceEngineTest {
         assertEquals(ConfluenceBias.BEARISH, result.bias)
         assertEquals(100, result.agreementPercent)
         assertFalse(result.conflictDetected)
+        assertEquals(MultiTimeframeAlignmentStatus.CONFIRMED, result.hierarchy.alignmentStatus)
+        assertTrue(result.hierarchy.isFullyAligned)
+        assertEquals(ConfluenceBias.BEARISH, result.actionableBias)
     }
 
     @Test
@@ -231,6 +239,72 @@ class MultiTimeframeConfluenceEngineTest {
         assertFalse(result.isReady)
         assertEquals(ConfluenceBias.NEUTRAL, result.actionableBias)
         assertTrue(result.message.contains("conflicting duplicate"))
+    }
+
+
+    @Test
+    fun h4H1MacroSplitInvalidatesOtherwiseBullishWeightedConsensus() {
+        val data = market(setOf("H4", "M30", "M15", "M5"))
+        val result = MultiTimeframeConfluenceEngine.analyze(data, nowFor(data))
+
+        assertEquals(ConfluenceBias.BULLISH, result.bias)
+        assertTrue(result.conflictDetected)
+        assertTrue(result.hierarchy.conflictTypes.contains(MultiTimeframeConflictType.MACRO_SPLIT))
+        assertEquals(MultiTimeframeAlignmentStatus.CONFLICTED, result.hierarchy.alignmentStatus)
+        assertEquals(ConfluenceBias.NEUTRAL, result.actionableBias)
+        assertTrue(result.message.contains("H4/H1 macro split"))
+    }
+
+    @Test
+    fun m30M15ConfirmationSplitInvalidatesOtherwiseBullishWeightedConsensus() {
+        val data = market(setOf("H4", "H1", "M30", "M5"))
+        val result = MultiTimeframeConfluenceEngine.analyze(data, nowFor(data))
+
+        assertEquals(ConfluenceBias.BULLISH, result.bias)
+        assertTrue(result.conflictDetected)
+        assertTrue(result.hierarchy.conflictTypes.contains(MultiTimeframeConflictType.CONFIRMATION_SPLIT))
+        assertEquals(MultiTimeframeAlignmentStatus.CONFLICTED, result.hierarchy.alignmentStatus)
+        assertEquals(ConfluenceBias.NEUTRAL, result.actionableBias)
+        assertTrue(result.message.contains("M30/M15 confirmation split"))
+    }
+
+    @Test
+    fun m5CountertrendSetupInvalidatesOtherwiseBullishMacroAndConfirmation() {
+        val data = market(setOf("H4", "H1", "M30", "M15"))
+        val result = MultiTimeframeConfluenceEngine.analyze(data, nowFor(data))
+
+        assertEquals(ConfluenceBias.BULLISH, result.bias)
+        assertTrue(result.conflictDetected)
+        assertTrue(result.hierarchy.conflictTypes.contains(MultiTimeframeConflictType.SETUP_COUNTERTREND))
+        assertEquals(ConfluenceBias.NEUTRAL, result.actionableBias)
+        assertTrue(result.message.contains("M5 setup opposes"))
+    }
+
+    @Test
+    fun optionalM1CannotResolveAnOpposingRequiredM5Setup() {
+        val data = market(setOf("H4", "H1", "M30", "M15", "M1"))
+        val result = MultiTimeframeConfluenceEngine.analyze(data, nowFor(data))
+
+        assertTrue(result.conflictDetected)
+        assertTrue(result.hierarchy.conflictTypes.contains(MultiTimeframeConflictType.SETUP_COUNTERTREND))
+        assertEquals(ConfluenceBias.NEUTRAL, result.actionableBias)
+    }
+
+    @Test
+    fun partialAndDelayedCoreDataCannotPublishHierarchyConfirmation() {
+        val partial = market(setOf("H4", "H1", "M30", "M15", "M5")) - "H4"
+        val partialResult = MultiTimeframeConfluenceEngine.analyze(partial, nowFor(partial))
+        assertEquals(MultiTimeframeAlignmentStatus.UNAVAILABLE, partialResult.hierarchy.alignmentStatus)
+        assertFalse(partialResult.hierarchy.isFullyAligned)
+
+        val delayed = market(setOf("H4", "H1", "M30", "M15", "M5")).toMutableMap()
+        delayed["H4"] = delayed.getValue("H4").map {
+            it.copy(timestampSeconds = it.timestampSeconds - MarketTimeframe.H4.recentAfterSeconds * 2L)
+        }
+        val delayedResult = MultiTimeframeConfluenceEngine.analyze(delayed, now)
+        assertEquals(MultiTimeframeAlignmentStatus.UNAVAILABLE, delayedResult.hierarchy.alignmentStatus)
+        assertFalse(delayedResult.hierarchy.isFullyAligned)
+        assertEquals(ConfluenceBias.NEUTRAL, delayedResult.actionableBias)
     }
 
 }

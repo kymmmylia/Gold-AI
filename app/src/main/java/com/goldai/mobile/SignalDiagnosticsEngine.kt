@@ -166,8 +166,18 @@ internal object SignalDiagnosticsEngine {
             when {
                 confluence.conflictDetected -> "Bullish and bearish timeframe evidence conflict; the signal engine requires WAIT."
                 !confluence.isReady -> "Conflict status is provisional because required timeframe data is incomplete."
-                else -> "No weighted bullish/bearish conflict is detected."
+                else -> "No weighted or hierarchical timeframe conflict is detected."
             }
+        )
+        checks += SignalDiagnosticCheck(
+            "mtf_hierarchy", "H4/H1 → M30/M15 → M5 hierarchy",
+            when (confluence.hierarchy.alignmentStatus) {
+                MultiTimeframeAlignmentStatus.CONFIRMED -> SignalDiagnosticStatus.PASS
+                MultiTimeframeAlignmentStatus.CONFLICTED -> SignalDiagnosticStatus.BLOCKED
+                MultiTimeframeAlignmentStatus.UNCONFIRMED -> SignalDiagnosticStatus.BLOCKED
+                MultiTimeframeAlignmentStatus.UNAVAILABLE -> SignalDiagnosticStatus.REVIEW
+            },
+            confluence.hierarchy.detail
         )
         val hasPublishedRiskLevels = signal.entryPrice != null || signal.stopLoss != null ||
             signal.takeProfit != null || signal.riskReward != null || signal.targetMethod != null
@@ -204,11 +214,11 @@ internal object SignalDiagnosticsEngine {
             "mid_confirmation", "M30 / M15 confirmation",
             when {
                 candidate == null -> SignalDiagnosticStatus.INFO
-                signal.guardrails.midTimeframeConfirmations == 0 -> SignalDiagnosticStatus.BLOCKED
+                signal.guardrails.midTimeframeConfirmations < 2 -> SignalDiagnosticStatus.BLOCKED
                 else -> SignalDiagnosticStatus.PASS
             },
             if (candidate == null) "No directional candidate; confirmation count is not applicable."
-            else "${signal.guardrails.midTimeframeConfirmations}/2 middle timeframes confirm the candidate; at least one is required."
+            else "${signal.guardrails.midTimeframeConfirmations}/2 middle timeframes confirm the candidate; both M30 and M15 must confirm."
         )
         checks += SignalDiagnosticCheck(
             "agreement", "Directional agreement",
