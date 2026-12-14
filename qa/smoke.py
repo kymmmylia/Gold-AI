@@ -39,13 +39,22 @@ try:
  adb('logcat','-c')
  launch()
  fields=capture('startup')
- assert any('BUILD 52' in x for x,b in fields)
+ assert any('BUILD 53' in x for x,b in fields)
  sh('dumpsys','gfxinfo',pkg,'reset')
  for i,name in enumerate(['Signals','Live Chart','Tools','Stats','News','Outlook']):
   tap(name,i%2==0)
   fields=capture(name)
   expected={'Signals':'CURRENT SIGNAL','Live Chart':'PRICE CHART','Tools':'Gold AI Toolkit','Stats':'Analysis Journal','News':'Market News','Outlook':'XAUUSD (GOLD)'}
   assert any(expected[name] in x for x,b in fields),name
+  if name=='Outlook':
+   assert any('MARKET INTELLIGENCE' in x for x,b in fields)
+   for scroll_step in range(4):
+    if any('PRIMARY REASON' in x for x,b in fields): break
+    swipe()
+    fields=capture('outlook-intelligence-'+str(scroll_step))
+   assert any('PRIMARY REASON' in x for x,b in fields)
+   for metric in ('SESSION','SPOT','M5 OHLC','MTF','REGIME','DECISION'):
+    assert any(x==metric for x,b in fields),metric
   if name=='Signals':
    assert any('7 evidence groups' in x for x,b in fields)
    assert any(re.fullmatch(r'(100|[0-9]{1,2})/100',x) for x,b in fields)

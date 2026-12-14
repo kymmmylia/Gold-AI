@@ -4,24 +4,22 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.11.8` (versionCode 47) — Stage 4.23 Advanced Multi-Timeframe Signal Validation
+- Version: `0.12.4` (versionCode 53) — Stage 4.28 Market Intelligence
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current candidate — Stage 4.23 Advanced Multi-Timeframe Signal Validation (v0.11.8, Build 47)
+## Current candidate — Stage 4.28 Market Intelligence (v0.12.4, Build 53)
 
-- Adds an explicit five-timeframe hierarchy: H4/H1 macro context, M30/M15 confirmation, and M5 setup; M1 remains optional and cannot repair or overrule a core conflict.
-- Requires both H4 and H1 to share the same directional macro bias, both M30 and M15 to confirm that bias, and the M5 setup direction to agree before the hierarchy can publish an actionable BUY/SELL bias.
-- Detects and blocks H4/H1 macro splits, M30/M15 confirmation splits, macro-versus-confirmation opposition, M5 countertrend setup, internal structure-versus-composite direction mismatch and the existing weighted divergence conflict.
-- Conflicts are authoritative only when all five core timeframes contain recent, completed and validated candles. Partial, delayed or stale data remains unavailable/non-actionable and never becomes confirmed alignment.
-- Preserves the existing 65% weighted MTF agreement threshold, 75/100 qualification threshold, component score weights, direction logic, price-action calculations, risk-plan validation and existing data-integrity protections. The new hierarchy adds a conservative confirmation gate; it does not lower existing thresholds.
-- Live decisions and historical replay continue to use the same point-in-time MTF and signal evaluation path. Replay truncates each timeframe at the decision timestamp; future candles are used only to label outcomes.
-- Adds regression tests for bullish/bearish full alignment, macro split, confirmation split, M5 countertrend, optional M1 non-override, partial/delayed context, and live/replay WAIT parity.
-- Updates the Signals MTF dashboard with macro, confirmation and setup layer states, core readiness, conflict labels and a clear aligned/unconfirmed/conflicted status.
-- Includes the approved six-screen premium charcoal, metallic-gold and electric-teal UI candidate.
-- Preserves package identity `com.goldai.mobile`, persistent release signing identity, journal format, backup/restore, calculators, news and existing app sections. Analysis/paper-research only; broker order execution remains disabled.
-- This Gold AI repository does not contain the separate Gold Quant AI 28-feature engine. No code or model from Gold Quant AI is imported or merged into this standalone app.
-- Version 0.11.8 / versionCode 47. Full regression suite, debug/release APK builds, zipalign, package/version checks, persistent signing-certificate continuity and All-in-One/full-source ZIP generation passed in CI run 449. Physical-device acceptance remains pending.
+- Adds a unified Market Intelligence summary to Outlook, combining existing Gold AI evidence for estimated session context, public spot freshness, completed M5 OHLC consistency, required multi-timeframe alignment, deterministic M5 regime and the current BUY/SELL/WAIT decision.
+- Uses a conservative priority order: estimated session break; spot freshness; M5 freshness and spot/OHLC consistency; required H4/H1/M30/M15/M5 readiness and hierarchy; then regime and existing signal decision.
+- Shows the primary reason for the current market state and a six-part evidence strip. A trend label is descriptive context only and cannot create or upgrade a BUY/SELL signal.
+- Reuses the existing MarketSessionPolicy, SpotOhlcConsistencyPolicy, CandleFeedIntegrityPolicy, MultiTimeframeConfluenceEngine, MarketRegimeEngine, SignalDecisionConsistencyPolicy and existing signal/risk safeguards. No duplicate feed polling, new price provider or alternative qualification route is introduced.
+- Explicitly discloses that spot and OHLC are both from the XAUS public reference service. Their comparison is an internal consistency check, not independent multi-vendor confirmation or a Market4You broker bid/ask quote.
+- Adds regression coverage for session-break priority, stale spot, stale M5, spot/M5 divergence, incomplete and conflicted MTF evidence, high volatility, invalid risk plans and the existing qualified-signal path.
+- Preserves the existing BUY/SELL/WAIT strategy, seven evidence groups, 65% weighted MTF agreement, 75/100 qualification threshold, completed-candle/anomaly gates, risk-plan validation, paper journal, six-screen Astra UI, package ID and persistent release signing certificate.
+- Candidate: Gold AI v0.12.4 / versionCode 53 / package `com.goldai.mobile`. CI must pass the full regression suite, signed APK and package/signature checks, Build 52 → Build 53 emulator update smoke test, source ZIP and All-in-One ZIP integrity checks before release.
+- Standalone Gold AI only. The repository does not contain the separate Gold Quant AI 28-feature engine. Stage 4.28 neither imports nor combines Gold Quant AI code or models.
+- Analysis and paper research only. Broker order execution remains disabled.
 
 ## Included Premium UI Visual Rebuild (v0.11.7, Build 46)
 
