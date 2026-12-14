@@ -13,24 +13,28 @@ class SignalOutcomeTrackerTest {
         side: QualifiedSignalSide = QualifiedSignalSide.BUY,
         asOf: Long = decisionTime,
         entry: Double = 2_000.0,
-        stop: Double = 1_990.0,
-        target: Double = 2_020.0,
+        stop: Double? = null,
+        target: Double? = null,
         ratio: Double = 2.0
-    ) = QualifiedSignalSnapshot(
-        side = side,
-        candidateSide = side,
-        scorePercent = 88,
-        components = emptyList(),
-        entryPrice = entry,
-        stopLoss = stop,
-        takeProfit = target,
-        riskReward = ratio,
-        targetMethod = "2R",
-        asOfEpochSeconds = asOf,
-        reason = "Qualified test signal.",
-        warning = "Analysis only.",
-        riskPlanValidation = RiskPlanValidationPolicy.assess(side, entry, stop, target, ratio)
-    )
+    ): QualifiedSignalSnapshot {
+        val actualStop = stop ?: if (side == QualifiedSignalSide.SELL) 2_010.0 else 1_990.0
+        val actualTarget = target ?: if (side == QualifiedSignalSide.SELL) 1_980.0 else 2_020.0
+        return QualifiedSignalSnapshot(
+            side = side,
+            candidateSide = side,
+            scorePercent = 88,
+            components = emptyList(),
+            entryPrice = entry,
+            stopLoss = actualStop,
+            takeProfit = actualTarget,
+            riskReward = ratio,
+            targetMethod = "2R",
+            asOfEpochSeconds = asOf,
+            reason = "Qualified test signal.",
+            warning = "Analysis only.",
+            riskPlanValidation = RiskPlanValidationPolicy.assess(side, entry, actualStop, actualTarget, ratio)
+        )
+    }
 
     private fun candle(
         timestamp: Long,
