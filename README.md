@@ -4,7 +4,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.12.5` (versionCode 54) — Stage 4.29 Persistent Signal & Outcome Tracking
+- Last signed release: `0.12.5` (versionCode 54) — Stage 4.29. Current Stage 4.30 candidate: `0.12.6` (versionCode 55), pending final CI verification.
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
@@ -28,7 +28,7 @@ At every stage, update all three documents plus this README and the relevant sta
 - A descriptive hit rate is withheld until at least 30 resolved WIN/LOSS records exist. This is historical reference-candle analysis, not a win probability, broker fill, executed trade or forecast.
 - The optional Stage 4.28 background monitor also updates pending outcomes when the user has opted in and fresh, consistent market evidence is available. Android may defer scheduled checks; continuous monitoring is not guaranteed.
 - Retains analysis/paper-research only. No broker order execution, no changes to signal scoring thresholds, no Gold Quant AI imports, and no claim of equivalence to the missing separate 28-feature model.
-- Version 0.12.5 / versionCode 54. CI run [49220148047](https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047) passed: 324 unit tests, debug and signed release builds, package/version/certificate/zipalign checks, source and All-in-One ZIP checksum verification, Build 53 → Build 54 in-place emulator update, and all three emulator suites (background monitor, navigation/tracker/Stats, Live Chart). Physical-phone acceptance remains pending.
+- Last signed release Build 54 / v0.12.5 remains the installable baseline. Stage 4.30 candidate is v0.12.6 / versionCode 55 / Build 55. CI run [49240177738](https://github.com/kymmmylia/Gold-AI/actions/runs/49240177738) passed 330 unit tests, debug and signed APK builds, existing signing-certificate and zipalign checks; the workflow package/version assertion was stale and has now been corrected. Do not install or release Build 55 until the fresh full CI and emulator suites pass. Physical-phone acceptance remains pending.
 
 ## Historical baseline — Stage 4.23 Advanced Multi-Timeframe Signal Validation (v0.11.8, Build 47)
 
