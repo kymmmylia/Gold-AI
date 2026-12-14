@@ -84,3 +84,11 @@ Current PR at last check: [#32](https://github.com/kymmmylia/Gold-AI/pull/32), d
 - Root cause: the test used `lastTimestamp = now - 360`, which is not aligned to the 300-second M5 epoch boundary. The new Stage 4.30 integrity rule correctly rejected the fixture. This was a test setup defect, not evidence that the production check should be relaxed.
 - Test correction commit `6eadc7e98a310de1458d548c3dca16dd5ad75da5` now uses an aligned M5 open at `now - 300`, a quote timestamp five seconds after the close, and explicit assertions for the close and quote timestamps.
 - No production code, 30-second pre-close skew limit, 90-second freshness limit, BUY/SELL thresholds or scoring weights were changed by this correction. Full regression and CI rerun are required.
+
+## 2026-12-14 — Stage 4.30 Build 55 metadata and emulator baseline correction
+
+- The corrected Stage 4.30 regression passed: 330 tests, zero skipped/errors/failures in run [49240177738](https://github.com/kymmmylia/Gold-AI/actions/runs/49240177738). Debug and signed release APK builds succeeded.
+- `apksigner` reported the expected existing Gold AI release certificate SHA-256 `66405300e8ec94efef82718087d2f2534affb79e8bccbb2521710ee49863099f`; zipalign verification passed.
+- The release verification step failed only because the workflow's `aapt dump badging` grep still expected versionCode 54 / versionName 0.12.5 although Gradle declares 55 / 0.12.6. This was a stale workflow assertion, not a certificate mismatch.
+- Corrected `app/build.gradle.kts` RELEASE_STAGE to Stage 4.30; corrected workflow package/version assertion to `com.goldai.mobile` versionCode 55 / versionName 0.12.6; updated emulator smoke UI assertion to BUILD 55; and replaced the stale Build 54 baseline checksum with the verified SHA-256 from run 49229673054 (`bb1dd5786533b1aa3328dd84ddedb1f5a5935d90e38a18bd7cdc08b0dda24a9d`).
+- Fresh CI is required to validate the metadata corrections, signed Build 55, Build 54-to-55 install-over, all emulator suites and refreshed handover package. No Build 55 release is available until then.
