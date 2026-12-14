@@ -37,6 +37,8 @@ internal data class PriceCandle(
 internal object MarketDataRepository {
     private const val BASE_URL = "https://xaus.com"
     private const val USER_AGENT = "GoldAI-Android/0.11.5"
+    // Reject chart responses that are stale or cached beyond one M5 interval.
+    private const val MAXIMUM_CHART_RESPONSE_AGE_SECONDS = 300L
     private val quoteRequests = SingleFlightRequestCoordinator<String, SpotQuote>()
     private val candleRequests = SingleFlightRequestCoordinator<String, CandleSeriesSnapshot>()
     private val jsonRequests = SingleFlightRequestCoordinator<String, JSONObject>()
@@ -187,6 +189,7 @@ internal object MarketDataRepository {
             "/api/v1/chart?symbol=xau&range=${request.range}&interval=${request.interval}",
             "candles:${timeframe.code}"
         )
+        validateChartResponseFreshness(json, Instant.now())
         val points = json.optJSONArray("points")
             ?: throw IOException("The chart provider returned no candle list.")
 
@@ -208,6 +211,37 @@ internal object MarketDataRepository {
 
         val snapshot = prepareProviderSnapshot(rawCandles, timeframe, minOf(requestedAt, Instant.now().epochSecond))
         return requireUsableProviderSnapshot(snapshot, timeframe.code)
+    }
+
+    /**
+     * XAUS documents a canonical data_state on every endpoint and updated_at as
+     * the response-generation timestamp. A cached payload must not be trusted
+     * when the response is old, stale, missing metadata or malformed.
+     */
+    internal fun validateChartResponseFreshness(json: JSONObject, now: Instant) {
+        val dataState = json.optJSONObject("data_state")
+            ?: throw IOException("The chart provider response has no data_state freshness metadata.")
+        val status = dataState.optString("status", "unknown").trim().lowercase()
+        if (status != "fresh") {
+            throw IOException("The chart provider OHLC data is $status; waiting for a fresh chart response.")
+        }
+
+        val updatedAtText = json.optString("updated_at", "").trim()
+        if (updatedAtText.isBlank()) {
+            throw IOException("The chart provider response has no updated_at timestamp.")
+        }
+        val updatedAt = runCatching { Instant.parse(updatedAtText) }.getOrNull()
+            ?: throw IOException("The chart provider updated_at timestamp could not be verified.")
+        if (updatedAt.isAfter(now.plusSeconds(120L))) {
+            throw IOException("The chart provider response timestamp is unexpectedly in the future.")
+        }
+
+        val responseAgeSeconds = Duration.between(updatedAt, now).seconds.coerceAtLeast(0L)
+        if (responseAgeSeconds > MAXIMUM_CHART_RESPONSE_AGE_SECONDS) {
+            throw IOException(
+                "The chart provider response is ${responseAgeSeconds}s old; waiting for a fresh OHLC response."
+            )
+        }
     }
 
     internal fun requireUsableProviderSnapshot(

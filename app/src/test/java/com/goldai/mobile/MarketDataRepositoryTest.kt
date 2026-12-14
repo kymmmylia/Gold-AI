@@ -1,6 +1,8 @@
 package com.goldai.mobile
 
 import java.io.IOException
+import java.time.Instant
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
@@ -103,6 +105,66 @@ class MarketDataRepositoryTest {
         assertEquals(1, result.quality.duplicateSourceCandles)
         assertEquals(1, result.quality.conflictingDuplicateCandles)
         assertEquals(1, result.quality.recentConflictingDuplicateCandles)
+    }
+
+    private val chartResponseNow = Instant.parse("2026-12-14T12:00:00Z")
+
+    private fun chartResponse(
+        status: String = "fresh",
+        updatedAt: Instant = chartResponseNow
+    ) = JSONObject()
+        .put("data_state", JSONObject().put("status", status))
+        .put("updated_at", updatedAt.toString())
+
+    @Test
+    fun freshChartResponseMetadataIsAccepted() {
+        MarketDataRepository.validateChartResponseFreshness(chartResponse(), chartResponseNow)
+    }
+
+    @Test
+    fun chartResponseAtFiveMinuteAgeBoundaryIsAccepted() {
+        val response = chartResponse(updatedAt = chartResponseNow.minusSeconds(300L))
+        MarketDataRepository.validateChartResponseFreshness(response, chartResponseNow)
+    }
+
+    @Test(expected = IOException::class)
+    fun staleChartResponseIsRejected() {
+        MarketDataRepository.validateChartResponseFreshness(chartResponse(status = "stale"), chartResponseNow)
+    }
+
+    @Test(expected = IOException::class)
+    fun unavailableChartResponseIsRejected() {
+        MarketDataRepository.validateChartResponseFreshness(chartResponse(status = "unavailable"), chartResponseNow)
+    }
+
+    @Test(expected = IOException::class)
+    fun chartResponseWithoutDataStateIsRejected() {
+        val response = JSONObject().put("updated_at", chartResponseNow.toString())
+        MarketDataRepository.validateChartResponseFreshness(response, chartResponseNow)
+    }
+
+    @Test(expected = IOException::class)
+    fun chartResponseWithoutUpdatedAtIsRejected() {
+        val response = JSONObject().put("data_state", JSONObject().put("status", "fresh"))
+        MarketDataRepository.validateChartResponseFreshness(response, chartResponseNow)
+    }
+
+    @Test(expected = IOException::class)
+    fun chartResponseWithInvalidUpdatedAtIsRejected() {
+        val response = chartResponse().put("updated_at", "not-a-timestamp")
+        MarketDataRepository.validateChartResponseFreshness(response, chartResponseNow)
+    }
+
+    @Test(expected = IOException::class)
+    fun chartResponseOlderThanFiveMinutesIsRejected() {
+        val response = chartResponse(updatedAt = chartResponseNow.minusSeconds(301L))
+        MarketDataRepository.validateChartResponseFreshness(response, chartResponseNow)
+    }
+
+    @Test(expected = IOException::class)
+    fun chartResponseTimestampTooFarInFutureIsRejected() {
+        val response = chartResponse(updatedAt = chartResponseNow.plusSeconds(121L))
+        MarketDataRepository.validateChartResponseFreshness(response, chartResponseNow)
     }
 
 }
