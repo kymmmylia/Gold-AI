@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: gold-ai-stage4-29-final-${{ github.ref }}
+  group: gold-ai-premium-ui-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -150,7 +150,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(contains(github.event.head_commit.message, '[monitor-only]') && '["monitor"]' || contains(github.event.head_commit.message, '[chart-only]') && '["chart"]' || '["monitor","navigation","chart"]') }}
+        suite: ${{ fromJSON(contains(github.event.head_commit.message, '[monitor-only]') && '["monitor"]' || '["monitor","navigation","chart"]') }}
     permissions:
       actions: read
       contents: read
