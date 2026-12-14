@@ -72,26 +72,26 @@ class SignalOutcomeTrackerTest {
     @Test
     fun buyAndSellTargetAndStopTouchesResolveConservatively() {
         val buyWin = SignalOutcomePolicy.resolve(
-            record(), listOf(candle(decisionTime, high = 2_021.0)), quality(decisionTime + 300L, decisionTime),
-            decisionTime + 300L
+            record(), listOf(candle(decisionTime + 300L, high = 2_021.0)), quality(decisionTime + 600L, decisionTime + 300L),
+            decisionTime + 600L
         )
         assertEquals(TrackedSignalOutcome.WIN, buyWin.outcome)
 
         val buyLoss = SignalOutcomePolicy.resolve(
-            record(), listOf(candle(decisionTime, low = 1_989.0)), quality(decisionTime + 300L, decisionTime),
+            record(), listOf(candle(decisionTime + 300L, low = 1_989.0)), quality(decisionTime + 300L, decisionTime),
             decisionTime + 300L
         )
         assertEquals(TrackedSignalOutcome.LOSS, buyLoss.outcome)
 
         val sellRecord = record(QualifiedSignalSide.SELL)
         val sellWin = SignalOutcomePolicy.resolve(
-            sellRecord, listOf(candle(decisionTime, high = 2_005.0, low = 1_979.0)),
+            sellRecord, listOf(candle(decisionTime + 300L, high = 2_005.0, low = 1_979.0)),
             quality(decisionTime + 300L, decisionTime), decisionTime + 300L
         )
         assertEquals(TrackedSignalOutcome.WIN, sellWin.outcome)
 
         val sellLoss = SignalOutcomePolicy.resolve(
-            sellRecord, listOf(candle(decisionTime, open = 2_011.0, high = 2_012.0, low = 1_995.0)),
+            sellRecord, listOf(candle(decisionTime + 300L, open = 2_011.0, high = 2_012.0, low = 1_995.0)),
             quality(decisionTime + 300L, decisionTime), decisionTime + 300L
         )
         assertEquals(TrackedSignalOutcome.LOSS, sellLoss.outcome)
@@ -101,7 +101,7 @@ class SignalOutcomeTrackerTest {
     fun sameCandleStopAndTargetTouchIsAmbiguousNotAWinOrLoss() {
         val result = SignalOutcomePolicy.resolve(
             record(),
-            listOf(candle(decisionTime, high = 2_021.0, low = 1_989.0)),
+            listOf(candle(decisionTime + 300L, high = 2_021.0, low = 1_989.0)),
             quality(decisionTime + 300L, decisionTime),
             decisionTime + 300L
         )
@@ -121,9 +121,9 @@ class SignalOutcomeTrackerTest {
 
     @Test
     fun twelveCompletedBarsWithoutTouchExpireAndShorterWindowsRemainPending() {
-        val short = (0 until 3).map { candle(decisionTime + it * 300L) }
+        val short = (0 until 3).map { candle(decisionTime + (it + 1) * 300L) }
         val pending = SignalOutcomePolicy.resolve(
-            record(), short, quality(decisionTime + 900L, decisionTime + 600L), decisionTime + 900L
+            record(), short, quality(decisionTime + 1_200L, decisionTime + 900L), decisionTime + 1_200L
         )
         assertEquals(TrackedSignalOutcome.PENDING, pending.outcome)
         assertEquals(3, pending.barsHeld)
@@ -132,7 +132,7 @@ class SignalOutcomeTrackerTest {
             candle(decisionTime + it * 300L)
         }
         val expired = SignalOutcomePolicy.resolve(
-            record(), full, quality(decisionTime + 3_600L, decisionTime + 3_300L), decisionTime + 3_600L
+            record(), full, quality(decisionTime + 3_900L, decisionTime + 3_600L), decisionTime + 3_900L
         )
         assertEquals(TrackedSignalOutcome.EXPIRED, expired.outcome)
         assertEquals(12, expired.barsHeld)
@@ -141,7 +141,7 @@ class SignalOutcomeTrackerTest {
     @Test
     fun staleOrMissingQualityDoesNotResolveAnOutcome() {
         val staleQuality = quality(decisionTime + 10_000L, decisionTime)
-        val candles = listOf(candle(decisionTime, high = 2_021.0))
+        val candles = listOf(candle(decisionTime + 300L, high = 2_021.0))
         val result = SignalOutcomePolicy.resolve(
             record(), candles, staleQuality, decisionTime + 10_000L
         )
@@ -155,7 +155,7 @@ class SignalOutcomeTrackerTest {
         val flagged = base.copy(
             anomalies = listOf(
                 CandleAnomaly(
-                    timestampSeconds = decisionTime,
+                    timestampSeconds = decisionTime + 300L,
                     type = CandleAnomalyType.EXTREME_RANGE,
                     observedMultiple = 9.0,
                     description = "Test anomaly",
@@ -166,12 +166,12 @@ class SignalOutcomeTrackerTest {
                     thresholdValue = 24.0,
                     baselineSampleCount = 20,
                     previousClose = 2_000.0,
-                    candle = candle(decisionTime, high = 2_021.0)
+                    candle = candle(decisionTime + 300L, high = 2_021.0)
                 )
             )
         )
         val result = SignalOutcomePolicy.resolve(
-            record(), listOf(candle(decisionTime, high = 2_021.0)), flagged, decisionTime + 300L
+            record(), listOf(candle(decisionTime + 300L, high = 2_021.0)), flagged, decisionTime + 600L
         )
         assertEquals(TrackedSignalOutcome.DATA_GAP, result.outcome)
     }
