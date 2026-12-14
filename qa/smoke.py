@@ -5,12 +5,29 @@ def adb(*args):
  return sp.check_output(['adb',*map(str,args)],timeout=40).decode(errors='replace')
 def sh(*args):return adb('shell',*args)
 pkg='com.goldai.mobile'
+def ensure_device():
+ for attempt in range(8):
+  try:
+   state=sp.run(['adb','get-state'],capture_output=True,text=True,timeout=10)
+   if state.returncode==0 and state.stdout.strip()=='device':
+    return
+  except Exception:
+   pass
+  for mode in ('offline','device'):
+   try:
+    sp.run(['adb','reconnect',mode],capture_output=True,text=True,timeout=10)
+   except Exception:
+    pass
+  time.sleep(2)
+ raise RuntimeError('Android emulator did not return after the offline-network probe')
 def launch():
+ ensure_device()
  print(sh('am','start','-W','-n',pkg+'/.MainActivity'),flush=True)
  time.sleep(3)
 def capture(tag):
+ ensure_device()
  time.sleep(1.1)
- (d/(tag+'.png')).write_bytes(sp.check_output(['adb','exec-out','screencap','-p']))
+ (d/(tag+'.png')).write_bytes(sp.check_output(['adb','exec-out','screencap','-p'],timeout=20))
  for i in range(3):
   try:
    sh('uiautomator','dump','/sdcard/view.xml')
@@ -25,6 +42,7 @@ def capture(tag):
  print(tag,[x for x,b in fields if x][:34],flush=True)
  return fields
 def tap(name,last=False):
+ ensure_device()
  rows=[b for x,b in fields if x==name]
  x,y,r,s=rows[-1 if last else 0]
  sh('input','tap',(x+r)//2,(y+s)//2)
@@ -39,7 +57,7 @@ try:
  adb('logcat','-c')
  launch()
  fields=capture('startup')
- assert any('BUILD 53' in x for x,b in fields)
+ assert any('BUILD 54' in x for x,b in fields)
  sh('dumpsys','gfxinfo',pkg,'reset')
  for i,name in enumerate(['Signals','Live Chart','Tools','Stats','News','Outlook']):
   tap(name,i%2==0)
@@ -50,6 +68,9 @@ try:
    assert any('7 evidence groups' in x for x,b in fields)
    assert any(re.fullmatch(r'(100|[0-9]{1,2})/100',x) for x,b in fields)
    assert any(x in ('BUY','SELL','WAIT') for x,b in fields)
+   assert any('SIGNAL OUTCOME TRACKER' in x for x,b in fields)
+  if name=='Stats':
+   assert any('AUTO SIGNAL TRACKING' in x for x,b in fields)
   if name=='Live Chart':
    for attempt in range(3):
     if any(x=='Full' for x,b in fields): break
@@ -154,8 +175,12 @@ try:
   logs=sh('dumpsys','notification','--noredact')
   (d/'monitor-notifications.txt').write_text('\n'.join(l for l in logs.splitlines() if pkg in l or 'No validated internet' in l))
  finally:
-  sh('cmd','connectivity','airplane-mode','disable')
+  try:
+   sh('cmd','connectivity','airplane-mode','disable')
+  except Exception as error:
+   print('Airplane-mode restore command needs ADB recovery:',repr(error),flush=True)
  time.sleep(7)
+ ensure_device()
  launch()
  fields=capture('monitorReturn')
  if not any(x=='Stop monitoring' for x,b in fields):
@@ -187,5 +212,12 @@ try:
  assert 'FATAL EXCEPTION' not in adb('logcat','-b','crash','-d')
  assert sh('pidof',pkg).strip()
 finally:
- (d/'frames.txt').write_text(sh('dumpsys','gfxinfo',pkg))
- (d/'crash.txt').write_text(adb('logcat','-b','crash','-d'))
+ try:
+  ensure_device()
+  (d/'frames.txt').write_text(sh('dumpsys','gfxinfo',pkg))
+ except Exception as error:
+  (d/'frames.txt').write_text('Emulator unavailable while collecting gfxinfo: '+repr(error))
+ try:
+  (d/'crash.txt').write_text(adb('logcat','-b','crash','-d'))
+ except Exception as error:
+  (d/'crash.txt').write_text('Emulator unavailable while collecting crash log: '+repr(error))
