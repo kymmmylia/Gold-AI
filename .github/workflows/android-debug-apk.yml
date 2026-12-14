@@ -15,7 +15,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  feed-evidence:
+    if: github.event_name == 'push' && github.ref_name == 'stage-4.30-m5-feed-timestamp-integrity' && startsWith(github.event.head_commit.message, '[feed-qa]')
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 13
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Require evidence-only changes
+        run: |
+          git diff --exit-code HEAD^ HEAD -- . ':!qa/biquote_probe.py' ':!qa/test_biquote_probe.py' ':!.github/workflows/android-debug-apk.yml' ':!docs/*' ':!README.md'
+      - run: python3 -m unittest discover -s qa -p 'test_biquote_probe.py'
+      - run: python3 qa/m5_probe.py
+      - run: python3 qa/biquote_probe.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gold-AI-Biquote-XAUUSD-probe
+          path: results/biquote-provider-probe.json
+          if-no-files-found: error
+          retention-days: 30
+
   build:
+    if: ${{ !(github.event_name == 'push' && github.ref_name == 'stage-4.30-m5-feed-timestamp-integrity' && startsWith(github.event.head_commit.message, '[feed-qa]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -71,7 +96,7 @@ jobs:
       - name: Probe Biquote XAUUSD feed contract (non-blocking candidate)
         if: github.event_name == 'push'
         continue-on-error: true
-        timeout-minutes: 8
+        timeout-minutes: 12
         run: python3 qa/biquote_probe.py
 
       - name: Upload Biquote XAUUSD probe evidence

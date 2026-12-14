@@ -1,4 +1,6 @@
 import unittest
+from unittest.mock import patch
+from biquote_probe import compare_quotes, coverage_snapshot, fetch_xaus_quote
 from datetime import datetime, timezone
 
 from biquote_probe import parse_utc, parse_bar, summarize_bars
@@ -67,6 +69,55 @@ class BiquoteProbeTests(unittest.TestCase):
         result = summarize_bars(rows, start + 30 * 300 + 140)
         self.assertEqual(len(result["off_grid"]), 1)
         self.assertEqual(result["off_grid"][0] % 300, 127)
+
+
+    def test_submicrosecond_fraction_must_not_be_truncated(self):
+        with self.assertRaises(ValueError):
+            parse_utc("2026-12-14T10:00:00.0000001Z")
+
+    def test_forming_bar_required_adjacent_and_current(self):
+        now = 1797242400
+        closed = bar(now - 300)
+        for offset in (None, -300, 300, 600):
+            rows = [closed] if offset is None else [closed, bar(now + offset, True)]
+            self.assertFalse(summarize_bars(rows, now)["current_forming_bar"])
+        rows = [closed, bar(now, True)]
+        for age, expected in ((-1, False), (0, True), (299, True), (300, False)):
+            self.assertEqual(summarize_bars(rows, now + age)["current_forming_bar"], expected)
+
+    def test_comparison_rechecks_both_ages_and_recovers(self):
+        now = 1797242400
+        for valid, left, right, expected in ((False, 1, 1, False), (True, 91, 1, False),
+                (True, 1, 91, False), (True, -1, 1, False), (True, 90, 0, True)):
+            sample = dict(checks_passed=valid, tick_time_epoch=now-left, tick_mid=100)
+            quote = dict(fresh=True, price=100, as_of_utc=stamp(now-right))
+            result = compare_quotes(sample, quote, now)
+            self.assertEqual("absolute_price_difference_percent" in result, expected)
+
+    def test_negative_or_non_finite_reported_age_is_not_fresh(self):
+        now = 1797242400
+        for age in (-1, True, "NaN", "inf", 0):
+            data = dict(price_as_of=stamp(now), spot_usd_oz=100,
+                        data_state=dict(status="fresh", age_seconds=age))
+            with patch("biquote_probe.get_json", return_value=(200, data)), patch("time.time", return_value=now):
+                self.assertEqual(fetch_xaus_quote()["fresh"], age == 0)
+
+    def test_interval_failure_does_not_hide_next_interval(self):
+        now = 1797242400
+        def get(base, path):
+            key = path.split("interval=")[1].split("&")[0]
+            if key == "1m":
+                raise TimeoutError()
+            if key == "15m":
+                key = "1h"
+            return 200, dict(symbol="XAUUSD", interval=key, bars=[bar(now-1800), bar(now, True)])
+        with patch("biquote_probe.get_json", side_effect=get), patch("time.time", return_value=now):
+            result = coverage_snapshot()
+        self.assertEqual(len(result), 7)
+        self.assertIn("error", result["1m"])
+        self.assertIn("error", result["15m"])
+        self.assertTrue(result["30m"]["current_forming_bar"])
+        self.assertEqual(result["1h"]["off_grid"], 1)
 
 
 if __name__ == "__main__":

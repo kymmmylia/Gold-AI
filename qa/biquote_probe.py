@@ -6,6 +6,7 @@ reported explicitly; PASS_CANDIDATE is not production acceptance or broker parit
 """
 import json
 import math
+import re
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -20,6 +21,10 @@ INTERVAL = 300
 def parse_iso_utc(value, require_whole_seconds=False):
     if not isinstance(value, str) or not value.strip():
         raise ValueError("missing UTC timestamp")
+    if require_whole_seconds and not re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.0+)?(?:Z|\+00:00)", value
+    ):
+        raise ValueError("expected exact whole UTC seconds")
     dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if dt.tzinfo is None or dt.utcoffset() != timedelta(0):
         raise ValueError("timestamp must include UTC timezone")
@@ -64,7 +69,7 @@ def parse_bar(item):
     }
 
 
-def summarize_bars(bars, now_epoch):
+def summarize_bars(bars, now_epoch, interval=INTERVAL):
     parsed, malformed = [], []
     for index, item in enumerate(bars):
         try:
@@ -77,16 +82,16 @@ def summarize_bars(bars, now_epoch):
     open_bars = [row for row in parsed if row["is_open"]]
     all_times = [row["open_epoch"] for row in parsed]
     duplicates = len(all_times) != len(set(all_times))
-    off_grid = [row["open_epoch"] for row in parsed if row["open_epoch"] % INTERVAL != 0]
+    off_grid = [row["open_epoch"] for row in parsed if row["open_epoch"] % interval != 0]
     bad_ohlc = [row for row in parsed if not row["valid_ohlc"]]
     recent = closed[-30:]
     gaps = [
         {"from": a["open_epoch"], "to": b["open_epoch"], "seconds": b["open_epoch"] - a["open_epoch"]}
         for a, b in zip(recent, recent[1:])
-        if b["open_epoch"] - a["open_epoch"] != INTERVAL
+        if b["open_epoch"] - a["open_epoch"] != interval
     ]
     latest_closed = closed[-1] if closed else None
-    close_epoch = latest_closed["open_epoch"] + INTERVAL if latest_closed else None
+    close_epoch = latest_closed["open_epoch"] + interval if latest_closed else None
     close_age = now_epoch - close_epoch if close_epoch is not None else None
     latest_open = open_bars[-1] if open_bars else None
     open_is_latest = latest_open is None or latest_open["open_epoch"] == max(all_times, default=-1)
@@ -105,6 +110,11 @@ def summarize_bars(bars, now_epoch):
         "latest_closed_age_seconds": close_age,
         "latest_open": latest_open,
         "open_bar_is_latest": open_is_latest,
+        "current_forming_bar": (
+            len(open_bars) == 1 and open_is_latest and close_epoch is not None
+            and latest_open["open_epoch"] == close_epoch
+            and close_epoch <= now_epoch < close_epoch + interval
+        ),
     }
 
 
@@ -126,6 +136,8 @@ def fetch_xaus_quote():
         reported_age = data_state.get("age_seconds")
         ages = [now - as_of]
         if reported_age is not None:
+            if isinstance(reported_age, bool) or not math.isfinite(float(reported_age)) or float(reported_age) < 0:
+                raise ValueError("invalid XAUS age")
             ages.append(float(reported_age))
         age = max(ages)
         updated_age = None
@@ -173,6 +185,8 @@ def fetch_sample(report, label):
         status, tick = get_json(BIQUOTE_BASE, "/api/XAUUSD?allowStale=false")
         tick_time = parse_utc(tick.get("timestamp") or tick.get("lastQuoteAt"))
         now = time.time()
+        if isinstance(tick.get("mid"), bool) or isinstance(tick.get("quoteAgeSeconds"), bool):
+            raise ValueError("boolean price or age")
         mid = float(tick.get("mid"))
         source = str(tick.get("source") or "").strip()
         market_state = str(tick.get("marketState", "")).lower()
@@ -247,6 +261,8 @@ def fetch_sample(report, label):
         add_check(report, "recent_30_bar_continuity", len(closed[-30:]) >= 30 and not summary["recent_gaps"],
                   {"recent_gaps": summary["recent_gaps"][:5]}, label)
         if market_state == "open":
+            add_check(report, "current_forming_bar", summary["current_forming_bar"],
+                      {"close_epoch": close_epoch, "forming_count": len(summary["open_bars"])}, label)
             age = summary["latest_closed_age_seconds"]
             add_check(report, "latest_closed_bar_fresh", age is not None and 0 <= age <= INTERVAL,
                       {"age_seconds": age}, label)
@@ -279,33 +295,59 @@ def fetch_sample(report, label):
         sample["ohlc_error"] = repr(error)
         add_check(report, "ohlc_payload", False, {"error": repr(error)}, label)
 
-    xaus = fetch_xaus_quote()
-    sample["xaus_quote"] = xaus
-    if xaus.get("available") and xaus.get("fresh") and mid is not None and tick_time is not None:
-        xaus_epoch = parse_iso_utc(xaus["as_of_utc"])
-        time_gap = abs(tick_time - xaus_epoch)
-        sample["cross_source_comparison"] = {
-            "status": "COMPARABLE" if time_gap <= 90 else "NOT_TIME_ALIGNED",
-            "biquote_source": source,
-            "xaus_source": xaus.get("source"),
-            "quote_time_gap_seconds": time_gap,
-            "biquote_mid": mid,
-            "xaus_spot": xaus["price"],
-            "absolute_price_difference": round(abs(mid - xaus["price"]), 5),
-            "absolute_price_difference_percent": round(abs(mid - xaus["price"]) / xaus["price"] * 100, 6),
-            "note": "Descriptive comparison only; no price-difference acceptance threshold has been approved.",
-        }
-    else:
-        sample["cross_source_comparison"] = {
-            "status": "UNAVAILABLE_OR_STALE",
-            "biquote_source": source,
-            "xaus": xaus,
-        }
     sample["checks_passed"] = all(
         row["passed"] for row in report["checks"][before:]
         if row.get("sample") == label
     )
+    xaus = fetch_xaus_quote()
+    sample["xaus_quote"] = xaus
+    sample["cross_source_comparison"] = compare_quotes(sample, xaus, time.time())
     return sample
+
+
+def compare_quotes(sample, xaus, now):
+    tick_time = sample.get("tick_time_epoch")
+    mid = sample.get("tick_mid")
+    source = sample.get("tick_source")
+    if (not sample.get("checks_passed") or not xaus.get("fresh")
+            or tick_time is None or not 0 <= now - tick_time <= 90):
+        return {"status": "UNAVAILABLE_OR_STALE", "biquote_source": source}
+    xaus_epoch = parse_iso_utc(xaus["as_of_utc"])
+    if not 0 <= now - xaus_epoch <= 90:
+        return {"status": "UNAVAILABLE_OR_STALE", "biquote_source": source}
+    gap = abs(tick_time - xaus_epoch)
+    return {
+        "status": "COMPARABLE", "quote_time_gap_seconds": gap,
+        "biquote_source": source, "xaus_source": xaus.get("source"),
+        "biquote_mid": mid, "xaus_spot": xaus["price"],
+        "absolute_price_difference": round(abs(mid - xaus["price"]), 5),
+        "absolute_price_difference_percent": round(abs(mid - xaus["price"]) / xaus["price"] * 100, 6),
+        "note": "Descriptive only. The prices can be from different seconds.",
+    }
+
+
+def coverage_snapshot():
+    """Independent interval observations. Session breaks are reported, never filled."""
+    coverage = {}
+    for key, seconds in (("1m", 60), ("5m", 300), ("15m", 900), ("30m", 1800),
+                         ("1h", 3600), ("4h", 14400), ("1d", 86400)):
+        try:
+            status, payload = get_json(BIQUOTE_BASE, f"/api/XAUUSD/ohlc?interval={key}&limit=100")
+            if (status != 200 or payload.get("symbol") != "XAUUSD"
+                    or payload.get("interval") != key or not isinstance(payload.get("bars"), list)):
+                raise ValueError("unexpected response identity or bars")
+            data = summarize_bars(payload["bars"], time.time(), seconds)
+            coverage[key] = {
+                "closed": len(data["closed"]), "forming": len(data["open_bars"]),
+                "current_forming_bar": data["current_forming_bar"],
+                "malformed": len(data["malformed"]), "bad_ohlc": len(data["bad_ohlc"]),
+                "duplicates": data["duplicates"], "off_grid": len(data["off_grid"]),
+                "recent_gaps": len(data["recent_gaps"]),
+                "last_close_epoch": data["latest_closed_close_epoch"],
+            }
+        except Exception as exc:
+            coverage[key] = {"error": repr(exc)}
+    return coverage
 
 
 def main():
@@ -371,6 +413,11 @@ def main():
     else:
         report["status"] = "PASS_CANDIDATE"
     report["failed_checks"] = failed
+    report["comparable_pairs"] = sum(
+        item["cross_source_comparison"]["status"] == "COMPARABLE" for item in report["samples"]
+    )
+    report["interval_observations"] = coverage_snapshot()
+    report["status_scope"] = "Biquote M5 only. No XAUS, broker parity or multi-interval acceptance."
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2, sort_keys=True), flush=True)
