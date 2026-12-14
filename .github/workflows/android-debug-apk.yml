@@ -179,7 +179,7 @@ jobs:
           sudo setfacl -m u:$USER:rw /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.suite == 'monitor' && 33 || 34 }}
           arch: x86_64
           profile: pixel_5
           disable-animations: true

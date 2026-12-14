@@ -33,8 +33,8 @@ def tap(name,last=False):
 def swipe():
  sh('input','swipe',550,1550,550,600,470)
 try:
- sh('wm','size','1080x2340')
- sh('wm','density','440')
+ sh('wm','size','720x1600' if suite=='monitor' else '1080x2340')
+ sh('wm','density','290' if suite=='monitor' else '440')
  sh('input','keyevent','82')
  print(adb('install','-r',next(pathlib.Path('baseline').rglob('*.apk'))))
  print(adb('install','-r',next(pathlib.Path('install').rglob('*.apk'))))
@@ -173,18 +173,18 @@ try:
   assert any('Notifications allowed' in x for x,b in fields)
   assert any('Last scheduled check' in x and 'None yet' not in x for x,b in fields)
   if not any(x=='Show history' for x,b in fields):
-   sh('input','swipe',540,1530,540,950,650)
+   sh('input','swipe',340,1060,340,670,650)
    fields=capture('monitorHistoryButton')
   if any(x=='Show history' for x,b in fields):
    tap('Show history')
    fields=capture('monitorHistory')
    if not any('No validated internet' in x for x,b in fields):
-    sh('input','swipe',540,1480,540,995,550)
+    sh('input','swipe',340,1020,340,670,550)
     fields=capture('monitorRecords')
    assert sum('No validated internet' in x for x,b in fields)==1
    assert sum('Internet restored' in x for x,b in fields)==1
    if not any(x=='Stop monitoring' for x,b in fields):
-    sh('input','swipe',540,800,540,1650,550)
+    sh('input','swipe',340,520,340,1100,550)
     fields=capture('monitorBack')
   else: raise AssertionError('Expected offline alert history')
   tap('Stop monitoring')
