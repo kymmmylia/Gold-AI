@@ -4,11 +4,11 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.11.8` (versionCode 47) — Stage 4.23 Advanced Multi-Timeframe Signal Validation
+- Version: `0.11.9` (versionCode 48) — Stage 4.23 Update-Compatible Release
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current candidate — Stage 4.23 Advanced Multi-Timeframe Signal Validation (v0.11.8, Build 47)
+## Current candidate — Stage 4.23 Update-Compatible Release (v0.11.9, Build 48)
 
 - Adds an explicit five-timeframe hierarchy: H4/H1 macro context, M30/M15 confirmation, and M5 setup; M1 remains optional and cannot repair or overrule a core conflict.
 - Requires both H4 and H1 to share the same directional macro bias, both M30 and M15 to confirm that bias, and the M5 setup direction to agree before the hierarchy can publish an actionable BUY/SELL bias.
@@ -22,6 +22,11 @@ Android-first XAUUSD market-analysis and paper-research app.
 - Preserves package identity `com.goldai.mobile`, persistent release signing identity, journal format, backup/restore, calculators, news and existing app sections. Analysis/paper-research only; broker order execution remains disabled.
 - This Gold AI repository does not contain the separate Gold Quant AI 28-feature engine. No code or model from Gold Quant AI is imported or merged into this standalone app.
 - Version 0.11.8 / versionCode 47. Full regression suite, debug/release APK builds, zipalign, package/version checks, persistent signing-certificate continuity and All-in-One/full-source ZIP generation passed in CI run 449. Physical-device acceptance remains pending.
+- Keeps the GPT Astra-approved six-screen premium UI as the official baseline; routine engine, feed, risk and compatibility updates must not redesign the UI or change its navigation and interactions.
+- Creates an update-compatible release over Build 47: package ID remains \`com.goldai.mobile\`, versionCode increases from 47 to 48, versionName is \`0.11.9\`, and the release signing certificate is pinned to the Build 47 SHA-256 fingerprint.
+- Adds CI gates that reject a changed package ID, a versionCode not greater than 47, missing persistent release signing credentials or a signing-certificate mismatch. A debug APK alone is not accepted as an update deliverable.
+- Preserves the local paper journal in SharedPreferences file \`gold_ai_paper_journal\`, including keys \`entries\` and \`entries_recovery_backup\` and the existing JSON record format. No app-data clearing, destructive journal migration or package rename is introduced.
+- Verifies the All-in-One ZIP archive, embedded SHA-256 manifest and byte-for-byte equality between the standalone signed APK and the APK inside the delivery ZIP.
 
 ## Included Premium UI Visual Rebuild (v0.11.7, Build 46)
 
