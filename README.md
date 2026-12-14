@@ -4,11 +4,57 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.11.5` (versionCode 44) — Stage 4.22 market-data reliability candidate
+- Version: `0.12.1` (versionCode 50) — Stage 4.23.2 Astra UI Restoration
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current candidate — Stage 4.22 (v0.11.5, Build 44)
+## Current candidate — Stage 4.23.2 Astra UI Restoration (v0.12.1, Build 50)
+
+- Restores the previously approved GPT Astra appearance using the premium charcoal/black, metallic-gold and electric-teal design system.
+- Restores the mountain artwork in the Gold AI quote header, shield identity, gold title, current XAUUSD quote, quote-freshness status and compact version/build label.
+- Keeps one persistent six-section bottom navigation dock: Outlook, Signals, Live Chart, Tools, Stats and News.
+- Restores the premium XAUUSD bullion hero on Outlook, the original Astra card treatments, readable typography and original four-across feed-diagnostic metric strip.
+- Restores the richer journal Stats filters and performance presentation and the earlier News typography.
+- Fixes Live Chart interval labels so M15 and M30 remain on one line and the interval row can scroll horizontally on narrow phones.
+- Keeps the Tools version badge concise as **STAGE 4.23** and explicitly displays the retained MTF hierarchy.
+- This is a restoration of the user's earlier Astra visual baseline, not a new theme or a redesign from scratch.
+
+## Stage 4.23 engine — preserved
+
+- H4/H1 macro → M30/M15 confirmation → M5 setup hierarchy remains active.
+- M1 remains optional and cannot override a core timeframe conflict.
+- Existing 65% weighted MTF agreement and 75/100 signal qualification thresholds remain unchanged.
+- Conflict vetoes, completed-candle/freshness checks, data-integrity protections, live/replay parity and risk-plan validation remain unchanged.
+- The current Stage 4.23 `MultiTimeframeConfluenceCard` and decision diagnostics are retained.
+- No Stage 4.23 engine file is reverted by the Astra UI restoration.
+
+## Forward-update compatibility
+
+- Previous installed release: v0.12.0 / versionCode 49.
+- Candidate release: v0.12.1 / versionCode 50.
+- Package/application ID remains `com.goldai.mobile`.
+- The persistent release signing certificate remains pinned to SHA-256 `66405300e8ec94efef82718087d2f2534affb79e8bccbb2521710ee49863099f`.
+- CI rejects package-ID changes, a versionCode not greater than 49, missing persistent signing credentials or a signing-certificate mismatch.
+- Existing local paper journal storage and JSON record format are preserved. No app-data clearing, package rename or destructive migration is introduced.
+- The signed APK, full-source ZIP and All-in-One ZIP are generated with checksum and archive-integrity checks. The standalone APK must match the APK inside the All-in-One package byte-for-byte.
+- Build 50 is intended to install directly over Build 49 without uninstalling. Actual phone installation and preservation of local data remain device-side acceptance checks.
+
+
+## Included Premium UI Visual Rebuild (v0.11.7, Build 46)
+
+- Rebuilds the complete standalone Gold AI visual experience across Outlook, Signals, Live Chart, Tools, Stats and News using a consistent premium charcoal, metallic-gold and electric-teal design system.
+- Replaces the clipped horizontal pill navigation with six equal-width icon navigation items and a persistent bottom dock.
+- Refreshes the full-width Gold AI brand/quote header, XAUUSD market hero, metric tiles, section hierarchy, cards, typography and gold primary actions.
+- Outlook uses the actual public spot quote and validated completed M5 candles for its market range and sparkline; quote and OHLC freshness remain distinct.
+- Signals presents the qualified BUY/SELL/WAIT decision, rule-evidence score, MTF context and validated entry/invalidation/target details while retaining the existing guardrails and scoring evidence. The score is not win probability.
+- Live Chart continues to render provider OHLC candles and only displays FVG/order-block overlays when the existing freshness/anomaly trust rules allow them.
+- Tools retains all calculators, local paper journal, backup/restore, execution-cost profile and feed diagnostics.
+- Stats charts and KPIs are derived only from the user's actual locally saved journal entries. No sample trades, invented win rate, placeholder outcomes or promotional performance numbers are added.
+- News retains the live public Forex Factory weekly calendar, event impact labels and freshness/error disclosures.
+- Preserves package identity `com.goldai.mobile`, existing release signing identity, market-data providers, strategy thresholds, quant/price-action engines, MTF qualification, risk validation, journal storage format and analysis-only mode. Broker execution remains disabled.
+- Version 0.11.7 / versionCode 46. Automated regression tests, debug/release APK builds, signing/package checks and All-in-One ZIP generation are required before delivery. Physical-device acceptance remains pending installation and review of all six screens.
+
+## Previous candidate — Stage 4.22 (v0.11.5, Build 44)
 
 - Adds a recent-window candle integrity check for each timeframe. The trailing six completed-candle intervals are reviewed for short missing-bar gaps; older historical gaps remain visible in diagnostics but do not block an otherwise clean current setup.
 - Distinguishes identical duplicate timestamps from conflicting duplicate OHLC records. A duplicate is considered conflicting only when open, high, low or close differs; volume-only differences do not create a conflict.

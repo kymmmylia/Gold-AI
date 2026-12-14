@@ -76,6 +76,9 @@ internal object LiveSignalIntegrityPolicy {
         if (confluence.conflictDetected) {
             failures += "A multi-timeframe directional conflict is active."
         }
+        if (!confluence.hierarchy.isFullyAligned) {
+            failures += "The H4/H1 macro, M30/M15 confirmation and M5 setup hierarchy is not fully aligned."
+        }
 
         val expectedBias = when (signal.side) {
             QualifiedSignalSide.BUY -> ConfluenceBias.BULLISH

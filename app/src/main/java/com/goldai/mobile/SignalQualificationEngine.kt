@@ -609,14 +609,16 @@ internal object SignalQualificationEngine {
                 confluence.message
             !allCoreRecent ->
                 "At least one required timeframe is delayed, stale or not validated. No fresh signal is shown."
+            confluence.hierarchy.alignmentStatus == MultiTimeframeAlignmentStatus.UNCONFIRMED ->
+                confluence.hierarchy.detail
             candidateSide == null ->
                 "No dominant multi-timeframe direction. Maintain WAIT."
             macroAlignment == MacroAlignmentStatus.UNAVAILABLE ->
                 "H4/H1 macro confirmation is unavailable. Wait for both higher-timeframe contexts to validate."
             macroAlignment == MacroAlignmentStatus.NOT_ALIGNED ->
                 "H4/H1 macro context does not align with the multi-timeframe candidate. Maintain WAIT until both macro timeframes confirm."
-            midTimeframeConfirmations == 0 ->
-                "Neither M30 nor M15 confirms the candidate direction. Wait for at least one middle-timeframe confirmation."
+            midTimeframeConfirmations < 2 ->
+                "Both M30 and M15 must confirm the candidate direction. Maintain WAIT until both middle timeframes align."
             confluence.agreementPercent < MINIMUM_MTF_AGREEMENT ->
                 "Directional agreement is below the ${MINIMUM_MTF_AGREEMENT}% qualification threshold."
             !structure.isReady ->

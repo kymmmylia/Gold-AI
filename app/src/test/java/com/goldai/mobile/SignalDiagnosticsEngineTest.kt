@@ -43,13 +43,36 @@ class SignalDiagnosticsEngineTest {
         conflict: Boolean = false,
         ready: Boolean = true,
         agreement: Int = 100
-    ) = MultiTimeframeConfluenceSnapshot(
-        rows = rows, bias = ConfluenceBias.BULLISH, agreementPercent = agreement,
-        bullishTimeframeCount = rows.count { it.direction == ConfluenceBias.BULLISH && it.isReady },
-        bearishTimeframeCount = rows.count { it.direction == ConfluenceBias.BEARISH && it.isReady },
-        readyTimeframeCount = rows.count { it.isReady }, requiredTimeframeCount = 5,
-        conflictDetected = conflict, isReady = ready, message = "Test confluence message", warning = "Test confluence warning"
-    )
+    ) = run {
+        val coreRows = rows.filter { it.timeframe in MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES }
+        val commonDirection = coreRows.firstOrNull()?.direction ?: ConfluenceBias.NEUTRAL
+        val fullyAligned = ready && !conflict && coreRows.size == 5 &&
+            commonDirection != ConfluenceBias.NEUTRAL &&
+            coreRows.all { it.isReady && it.dataFreshness == CandleFreshness.RECENT && it.direction == commonDirection }
+        val hierarchy = MultiTimeframeHierarchySnapshot(
+            macroBias = if (fullyAligned) commonDirection else ConfluenceBias.NEUTRAL,
+            confirmationBias = if (fullyAligned) commonDirection else ConfluenceBias.NEUTRAL,
+            setupBias = if (fullyAligned) commonDirection else ConfluenceBias.NEUTRAL,
+            alignmentStatus = when {
+                conflict -> MultiTimeframeAlignmentStatus.CONFLICTED
+                !ready -> MultiTimeframeAlignmentStatus.UNAVAILABLE
+                fullyAligned -> MultiTimeframeAlignmentStatus.CONFIRMED
+                else -> MultiTimeframeAlignmentStatus.UNCONFIRMED
+            },
+            conflictTypes = if (conflict) listOf(MultiTimeframeConflictType.WEIGHTED_DIVERGENCE) else emptyList(),
+            conflictTimeframes = if (conflict) coreRows.map { it.timeframe } else emptyList(),
+            isFullyAligned = fullyAligned,
+            detail = if (fullyAligned) "Test hierarchy aligned." else "Test hierarchy is not fully aligned."
+        )
+        MultiTimeframeConfluenceSnapshot(
+            rows = rows, bias = ConfluenceBias.BULLISH, agreementPercent = agreement,
+            bullishTimeframeCount = rows.count { it.direction == ConfluenceBias.BULLISH && it.isReady },
+            bearishTimeframeCount = rows.count { it.direction == ConfluenceBias.BEARISH && it.isReady },
+            readyTimeframeCount = rows.count { it.isReady }, requiredTimeframeCount = 5,
+            conflictDetected = conflict, isReady = ready, message = "Test confluence message",
+            warning = "Test confluence warning", hierarchy = hierarchy
+        )
+    }
 
     private fun signal(
         side: QualifiedSignalSide = QualifiedSignalSide.BUY,
@@ -107,9 +130,10 @@ class SignalDiagnosticsEngineTest {
     }
 
     @Test fun midTimeframeConfirmationAndAgreementThresholdAreExplicit() {
-        val guardrails = signal().guardrails.copy(midTimeframeConfirmations = 0)
+        val guardrails = signal().guardrails.copy(midTimeframeConfirmations = 1)
         val noConfirm = SignalDiagnosticsEngine.build(signal(guardrails = guardrails), confluence())
         assertEquals(SignalDiagnosticStatus.BLOCKED, noConfirm.checks.first { it.code == "mid_confirmation" }.status)
+        assertTrue(noConfirm.checks.first { it.code == "mid_confirmation" }.detail.contains("both M30 and M15"))
         val lowAgreement = SignalDiagnosticsEngine.build(signal(), confluence(agreement = 64))
         assertEquals(SignalDiagnosticStatus.BLOCKED, lowAgreement.checks.first { it.code == "agreement" }.status)
     }

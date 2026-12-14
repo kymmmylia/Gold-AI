@@ -16,9 +16,9 @@ android {
         applicationId = "com.goldai.mobile"
         minSdk = 26
         targetSdk = 35
-        versionCode = 44
-        versionName = "0.11.5"
-        buildConfigField("String", "RELEASE_STAGE", "\"Stage 4.22\"")
+        versionCode = 50
+        versionName = "0.12.1"
+        buildConfigField("String", "RELEASE_STAGE", "\"Stage 4.23\"")
     }
 
     signingConfigs {
@@ -67,6 +67,7 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
