@@ -23,17 +23,34 @@ Ensure a directional Gold AI signal is never validated using a public spot quote
 
 ## Verification / release gates
 
-- [ ] Full unit regression passes with zero skips, errors or failures.
-- [ ] Debug and signed release builds pass.
-- [ ] Package ID remains com.goldai.mobile; version is 0.12.6 / versionCode 55.
-- [ ] Existing release certificate and zipalign verification pass.
-- [ ] Build 54 to Build 55 in-place emulator update passes.
-- [ ] Navigation, background-monitor and Live Chart emulator suites pass.
-- [ ] Word handover is regenerated from current Markdown records.
-- [ ] All-in-One ZIP includes APKs, full source, README, current progress/checklist/handover, stage audits, BUILD-INFO and SHA256SUMS.
-- [ ] ZIP integrity and every SHA256 entry verify.
-- [ ] Physical-device acceptance is recorded separately from emulator results.
+- [x] Full unit regression passes with zero skips, errors or failures (330 tests in run 49241728231).
+- [x] Debug and signed release builds pass.
+- [x] Package ID remains com.goldai.mobile; version is 0.12.6 / versionCode 55.
+- [x] Existing release certificate and zipalign verification pass.
+- [x] Build 54 to Build 55 in-place emulator update passes.
+- [x] Navigation, background-monitor and Live Chart emulator suites pass.
+- [x] Word handover, source ZIP and All-in-One ZIP were generated and uploaded.
+- [x] Initial Build 55 All-in-One ZIP CRC and all 28 SHA256SUMS entries verified.
+- [ ] Verify XAUS chart timestamp semantics and response `data_state` freshness before accepting the live M5 feed.
+- [ ] Regenerate Word/All-in-One package after this documentation refresh.
+- [ ] Physical-device acceptance is recorded separately from emulator results and remains pending.
 
 ## Status
 
-IN PROGRESS. The first push/PR CI runs (49232011856 and 49231986619) found one failed post-close test out of 330. Root cause was an invalid test fixture using an M5 candle open at `now - 360`, which is off the 300-second boundary. Production code correctly rejected it. Test fixture corrected in commit `6eadc7e98a310de1458d548c3dca16dd5ad75da5` to use an aligned M5 open (`now - 300`) and a fresh quote five seconds after the close. Full CI rerun is required. No production safeguards, 30-second skew or 90-second freshness threshold were weakened. Stage 4.29 remains the parent candidate; CI [49229673054](https://github.com/kymmmylia/Gold-AI/actions/runs/49229673054) passed. Physical-device acceptance for Build 54 remains pending.
+PARTIAL. The first push/PR CI runs (49232011856 and 49231986619) found one failed post-close test out of 330. Root cause was an invalid test fixture using an M5 candle open at `now - 360`, which is off the 300-second boundary. Production code correctly rejected it. Test fixture corrected in commit `6eadc7e98a310de1458d548c3dca16dd5ad75da5` to use an aligned M5 open (`now - 300`) and a fresh quote five seconds after the close. Full CI rerun is required. No production safeguards, 30-second skew or 90-second freshness threshold were weakened. Stage 4.29 remains the parent candidate; CI [49229673054](https://github.com/kymmmylia/Gold-AI/actions/runs/49229673054) passed. Physical-device acceptance for Build 54 remains pending.
+
+## Latest automated verification — 14 December 2026
+
+- CI [49241728231](https://github.com/kymmmylia/Gold-AI/actions/runs/49241728231) passed all four jobs on commit `bf2039e799dff414a945d0d90e5b7c7e003c5b90`.
+- Regression: 330 tests, zero skipped/errors/failures. Debug and signed release builds passed.
+- Release identity: `com.goldai.mobile`, v0.12.6, versionCode 55. Existing signing certificate SHA-256 `66405300e8ec94efef82718087d2f2534affb79e8bccbb2521710ee49863099f`; zipalign passed.
+- Build 54 → Build 55 in-place emulator update passed. Navigation, background-monitor and Live Chart suites passed.
+- The workflow generated and uploaded signed APK, debug APK, full-source ZIP, Word handover and All-in-One ZIP. The downloaded All-in-One ZIP passed CRC validation and all 28 SHA256SUMS entries.
+
+## Live-feed acceptance issue — keep fail-closed
+
+- Live Chart smoke showed spot quote `2026-12-14T08:18:00Z` and M5 close `2026-12-14T08:11:41Z`, a +379-second gap. The M5 timestamp was not aligned to the 300-second epoch boundary.
+- The app correctly displayed `UNVERIFIED`; the directional signal remained `WAIT`. No invalid BUY/SELL was emitted.
+- XAUS public docs describe `/api/v1/chart` as a Yahoo Finance-proxy OHLCV endpoint with `points[].t` in Unix seconds, but do not explicitly specify that `t` is an aligned candle-open timestamp. The current `MarketDataRepository` parser reads `points[].t` and does not inspect chart response `data_state`.
+- Next: verify the provider's exact timestamp convention and response freshness metadata. If the contract cannot be verified, use an OHLC provider with documented candle-open timestamps. Do not round/floor/shift provider timestamps and do not weaken the 30-second pre-close or 90-second spot freshness rules.
+- Stage 4.30 remains **PARTIAL** until this live-feed contract is verified. Do not start Stage 4.31 yet. Physical-device acceptance for Build 55 and separate Stage 4.29 Build 54 acceptance remain pending.

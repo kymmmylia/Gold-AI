@@ -1,7 +1,7 @@
 # GOLD AI — MASTER GPT HANDOVER
 
 Last verified: 14 December 2026
-Status: Stage 4.30 IN PROGRESS — v0.12.6 / versionCode 55 / Build 55 candidate
+Status: Stage 4.30 PARTIAL — v0.12.6 / versionCode 55 / Build 55 signed candidate; CI passed, live-feed timestamp acceptance open
 Repository: https://github.com/kymmmylia/Gold-AI
 Current feature branch: `stage-4.30-m5-feed-timestamp-integrity` (stacked on Stage 4.29)
 Stage 4.29 PR #32: https://github.com/kymmmylia/Gold-AI/pull/32 (open/draft at last check)
@@ -26,7 +26,7 @@ Do not rely on old chat memory as the source of truth. Recheck the current repos
 - Repository: `kymmmylia/Gold-AI`.
 - Package: `com.goldai.mobile`.
 - Stack: Kotlin, Jetpack Compose, Gradle, GitHub Actions; Android API 26+.
-- Last signed release baseline: **v0.12.5, versionCode 54, Build 54, Stage 4.29**. Stage 4.30 candidate: **v0.12.6, versionCode 55, Build 55**, pending corrected CI verification.
+- Last signed release baseline: **v0.12.5, versionCode 54, Build 54, Stage 4.29**. Stage 4.30 signed candidate: **v0.12.6, versionCode 55, Build 55**; CI and emulator verification passed, but live-feed timestamp/freshness acceptance is unresolved.
 - Current PR/branch: see the live GitHub state above; never assume those refs remain current. Latest documentation changes trigger CI; inspect the newest run before proceeding.
 - **Never edit, merge, import code from, or combine with Gold Quant AI or any other project.**
 - **The original separate 28-feature model specification/source is not present in this repository.** Never claim 28-feature parity, full 28-feature integrity verification, or equivalence. Never import the Gold Quant AI engine to fill this gap. If the user wants that requirement audited, first ask for the exact Gold AI-owned specification/source.
@@ -159,13 +159,13 @@ Run 49228303397 generated the Word handover from 22 Markdown files and uploaded 
 - Latest completed M5 candle open timestamp must align to the five-minute epoch boundary before spot/OHLC comparison can be trusted.
 - H4/H1/M30/M15/M5 completed-candle timestamps must align to their expected intraday timeframe boundaries before a directional live signal remains valid.
 - Invalid timestamp alignment or excessive spot-to-close skew blocks the directional signal to WAIT. No score weights, signal thresholds, risk rules, journal/tracker schemas or broker-execution behavior are changed.
-- Candidate release version: v0.12.6 / versionCode 55 / Build 55. CI and physical-device acceptance are pending.
+- Candidate release version: v0.12.6 / versionCode 55 / Build 55. CI/emulator verification passed; physical-device and live-feed acceptance remain pending.
 
-### Latest Stage 4.30 CI finding
+### Historical Stage 4.30 CI findings — corrected
 
 - Initial push CI [49232011856](https://github.com/kymmmylia/Gold-AI/actions/runs/49232011856) and PR CI [49231986619](https://github.com/kymmmylia/Gold-AI/actions/runs/49231986619) failed one of 330 tests: `postCloseSpotQuoteCanBeComparedWithTheCompletedM5Close`.
 - Root cause was an off-boundary test fixture (`now - 360` M5 open), not a production policy defect. The test now uses an aligned M5 open (`now - 300`) and a quote five seconds after the close. Test-only correction commit: `6eadc7e98a310de1458d548c3dca16dd5ad75da5`.
-- Rerun full CI before treating Stage 4.30 as passing. Do not weaken the 30-second skew rule, existing 90-second freshness rule or any scoring thresholds.
+- These initial failures were corrected without weakening the 30-second skew rule, existing 90-second freshness rule or any scoring thresholds. The latest CI result is recorded below.
 - Stage 4.29 physical-device acceptance remains pending and separate. Neither PR #32 nor PR #33 may be merged without explicit user approval.
 
 ### Stage 4.30 Build 55 verification status
@@ -175,3 +175,23 @@ Run 49228303397 generated the Word handover from 22 Markdown files and uploaded 
 - Corrected in commits `8eb308d` (Stage 4.30 release label), `4f24615` (workflow package assertion and verified Build 54 baseline hash), and `c84138f` (smoke test expects BUILD 55).
 - The verified baseline Build 54 APK from run 49229673054 has SHA-256 `bb1dd5786533b1aa3328dd84ddedb1f5a5935d90e38a18bd7cdc08b0dda24a9d`.
 - Verify the latest CI run before delivering Build 55. No signal logic or thresholds changed. PR #33 remains open/draft; do not merge without explicit approval.
+
+## Latest Stage 4.30 verification — 14 December 2026
+
+- Latest CI run [49241728231](https://github.com/kymmmylia/Gold-AI/actions/runs/49241728231) passed all four jobs on branch `stage-4.30-m5-feed-timestamp-integrity`, commit `bf2039e799dff414a945d0d90e5b7c7e003c5b90`.
+- 330 tests passed with zero skipped/errors/failures. Debug and signed release builds passed. Package/version verified as `com.goldai.mobile` / v0.12.6 / versionCode 55. Existing signing certificate SHA-256 `66405300e8ec94efef82718087d2f2534affb79e8bccbb2521710ee49863099f` and zipalign passed.
+- Build 54 → Build 55 emulator update-over passed with `adb install -r` and no uninstall. Navigation, background-monitor and Live Chart emulator suites passed.
+- Live Chart smoke evidence showed spot quote `2026-12-14T08:18:00Z` and M5 close `2026-12-14T08:11:41Z` (+379 seconds); the M5 timestamp was not aligned to a 300-second UTC boundary. Gold AI correctly showed UNVERIFIED and maintained WAIT. This is a live-feed acceptance issue, not a test failure.
+- XAUS public API docs identify `/api/v1/chart` as a Yahoo Finance-proxy OHLCV endpoint with Unix-second `points[].t`, but do not explicitly define the timestamp as a candle-open aligned to the requested interval. The current parser reads `points[].t` directly and ignores the chart response `data_state`. Verify both timestamp semantics and response freshness metadata before accepting this source. Never round/floor timestamps to force alignment.
+- Stage 4.30 is **PARTIAL** until the provider timestamp/freshness contract is verified. Do not start Stage 4.31 yet. Preserve the 30-second pre-close skew, existing 90-second quote freshness, all scoring thresholds and fail-closed WAIT behavior.
+- PR #33 remains open/draft against the Stage 4.29 branch; PR #32 remains open/draft against `gold-ai-upgrades`. Do not merge either without explicit user approval. No public deployment was performed.
+- Physical-device acceptance for Build 55 remains pending. Stage 4.29 Build 54 physical-device closeout remains a separate open item.
+
+## Immediate continuation instructions for the next GPT
+
+1. Read README, UPGRADE_PROGRESS, STAGE_CHECKLIST, this handover and `docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md` first.
+2. Recheck live branch tip, PR #33/#32 and Actions. Current CI evidence is run 49241728231; do not reuse a stale SHA.
+3. Investigate XAUS `/api/v1/chart` `points[].t` semantics and `data_state` freshness. The public docs say Unix seconds and Yahoo Finance proxy, but do not define aligned bar-open semantics. Current parser reads `points[].t` and ignores `data_state`.
+4. Do not floor/shift provider timestamps or relax any integrity/freshness thresholds. If the provider cannot guarantee aligned candle-open timestamps and fresh chart responses, propose a source with a documented OHLC timestamp contract and test it before use.
+5. Keep Stage 4.30 PARTIAL and do not start Stage 4.31 until live-feed acceptance is resolved. Preserve analysis-only mode, broker execution disabled, signing identity, package ID and all manual journal/tracker data.
+6. After resolving the feed, update all canonical docs, regenerate Word/source/All-in-One packages, verify checksums, and ask the user to install Build 55 for physical-device acceptance. Do not merge PRs or publish without explicit user approval.

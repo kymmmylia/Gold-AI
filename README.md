@@ -4,7 +4,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Last signed release: `0.12.5` (versionCode 54) — Stage 4.29. Current Stage 4.30 candidate: `0.12.6` (versionCode 55), pending final CI verification.
+- Last signed release baseline: `0.12.5` (versionCode 54) — Stage 4.29. Stage 4.30 signed candidate: `0.12.6` (versionCode 55); CI/emulator verification passed, but live-feed timestamp acceptance remains open.
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
@@ -474,4 +474,12 @@ The post-sync chart smoke attempt exposed a QA harness scroll-limit issue: the s
 - Rejects a latest M5 candle timestamp that is not aligned to its expected five-minute boundary.
 - Revalidates completed-candle timestamp alignment for H4/H1/M30/M15/M5 before a directional live signal can remain visible.
 - Misaligned or temporally stale evidence fails closed to WAIT. BUY/SELL scoring weights, thresholds, risk rules and broker-execution restrictions are unchanged.
-- Stage 4.30 is under implementation and must pass the full regression, signed build and three emulator suites before release.
+- Stage 4.30 implementation and automated verification passed in CI run [49241728231](https://github.com/kymmmylia/Gold-AI/actions/runs/49241728231): 330 tests, signed Build 55, Build 54-to-55 install-over and all three emulator suites. The live emulator feed still returned an unaligned M5 close timestamp and a 379-second spot-to-close gap, so the app correctly showed UNVERIFIED/WAIT. Stage 4.30 remains PARTIAL pending confirmation of the XAUS chart timestamp semantics and response freshness metadata; do not weaken the integrity gates.
+
+### Stage 4.30 — latest verification and live-feed acceptance
+
+- CI [49241728231](https://github.com/kymmmylia/Gold-AI/actions/runs/49241728231) passed all four jobs. The regression suite passed 330 tests with zero skipped, errors or failures; debug and signed release builds, certificate continuity, package/version and zipalign checks passed.
+- The emulator smoke tests installed Build 54 then updated to Build 55 without uninstalling, and passed navigation, background-monitor and Live Chart interaction checks.
+- Live Chart smoke evidence showed spot quote time `08:18:00 UTC` and M5 close time `08:11:41 UTC` (379 seconds apart). The M5 timestamp was not aligned to a five-minute boundary. Gold AI correctly displayed `UNVERIFIED` and maintained `WAIT`; this is a safe block, not a failed BUY/SELL signal.
+- XAUS documents `/api/v1/chart` as a Yahoo Finance-proxy OHLCV endpoint whose `t` values are Unix seconds, but the public contract does not explicitly define the bar timestamp as an aligned candle-open time. The current Android parser reads `points[].t` and does not inspect the chart response `data_state`. Confirm these semantics/freshness fields before trusting the live feed; never floor or rewrite provider timestamps to force alignment.
+- Stage 4.30 status: **PARTIAL**. Keep the directional gate fail-closed until provider timestamp semantics and chart response freshness are verified. Physical-phone acceptance for Build 55 remains pending, and Stage 4.29's phone acceptance remains a separate open item.

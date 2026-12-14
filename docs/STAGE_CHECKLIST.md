@@ -1,8 +1,8 @@
 # GOLD AI — LIVING STAGE CHECKLIST
 
 Last updated: 14 December 2026
-Current candidate: v0.12.6 / versionCode 55 / Build 55 (candidate; not yet verified)
-Current stage: 4.30 — M5 Feed Timestamp Integrity (IN PROGRESS)
+Current candidate: v0.12.6 / versionCode 55 / Build 55 (signed candidate; automated CI passed; live-feed acceptance open)
+Current stage: 4.30 — M5 Feed Timestamp Integrity (PARTIAL)
 Package: `com.goldai.mobile`
 Repository: https://github.com/kymmmylia/Gold-AI
 
@@ -13,17 +13,19 @@ Repository: https://github.com/kymmmylia/Gold-AI
 - [x] Stage 4.29 implementation exists on the current candidate branch.
 - [x] CI run 49220148047 passed 324 unit tests, debug and signed release builds, package/version/certificate/zipalign checks, source and All-in-One checksum checks, Build 53 → Build 54 in-place emulator update, and all three emulator suites.
 - [x] Fresh chart smoke rerun after QA harness correction. Run 49228303397 passed build, 324 unit tests, signing/package checks and all three emulator suites. The 18-scroll tracker discovery passed and Live Chart controls completed.
-- [ ] Physical-device acceptance on the user's Android phone.
+- [ ] Physical-device acceptance on the user's Android phone for Build 54 and Build 55; keep this separate from emulator results.
 - [ ] PR #32 final review and merge decision; it was open/draft at last check. Do not merge without user approval.
 - [ ] Stage 4.29 closeout after remaining evidence is reviewed.
 
-Latest fully green CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49228303397
+Latest Stage 4.30 fully green CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49241728231
+Latest Stage 4.29 fully green CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49229673054
 Previous fully green CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047
 Previous post-sync CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49221538920
 Tracker visibility harness correction commit: 3dc04f4ecd7b975f888f47a89387b84a55458aac
 Successful full rerun after correction: https://github.com/kymmmylia/Gold-AI/actions/runs/49228303397
-Current PR at last check: https://github.com/kymmmylia/Gold-AI/pull/32
-Current branch at last check: `stage-4.29-persistent-signal-outcome-tracking` (verify live branch tip before work)
+Current Stage 4.30 PR: https://github.com/kymmmylia/Gold-AI/pull/33 (open/draft; no merge approval)
+Stage 4.29 PR: https://github.com/kymmmylia/Gold-AI/pull/32 (open/draft; no merge approval)
+Current branch: `stage-4.30-m5-feed-timestamp-integrity` (verify live branch tip before work)
 Stage 4.29 code candidate before continuity-doc commits: `2261fdd72434b3858f3c36ee99e885ad7089188c`; subsequent commits added living docs. Always query the live branch tip and PR head.
 
 ## Completed stage register
@@ -161,21 +163,24 @@ The Android CI workflow now generates a fresh Word handover from README, UPGRADE
 
 ## Stage 4.30 — implementation checklist
 
-- [ ] Add a 30-second maximum pre-close skew check without changing the existing 90-second spot freshness rule.
-- [ ] Reject an off-boundary latest M5 candle timestamp from spot/OHLC comparison.
-- [ ] Block directional live signals when any required H4/H1/M30/M15/M5 completed-candle timestamp is off its timeframe boundary.
-- [ ] Add deterministic tests for 30-second boundary, greater-than-30-second skew, post-close quote, off-boundary M5, and off-boundary higher timeframe.
-- [ ] Verify fail-closed WAIT behavior; do not modify signal score weights or thresholds.
-- [ ] Run full regression, debug/release builds, package/signature/zipalign, in-place upgrade and all three emulator suites.
-- [ ] Generate the fresh Word handover, source ZIP and All-in-One ZIP with current docs and checksums after successful Build 55.
+- [x] Add a 30-second maximum pre-close skew check without changing the existing 90-second spot freshness rule.
+- [x] Reject an off-boundary latest M5 candle timestamp from spot/OHLC comparison.
+- [x] Block directional live signals when any required H4/H1/M30/M15/M5 completed-candle timestamp is off its timeframe boundary.
+- [x] Add deterministic tests for 30-second boundary, greater-than-30-second skew, post-close quote, off-boundary M5 and off-boundary higher timeframe.
+- [x] Verify fail-closed WAIT behavior; no signal score weights or thresholds changed.
+- [x] Run full regression, debug/release builds, package/signature/zipalign, Build 54-to-55 in-place upgrade and all three emulator suites in run 49241728231.
+- [x] Generate and upload Build 55 Word handover, full-source ZIP and All-in-One ZIP in run 49241728231; ZIP CRC and all 28 manifest checksums verified locally.
+- [ ] Confirm XAUS chart `points[].t` semantics (aligned candle-open timestamp vs another timestamp convention) and inspect response `data_state` freshness before accepting live M5 evidence.
+- [ ] Refresh the Word/ZIP package after this canonical documentation update and verify the new CI artifacts.
+- [ ] Complete Build 55 physical-phone acceptance; keep Build 54 Stage 4.29 phone acceptance separately open.
 
 ## Stage 4.30 — post-close test correction
 
 - [x] Identified the single initial CI failure: post-close test used M5 candle open `now - 360`, off the 300-second boundary.
 - [x] Corrected test fixture in commit `6eadc7e98a310de1458d548c3dca16dd5ad75da5` to use aligned `now - 300` and a fresh post-close quote at `now + 5`.
-- [ ] Verify the full 330+ test regression passes in the fresh push and PR CI runs.
-- [ ] Complete signed Build 55, package/signature/zipalign, Build 54-to-55 install-over and all three emulator suites.
-- [ ] Generate and verify current Word handover, source ZIP and All-in-One ZIP after successful CI.
+- [x] Verify full 330-test regression passes with zero skips/errors/failures in run 49241728231.
+- [x] Complete signed Build 55, package/signature/zipalign, Build 54-to-55 install-over and all three emulator suites.
+- [x] Generate Word handover, source ZIP and All-in-One ZIP in run 49241728231; all 28 checksums and ZIP CRC passed.
 - [ ] Keep Stage 4.29 actual-phone acceptance as a separate pending release task.
 
 ## Stage 4.30 — Build 55 release metadata correction
@@ -187,5 +192,20 @@ The Android CI workflow now generates a fresh Word handover from README, UPGRADE
 - [x] zipalign verification passed.
 - [x] Corrected stale package/version assertion from Build 54 / v0.12.5 to Build 55 / v0.12.6.
 - [x] Updated BuildConfig.RELEASE_STAGE to Stage 4.30, emulator smoke assertion to BUILD 55, and the verified Build 54 baseline SHA-256.
-- [ ] Rerun full CI and verify package metadata, Build 54-to-55 install-over and all three emulator suites.
-- [ ] Generate current Word handover, full-source ZIP and All-in-One ZIP only after all release gates pass.
+- [x] Rerun full CI and verify package metadata, Build 54-to-55 install-over and all three emulator suites in run 49241728231.
+- [x] Generate Word handover, full-source ZIP and All-in-One ZIP in run 49241728231; all 28 manifest checksums and ZIP CRC passed.
+
+## Stage 4.30 — latest live-feed acceptance finding (PARTIAL)
+
+- [x] Automated CI run [49241728231](https://github.com/kymmmylia/Gold-AI/actions/runs/49241728231) passed all four jobs.
+- [x] 330 regression tests passed; zero skipped, errors or failures.
+- [x] Debug and signed release builds passed; package `com.goldai.mobile`, version `0.12.6`, versionCode `55`, existing signing certificate SHA-256 and zipalign passed.
+- [x] Build 54 → Build 55 in-place emulator update passed without uninstalling.
+- [x] Navigation, background-monitor and Live Chart emulator suites passed.
+- [x] Initial Build 55 portable package passed ZIP CRC and all 28 SHA256SUMS checks.
+- [ ] Live-feed acceptance: emulator Live Chart observed spot `08:18:00 UTC` and M5 close `08:11:41 UTC` (+379 seconds); the M5 timestamp was off the 300-second boundary. App correctly showed UNVERIFIED and WAIT.
+- [ ] Confirm XAUS `/api/v1/chart` timestamp semantics and response `data_state`; current parser reads `points[].t` directly and does not inspect `data_state`. Do not normalize timestamps without provider evidence.
+- [ ] Rebuild Word/All-in-One package after this documentation update; latest docs must be included.
+- [ ] Physical-device acceptance for Build 55 and the separate Stage 4.29 Build 54 closeout remain pending.
+
+**Stage 4.30 remains PARTIAL. Do not start Stage 4.31 until the live-feed timestamp/freshness contract is verified and documented. Keep BUY/SELL blocked to WAIT whenever evidence is unverified.**
