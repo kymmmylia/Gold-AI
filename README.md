@@ -463,3 +463,7 @@ For each update, verify the latest GitHub Actions run. Install the `Gold-AI-rele
 - Applies Android navigation-bar insets to prevent the bottom content from being covered by system navigation controls.
 - Adds regression coverage for weekend/session estimates, anomaly detection, separate spot/OHLC health states and the signal fail-closed guard.
 - Version 0.9.0 (versionCode 19) retains package `com.goldai.mobile`, existing analysis-only mode, existing paper journal and persistent release-signing configuration.
+
+### Latest Stage 4.29 verification note
+
+The post-sync chart smoke attempt exposed a QA harness scroll-limit issue: the script stopped before reaching the existing Signal Outcome Tracker card below the long Qualified Signal card. No app crash was recorded. The test was expanded from 12 to 18 scrolls in commit `3dc04f4`; a fresh CI rerun is pending. The last fully green matrix remains run [49220148047](https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047). Physical-device acceptance remains pending.

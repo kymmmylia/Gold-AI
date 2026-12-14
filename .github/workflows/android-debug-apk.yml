@@ -101,6 +101,19 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Generate current Word master checklist and GPT handover
+        run: |
+          python3 -m venv "$RUNNER_TEMP/gold-ai-docx-venv"
+          "$RUNNER_TEMP/gold-ai-docx-venv/bin/pip" install --disable-pip-version-check python-docx
+          "$RUNNER_TEMP/gold-ai-docx-venv/bin/python" scripts/generate_handover_docx.py --output Gold-AI-Master-Stage-Checklist-and-GPT-Handover.docx
+
+      - name: Upload Word master checklist
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gold-AI-master-stage-checklist
+          path: Gold-AI-Master-Stage-Checklist-and-GPT-Handover.docx
+          if-no-files-found: error
+          retention-days: 30
       - name: Package complete source code
         shell: bash
         run: |
@@ -118,23 +131,31 @@ jobs:
         if: ${{ env.GOLD_AI_KEYSTORE_BASE64 != '' && env.GOLD_AI_KEYSTORE_PASSWORD != '' }}
         shell: bash
         run: |
-          mkdir -p delivery
+          mkdir -p delivery/docs
           cp app/build/outputs/apk/release/app-release.apk delivery/Gold-AI-v0.12.5-Build-54.apk
           cp app/build/outputs/apk/debug/app-debug.apk delivery/Gold-AI-v0.12.5-Build-54-debug.apk
           cp Gold-AI-full-source.zip delivery/Gold-AI-v0.12.5-Build-54-Full-Source.zip
+          cp Gold-AI-Master-Stage-Checklist-and-GPT-Handover.docx delivery/
+          cp README.md delivery/
+          cp docs/UPGRADE_PROGRESS.md docs/STAGE_CHECKLIST.md docs/GPT_HANDOVER.md delivery/docs/
+          find docs -maxdepth 1 -type f -name 'STAGE_*.md' ! -name 'STAGE_CHECKLIST.md' -exec cp {} delivery/docs/ \;
           cat > delivery/BUILD-INFO.txt <<'EOF'
           App: Gold AI
           Version: 0.12.5
           Version code: 54
-          Stage: Stage 4.29 Persistent Signal & Outcome Tracking — local qualified M5 signal history and conservative 12-bar outcome evaluation
+          Stage: Stage 4.29 Persistent Signal & Outcome Tracking
           Package: com.goldai.mobile
           Mode: analysis / paper research only
           Broker execution: disabled
           Physical-device UI acceptance: pending
+          Branch: ${GITHUB_REF_NAME}
+          Commit: ${GITHUB_SHA}
+          Workflow run: ${GITHUB_RUN_ID} (attempt ${GITHUB_RUN_ATTEMPT})
+          Included handover: README, UPGRADE_PROGRESS, STAGE_CHECKLIST, GPT_HANDOVER and stage audit Markdown files
+          Included Word document: Gold-AI-Master-Stage-Checklist-and-GPT-Handover.docx
           EOF
-          (cd delivery && sha256sum *.apk *.zip BUILD-INFO.txt > SHA256SUMS.txt)
+          (cd delivery && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
           (cd delivery && zip -9 -r "$GITHUB_WORKSPACE/Gold-AI-v0.12.5-Build-54-ALL-IN-ONE.zip" .)
-
       - name: Upload all-in-one delivery ZIP
         if: ${{ env.GOLD_AI_KEYSTORE_BASE64 != '' && env.GOLD_AI_KEYSTORE_PASSWORD != '' }}
         uses: actions/upload-artifact@v4

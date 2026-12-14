@@ -12,13 +12,15 @@ Repository: https://github.com/kymmmylia/Gold-AI
 
 - [x] Stage 4.29 implementation exists on the current candidate branch.
 - [x] CI run 49220148047 passed 324 unit tests, debug and signed release builds, package/version/certificate/zipalign checks, source and All-in-One checksum checks, Build 53 → Build 54 in-place emulator update, and all three emulator suites.
-- [ ] Isolated rerun of chart smoke after post-sync run 49221538920 ADB screenshot timeout. The post-sync build, monitor and navigation suites passed; chart suite failed during ADB screenshot capture / emulator connection closure. Do not call this run fully green.
+- [ ] Fresh chart smoke rerun after QA harness correction. Run 49224870321 attempt 2 passed build, monitor and navigation but failed because the test stopped after 12 scrolls before reaching the existing Signal Outcome Tracker card. QA harness changed to 18 scrolls in commit 3dc04f4; rerun pending. Do not call the matrix fully green.
 - [ ] Physical-device acceptance on the user's Android phone.
 - [ ] PR #32 final review and merge decision; it was open/draft at last check. Do not merge without user approval.
 - [ ] Stage 4.29 closeout after remaining evidence is reviewed.
 
 Last fully green CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047
-Post-sync CI requiring chart rerun: https://github.com/kymmmylia/Gold-AI/actions/runs/49221538920
+Previous post-sync CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49221538920
+Tracker visibility test rerun requiring corrected harness: https://github.com/kymmmylia/Gold-AI/actions/runs/49224870321
+QA harness correction commit: 3dc04f4ecd7b975f888f47a89387b84a55458aac — fresh CI pending
 Current PR at last check: https://github.com/kymmmylia/Gold-AI/pull/32
 Current branch at last check: `stage-4.29-persistent-signal-outcome-tracking` (verify live branch tip before work)
 Stage 4.29 code candidate before continuity-doc commits: `2261fdd72434b3858f3c36ee99e885ad7089188c`; subsequent commits added living docs. Always query the live branch tip and PR head.
@@ -63,7 +65,7 @@ Stage 4.29 code candidate before continuity-doc commits: `2261fdd72434b3858f3c36
 - [x] 4.26 — signal audit; separate original 28-feature source/specification remains missing.
 - [x] 4.27 — interactive professional Live Chart.
 - [x] 4.28 — opt-in Android background monitor; real-device scheduling acceptance remains open.
-- [x] 4.29 — persistent qualified M5 signal/outcome tracking; physical device and post-sync chart rerun remain open.
+- [x] 4.29 — persistent qualified M5 signal/outcome tracking implementation; final post-sync chart smoke rerun and physical-device acceptance remain open.
 
 ## Upcoming stages — planned, not completed
 
@@ -136,3 +138,11 @@ Stage 4.29 code candidate before continuity-doc commits: `2261fdd72434b3858f3c36
 - **COMPLETE** — implementation, tests, build/release checks, docs and required acceptance evidence passed.
 
 Never mark a stage complete based only on code being committed or an APK being built. Do not treat emulator results as actual-phone acceptance.
+
+## Latest Stage 4.29 QA note
+
+The second chart smoke attempt did not reach the tracker card because the test stopped scrolling too early. The app source contains the tracker directly after the long Qualified Signal card; screenshot evidence showed the test at the bottom of that card. The test harness now allows 18 scrolls and emits better diagnostics. Wait for the fresh CI run before closing Stage 4.29. Do not classify this as an ADB transport timeout or an app crash.
+
+## Automatic portable handover packaging
+
+The Android CI workflow now generates a fresh Word handover from README, UPGRADE_PROGRESS, STAGE_CHECKLIST, GPT_HANDOVER and all stage audit Markdown files. Every signed All-in-One ZIP includes the Word file, latest continuity Markdown, README, source ZIP, APKs, build metadata and SHA-256 checksums for all included files.

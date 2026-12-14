@@ -50,3 +50,11 @@ New GPT accounts must read README, UPGRADE_PROGRESS, STAGE_CHECKLIST and GPT_HAN
 Run [49221538920](https://github.com/kymmmylia/Gold-AI/actions/runs/49221538920) completed with build, background-monitor and navigation checks passing, but chart smoke failed during ADB screenshot capture / emulator connection closure. Treat as an emulator transport failure pending isolated chart rerun; do not call this run fully green. The prior full green run [49220148047](https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047) passed all three emulator suites. Physical-device acceptance remains pending.
 
 Current PR at last check: [#32](https://github.com/kymmmylia/Gold-AI/pull/32), draft/open. Verify current state before any merge or release.
+
+## 2026-12-14 — Stage 4.29 post-sync chart smoke investigation
+
+- Confirmed the post-sync chart smoke failure was not the previously suspected screenshot timeout. Workflow run [49224870321, attempt 2](https://github.com/kymmmylia/Gold-AI/actions/runs/49224870321) passed build/signing, monitor and navigation; the chart job failed at the tracker visibility assertion after 12 scrolls.
+- Reviewed the uploaded `ui54-chart` artifact and `MainActivity.kt`: the tracker card is in `SignalsScreen` directly after the long Qualified Signal card. Screenshot evidence at the final failed iteration showed the bottom of the Qualified Signal card; the test had not scrolled far enough to reach the tracker. No app crash was recorded.
+- Corrected `qa/smoke.py` in commit `3dc04f4ecd7b975f888f47a89387b84a55458aac` to allow 18 scrolls and include visible UI labels in a failure message. This is a test-harness correction only; no app logic, scoring, thresholds or signal rules changed.
+- Fresh CI rerun after this correction is pending. The last fully green matrix remains [49220148047](https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047). Physical-device acceptance is still pending.
+- The Android workflow now generates a fresh Word handover and includes the current Markdown continuity records and stage audits in every signed All-in-One delivery ZIP, with checksums covering all included files.

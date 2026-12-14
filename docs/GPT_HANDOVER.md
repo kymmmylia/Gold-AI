@@ -143,3 +143,7 @@ Keep the app analysis/paper-research only; broker order execution stays disabled
 Proceed one approved stage at a time using `docs/STAGE_CHECKLIST.md`. Inspect the actual code and tests before implementation; do not repeat completed work. For every stage, update `docs/UPGRADE_PROGRESS.md`, `docs/STAGE_CHECKLIST.md`, `docs/GPT_HANDOVER.md`, `README.md` and relevant audit docs in the same branch before marking complete. Record actual commits, CI links, tests, build/version, device checks, failures and pending work. Never fabricate evidence.
 
 After each new signed APK, generate a fresh Word checklist, full-source ZIP and All-in-One ZIP containing APK, source, build info, SHA256SUMS, Word checklist and Markdown handover. Verify ZIP integrity and every checksum. Provide real download links. Never claim emulator tests are physical-phone acceptance. Do not merge PRs or publish a final release without the user's explicit approval. Report blockers clearly and keep the handover ready for the next GPT account.
+
+## Permanent Word / ZIP packaging implementation
+
+The Android CI workflow now generates a fresh `Gold-AI-Master-Stage-Checklist-and-GPT-Handover.docx` from the current README, progress log, stage checklist, GPT handover and stage audit Markdown files. Every signed All-in-One ZIP includes the current Word checklist, README, all current continuity Markdown files, stage audits, APKs, source ZIP, BUILD-INFO and SHA256SUMS covering every included file. Verify the workflow run and artifacts; do not claim the package exists until CI uploads it successfully.

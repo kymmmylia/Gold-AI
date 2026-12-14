@@ -55,3 +55,12 @@ Only resolved WIN/LOSS records are eligible for a descriptive hit rate. The UI h
 - Release signing identity must remain unchanged.
 - CI run [49220148047](https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047) passed: 324 unit tests; debug and signed release builds; package, version, signing-certificate and zipalign checks; source and All-in-One ZIP checksum verification; Build 53 → Build 54 in-place emulator update; and all three emulator suites covering background monitor/recovery, six-screen navigation, Signals tracker scrolling, Stats tracking summary and Live Chart controls.
 - Physical-device acceptance remains pending. The emulator result does not claim that the user's physical phone has been tested. No claim of continuous background monitoring or real-world broker execution is made.
+
+## Post-sync emulator verification and QA harness correction
+
+- The isolated rerun of workflow run [49224870321, attempt 2](https://github.com/kymmmylia/Gold-AI/actions/runs/49224870321) passed the build, signed release, package/signature checks, background-monitor smoke and navigation smoke.
+- Its chart-suite job stopped before reaching Live Chart controls because `qa/smoke.py` asserted that the Signals screen's `SIGNAL OUTCOME TRACKER` text was visible after only 12 large scroll gestures.
+- Uploaded screenshot evidence shows the test had reached the end of the tall Qualified Signal card; the tracker is present immediately after that card in `SignalsScreen` in `MainActivity.kt`. The test stopped one scroll too early. The run did not fail on an ADB screenshot timeout and the captured crash log was empty.
+- The QA harness was corrected in commit `3dc04f4ecd7b975f888f47a89387b84a55458aac` to allow 18 scrolls and report visible UI labels if the tracker is still not found. This changes test navigation only; it does not change app signal logic or thresholds.
+- A fresh full CI rerun after this QA correction is required. The chart controls were not reached in attempt 2, so this attempt does not verify Live Chart interactions. The earlier fully green run [49220148047](https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047) remains the last complete green emulator matrix.
+- Physical-device acceptance remains pending.
