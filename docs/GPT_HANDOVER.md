@@ -1,0 +1,145 @@
+# GOLD AI — MASTER GPT HANDOVER
+
+Last verified: 14 December 2026
+Status: Build 54 / v0.12.5 / versionCode 54 — Stage 4.29 candidate
+Repository: https://github.com/kymmmylia/Gold-AI
+Current feature branch: `stage-4.29-persistent-signal-outcome-tracking`
+Current PR: https://github.com/kymmmylia/Gold-AI/pull/32 (open, draft at last check)
+PR base branch: `gold-ai-upgrades`
+PR head at last check: `2261fdd72434b3858f3c36ee99e885ad7089188c`
+Android application ID: `com.goldai.mobile`
+
+## 1. Read these files first on every new GPT account
+
+1. `README.md` — product identity, architecture and historical stage summaries.
+2. `docs/UPGRADE_PROGRESS.md` — implementation history and build evidence.
+3. `docs/STAGE_CHECKLIST.md` — live stage status, pending work, test/release checklist.
+4. This file — complete handover, rules, known risks and copy/paste continuation prompt.
+5. Relevant `docs/STAGE_*.md` audits before changing the feature they describe.
+
+Do not rely on old chat memory as the source of truth. Recheck the current repository branch, commits, pull requests and GitHub Actions before doing any work. If a new chat/account has different tool access, report what is inaccessible rather than guessing.
+
+## 2. Product identity — strict separation
+
+- Product: **Gold AI**, a standalone Android XAUUSD market-analysis and paper-research application.
+- Repository: `kymmmylia/Gold-AI`.
+- Package: `com.goldai.mobile`.
+- Stack: Kotlin, Jetpack Compose, Gradle, GitHub Actions; Android API 26+.
+- Current candidate: **v0.12.5, versionCode 54, Build 54, Stage 4.29**.
+- Current PR/branch: see the live GitHub state above; never assume those refs remain current.
+- **Never edit, merge, import code from, or combine with Gold Quant AI or any other project.**
+- **The original separate 28-feature model specification/source is not present in this repository.** Never claim 28-feature parity, full 28-feature integrity verification, or equivalence. Never import the Gold Quant AI engine to fill this gap. If the user wants that requirement audited, first ask for the exact Gold AI-owned specification/source.
+- Analysis/paper-research only. Broker order execution must remain disabled. Do not add live order placement or broker execution.
+- No paid services, public distribution, or changes to signing/secrets without explicit user approval.
+
+## 3. Preserve these invariants
+
+Unless the user explicitly approves a scoped change, preserve:
+- Existing six main screens and premium charcoal / metallic-gold / electric-teal design.
+- BUY / SELL / WAIT qualification and all fail-closed safeguards.
+- Existing signal thresholds, score weights, MTF rules, completed-candle handling, freshness checks, spot/OHLC integrity, anomaly and gap detection, risk-plan validation, news and execution-cost gates.
+- Public reference market-data architecture; never invent prices, spreads, broker fills, signal history or performance.
+- Existing manual Trade Journal data, storage format, manual Mark Win / Mark Loss workflow and backup/restore schema.
+- Stage 4.28 opt-in background monitor; Android may defer scheduled jobs and it is not a continuous service.
+- Stage 4.29's separate local outcome store and conservative outcome labels.
+- Package ID `com.goldai.mobile`, persistent release signing identity/certificate, and update-in-place compatibility. Do not instruct the user to uninstall unless a verified blocker exists and the user approves.
+- Existing user data and app preferences.
+
+Never invent a win rate or describe the descriptive outcome hit rate as win probability or a guaranteed forecast. Stage 4.29 labels are public-reference-candle research outcomes, not broker-executed trade results.
+
+## 4. Current Build 54 / Stage 4.29 facts
+
+- Version `0.12.5`, versionCode `54`, package `com.goldai.mobile`.
+- Captures only fresh, qualified BUY/SELL M5 decisions; one record per decision candle. WAIT, stale, conflicted and structurally invalid-risk snapshots are excluded.
+- Outcome history is in a dedicated local store, separate from the manual Trade Journal.
+- Uses subsequent completed M5 public-reference candles and a 12-bar horizon. Labels: WIN, LOSS, EXPIRED, AMBIGUOUS, DATA_GAP.
+- Same-bar stop/target touches, recent conflicting duplicates, flagged anomalies and short missing intervals do not inflate WIN/LOSS counts.
+- Descriptive hit rate is hidden until at least 30 resolved WIN/LOSS records exist.
+- Retains the newest 500 tracker records. Existing manual journal and its backup schema remain unchanged.
+- Background tracker updates occur only when the optional Stage 4.28 monitor is enabled and required fresh/consistent market evidence is available.
+- No extra market polling, no broker execution, and no change to scoring thresholds.
+
+## 5. Verification snapshot — recheck live before release
+
+- Last fully green CI run: https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047 — 324 unit tests, debug and signed release builds, package/version/certificate/zipalign checks, source and All-in-One ZIP checksum checks, Build 53 → Build 54 in-place emulator update, and all three emulator suites passed.
+- Post-sync run 49221538920 completed with build, background-monitor and navigation suites passing, but the chart smoke suite failed during an ADB screenshot capture timeout / emulator connection closure. The failure was treated as an emulator transport issue because the captured UI showed the Live Chart before the timeout; nevertheless, an isolated chart rerun is required. Do not call that run fully green.
+- Physical-device acceptance on the user's actual phone remains pending. Emulator success is not phone acceptance.
+- PR #32 was open and draft at the last check. Never claim it is merged until GitHub confirms it.
+- Confirm current PR head, branch, latest commit and all CI runs before making a release decision.
+
+## 6. Roadmap
+
+The repository's current next-step note is: **Stages 4.30–4.33, Stage 5 audit, Stage 6 release**. Use `docs/STAGE_CHECKLIST.md` as the live plan. Current working scope:
+- 4.30 — signal accuracy and live-feed quality follow-up.
+- 4.31 — outcome tracker / historical replay cross-validation.
+- 4.32 — background monitor and notification physical-device acceptance.
+- 4.33 — Android performance, lifecycle and storage audit.
+- Stage 5 — comprehensive regression, stress, extended monitoring and physical-device audit.
+- Stage 6 — final integration, signed APK, install-over verification, source and All-in-One delivery.
+
+These are planned scopes, not completed facts. Reconcile each with current code and the user's latest decisions before implementing. Do not silently skip, renumber, or mark a stage complete without evidence.
+
+## 7. Required build and test commands
+
+Use the checked-in Gradle wrapper if present; otherwise follow the repository's configured Gradle version and CI workflow. The current CI workflow uses Gradle 8.9 and Java 17.
+
+- Full unit regression: `gradle --no-daemon testDebugUnitTest`
+- Debug APK: `gradle --no-daemon assembleDebug`
+- Signed release APK: `gradle --no-daemon assembleRelease`
+
+Read `.github/workflows/android-debug-apk.yml` for the authoritative CI procedure, signing verification, package/version checks, emulator suites and artifact packaging. Never expose keystore material, passwords, tokens or GitHub secrets in logs, docs, chat or ZIPs.
+
+## 8. Mandatory living-document update contract — EVERY STAGE
+
+This is a release requirement, not an optional admin task. Before starting a stage, read all continuity docs. At the beginning of work mark the stage IN PROGRESS in `docs/STAGE_CHECKLIST.md`. When a stage is finished, update the following files **in the same feature branch / PR before declaring the stage complete**:
+
+1. `docs/UPGRADE_PROGRESS.md`
+   - Add stage number, exact scope, user-approved decisions, implementation summary, version/versionCode/build, commit SHA, CI run links, test totals, release/package/signature/checksum evidence, and unresolved items.
+2. `docs/STAGE_CHECKLIST.md`
+   - Update the stage status to COMPLETE / PARTIAL / BLOCKED / PENDING with evidence.
+   - Tick only checks that actually passed.
+   - Update the next stage, open issues, physical-device tasks, regression matrix, deployment checklist and known risks.
+3. `docs/GPT_HANDOVER.md`
+   - Update current version, versionCode, branch, PR, commit, stage, CI links, what changed, what is still pending, decisions, architecture constraints, artifacts and exact next actions.
+   - Keep a complete copy/paste prompt for a new GPT account.
+4. `README.md`
+   - Update the current candidate summary and link to the continuity documents when the candidate changes.
+5. Relevant stage audit / QA documents.
+   - Keep screenshots, test evidence and failure explanations; do not delete historical audit notes.
+
+**Do not mark a stage complete** until code, tests, CI/build, release checks and the required documentation updates are complete. If any required test is blocked or fails, mark PARTIAL/BLOCKED, record the exact error and next action, and do not claim success.
+
+### Per-stage packaging requirement
+
+For every stage that produces a new signed APK:
+- Generate a fresh Word (.docx) copy of the current master checklist from the repository's latest Markdown checklist/handover.
+- Generate the current full-source ZIP.
+- Generate an All-in-One ZIP containing at minimum: signed release APK, debug APK (if available), full-source ZIP, BUILD-INFO.txt, SHA256SUMS.txt, current Word checklist, current Markdown checklist, current GPT handover, relevant audit/release notes.
+- Recalculate SHA-256 after all files are finalized; verify every checksum and run a ZIP integrity test.
+- Use versioned filenames matching the actual APK version/build. Never reuse a stale APK or stale Word document under a new version name.
+- Commit the canonical Markdown docs to GitHub. Include the latest Word checklist and handover inside the All-in-One ZIP and provide download links.
+- If DOCX or ZIP generation is unavailable, report a concrete blocker and do not claim the delivery package is complete.
+
+### New-chat continuity
+
+The repository is the canonical source of truth; the Word file and All-in-One ZIP are portable copies. Never depend only on this ChatGPT account, Memory, an automation, or the previous chat. A new GPT must be able to continue from the repo + handover files.
+
+## 9. Current known documentation gaps
+
+- Stage 4.2 and 4.3 are recorded as historically completed, but their detailed scope must be checked against Git history if needed.
+- Stage 4.10 has no separate entry in the current stage register; inspect Git history before deciding whether it was skipped, folded into another stage or completed.
+- Stage 4.20.3 is referenced as the feed-recovery dashboard within Stage 4.20.4, without a separate README heading.
+- Build 48 appears in progress notes as a Stage 4.23 performance follow-up, while README identifies Stage 4.23 v0.11.8 Build 47. Preserve this history rather than silently rewriting it.
+- The 28-feature model specification/source gap is real and must remain disclosed.
+
+## 10. Copy/paste prompt for a new GPT account
+
+You are continuing my existing **Gold AI Android application**. First read `README.md`, `docs/UPGRADE_PROGRESS.md`, `docs/STAGE_CHECKLIST.md`, and `docs/GPT_HANDOVER.md` from the GitHub repository, then verify live branch, PR, commits and GitHub Actions. Work only in https://github.com/kymmmylia/Gold-AI and package `com.goldai.mobile`. Never touch or combine with Gold Quant AI or any other project.
+
+Current baseline in this handover: v0.12.5 / versionCode 54 / Build 54 / Stage 4.29. The last fully green CI run is 49220148047. Post-sync run 49221538920 had build, monitor and navigation pass but chart smoke fail on an ADB screenshot timeout; isolated chart rerun is pending. Physical-device acceptance is pending. PR #32 was open/draft at last check; verify its current status and head SHA.
+
+Keep the app analysis/paper-research only; broker order execution stays disabled. The original separate 28-feature model specification/source is missing from this repository: do not claim parity or import Gold Quant AI code. Preserve all six screens, premium UI, BUY/SELL/WAIT safeguards, score weights/thresholds, live feed integrity, MTF/risk/news gates, journal data and backup schema, package ID, release signing identity and update-in-place compatibility.
+
+Proceed one approved stage at a time using `docs/STAGE_CHECKLIST.md`. Inspect the actual code and tests before implementation; do not repeat completed work. For every stage, update `docs/UPGRADE_PROGRESS.md`, `docs/STAGE_CHECKLIST.md`, `docs/GPT_HANDOVER.md`, `README.md` and relevant audit docs in the same branch before marking complete. Record actual commits, CI links, tests, build/version, device checks, failures and pending work. Never fabricate evidence.
+
+After each new signed APK, generate a fresh Word checklist, full-source ZIP and All-in-One ZIP containing APK, source, build info, SHA256SUMS, Word checklist and Markdown handover. Verify ZIP integrity and every checksum. Provide real download links. Never claim emulator tests are physical-phone acceptance. Do not merge PRs or publish a final release without the user's explicit approval. Report blockers clearly and keep the handover ready for the next GPT account.
