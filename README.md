@@ -483,3 +483,11 @@ The post-sync chart smoke attempt exposed a QA harness scroll-limit issue: the s
 - Live Chart smoke evidence showed spot quote time `08:18:00 UTC` and M5 close time `08:11:41 UTC` (379 seconds apart). The M5 timestamp was not aligned to a five-minute boundary. Gold AI correctly displayed `UNVERIFIED` and maintained `WAIT`; this is a safe block, not a failed BUY/SELL signal.
 - XAUS documents `/api/v1/chart` as a Yahoo Finance-proxy OHLCV endpoint whose `t` values are Unix seconds, but the public contract does not explicitly define the bar timestamp as an aligned candle-open time. The current Android parser reads `points[].t` and does not inspect the chart response `data_state`. Confirm these semantics/freshness fields before trusting the live feed; never floor or rewrite provider timestamps to force alignment.
 - Stage 4.30 status: **PARTIAL**. Keep the directional gate fail-closed until provider timestamp semantics and chart response freshness are verified. Physical-phone acceptance for Build 55 remains pending, and Stage 4.29's phone acceptance remains a separate open item.
+
+### Stage 4.30 — chart response metadata correction
+
+- Live emulator diagnostics confirmed all six chart intervals were rejected only because the live `/api/v1/chart` payload omitted `updated_at`. The endpoint's documented chart example shows `data_state` but does not show `updated_at`; requiring that optional field was too strict.
+- Corrected validation: require `data_state.status=fresh`; if `updated_at` is present, validate its format, future skew and 300-second maximum age; if omitted, rely on provider data_state plus independent OHLC candle timestamp/freshness policies.
+- Added a 60-second per-path in-memory chart response cache, as XAUS requests clients cache chart responses for at least 60 seconds. This reduces unnecessary API calls while preserving completed-candle validation.
+- The 30-second pre-close skew, 90-second spot freshness, M5 boundary check, all five core timeframe boundary checks, scoring thresholds and WAIT fail-closed behavior remain unchanged.
+- Stage 4.30 remains PARTIAL until the next CI run confirms chart data returns and live M5 timestamps are aligned/accepted. Do not start Stage 4.31 yet.

@@ -5,6 +5,7 @@ import java.time.Instant
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MarketDataRepositoryTest {
@@ -143,8 +144,8 @@ class MarketDataRepositoryTest {
         MarketDataRepository.validateChartResponseFreshness(response, chartResponseNow)
     }
 
-    @Test(expected = IOException::class)
-    fun chartResponseWithoutUpdatedAtIsRejected() {
+    @Test
+    fun chartResponseWithoutUpdatedAtIsAcceptedWhenDataStateIsFresh() {
         val response = JSONObject().put("data_state", JSONObject().put("status", "fresh"))
         MarketDataRepository.validateChartResponseFreshness(response, chartResponseNow)
     }
@@ -165,6 +166,27 @@ class MarketDataRepositoryTest {
     fun chartResponseTimestampTooFarInFutureIsRejected() {
         val response = chartResponse(updatedAt = chartResponseNow.plusSeconds(121L))
         MarketDataRepository.validateChartResponseFreshness(response, chartResponseNow)
+    }
+
+    @Test
+    fun chartResponseCacheReturnsValueBeforeSixtySecondExpiry() {
+        val cache = ChartResponseCache()
+        cache.put("/api/v1/chart?interval=5m", "payload", 1_000L)
+        assertEquals("payload", cache.get("/api/v1/chart?interval=5m", 1_059L))
+    }
+
+    @Test
+    fun chartResponseCacheExpiresAtSixtySeconds() {
+        val cache = ChartResponseCache()
+        cache.put("/api/v1/chart?interval=5m", "payload", 1_000L)
+        assertNull(cache.get("/api/v1/chart?interval=5m", 1_060L))
+    }
+
+    @Test
+    fun chartResponseCacheIsScopedByRequestPath() {
+        val cache = ChartResponseCache()
+        cache.put("/api/v1/chart?interval=5m", "m5", 1_000L)
+        assertNull(cache.get("/api/v1/chart?interval=15m", 1_010L))
     }
 
 }

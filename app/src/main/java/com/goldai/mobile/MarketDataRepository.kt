@@ -34,9 +34,37 @@ internal data class PriceCandle(
     val volume: Double
 )
 
+/** Small per-path cache that honours XAUS chart fair-use guidance. */
+internal class ChartResponseCache(private val ttlSeconds: Long = 60L) {
+    private data class Entry(val body: String, val fetchedAtEpochSeconds: Long)
+    private val entries = mutableMapOf<String, Entry>()
+
+    @Synchronized
+    fun get(path: String, nowEpochSeconds: Long): String? {
+        val entry = entries[path] ?: return null
+        val age = nowEpochSeconds - entry.fetchedAtEpochSeconds
+        if (age in 0 until ttlSeconds) return entry.body
+        entries.remove(path)
+        return null
+    }
+
+    @Synchronized
+    fun put(path: String, body: String, fetchedAtEpochSeconds: Long) {
+        entries[path] = Entry(body, fetchedAtEpochSeconds)
+    }
+
+    @Synchronized
+    fun remove(path: String) {
+        entries.remove(path)
+    }
+}
+
 internal object MarketDataRepository {
     private const val BASE_URL = "https://xaus.com"
     private const val USER_AGENT = "GoldAI-Android/0.11.5"
+    private const val CHART_RESPONSE_CACHE_TTL_SECONDS = 60L
+    private const val MAXIMUM_CHART_RESPONSE_AGE_SECONDS = 300L
+    private val chartResponseCache = ChartResponseCache(CHART_RESPONSE_CACHE_TTL_SECONDS)
     // Reject chart responses that are stale or cached beyond one M5 interval.
     private const val MAXIMUM_CHART_RESPONSE_AGE_SECONDS = 300L
     private val quoteRequests = SingleFlightRequestCoordinator<String, SpotQuote>()
@@ -185,11 +213,8 @@ internal object MarketDataRepository {
         }
         // Never certify a partial response when a request straddles a bar boundary.
         val requestedAt = Instant.now().epochSecond
-        val json = getJson(
-            "/api/v1/chart?symbol=xau&range=${request.range}&interval=${request.interval}",
-            "candles:${timeframe.code}"
-        )
-        validateChartResponseFreshness(json, Instant.now())
+        val path = "/api/v1/chart?symbol=xau&range=${request.range}&interval=${request.interval}"
+        val json = getChartJson(path, "candles:${timeframe.code}")
         val points = json.optJSONArray("points")
             ?: throw IOException("The chart provider returned no candle list.")
 
@@ -214,9 +239,9 @@ internal object MarketDataRepository {
     }
 
     /**
-     * XAUS documents a canonical data_state on every endpoint and updated_at as
-     * the response-generation timestamp. A cached payload must not be trusted
-     * when the response is old, stale, missing metadata or malformed.
+     * The live XAUS /chart payload carries data_state but may omit updated_at.
+     * Require data_state.status=fresh. If updated_at is supplied, validate it;
+     * otherwise rely on completed-candle timestamps and signal freshness gates.
      */
     internal fun validateChartResponseFreshness(json: JSONObject, now: Instant) {
         val dataState = json.optJSONObject("data_state")
@@ -225,23 +250,44 @@ internal object MarketDataRepository {
         if (status != "fresh") {
             throw IOException("The chart provider OHLC data is $status; waiting for a fresh chart response.")
         }
+        if (json.has("updated_at") && !json.isNull("updated_at")) {
+            val updatedAtText = json.optString("updated_at", "").trim()
+            if (updatedAtText.isBlank()) throw IOException("The chart provider updated_at timestamp is blank.")
+            val updatedAt = runCatching { Instant.parse(updatedAtText) }.getOrNull()
+                ?: throw IOException("The chart provider updated_at timestamp could not be verified.")
+            if (updatedAt.isAfter(now.plusSeconds(120L))) {
+                throw IOException("The chart provider response timestamp is unexpectedly in the future.")
+            }
+            val age = Duration.between(updatedAt, now).seconds.coerceAtLeast(0L)
+            if (age > MAXIMUM_CHART_RESPONSE_AGE_SECONDS) {
+                throw IOException("The chart provider response is ${age}s old; waiting for a fresh OHLC response.")
+            }
+        }
+    }
 
-        val updatedAtText = json.optString("updated_at", "").trim()
-        if (updatedAtText.isBlank()) {
-            throw IOException("The chart provider response has no updated_at timestamp.")
+    private fun getChartJson(path: String, feedKey: String): JSONObject {
+        fun cached(nowEpochSeconds: Long): JSONObject? {
+            val body = chartResponseCache.get(path, nowEpochSeconds) ?: return null
+            val parsed = runCatching { JSONObject(body) }.getOrNull()
+            if (parsed == null) { chartResponseCache.remove(path); return null }
+            return try {
+                validateChartResponseFreshness(parsed, Instant.ofEpochSecond(nowEpochSeconds))
+                parsed
+            } catch (_: IOException) {
+                chartResponseCache.remove(path)
+                null
+            }
         }
-        val updatedAt = runCatching { Instant.parse(updatedAtText) }.getOrNull()
-            ?: throw IOException("The chart provider updated_at timestamp could not be verified.")
-        if (updatedAt.isAfter(now.plusSeconds(120L))) {
-            throw IOException("The chart provider response timestamp is unexpectedly in the future.")
+        cached(Instant.now().epochSecond)?.let { return it }
+        val response = jsonRequests.execute(path) {
+            cached(Instant.now().epochSecond) ?: run {
+                val fresh = getJsonWithRetry(path, feedKey)
+                validateChartResponseFreshness(fresh, Instant.now())
+                chartResponseCache.put(path, fresh.toString(), Instant.now().epochSecond)
+                fresh
+            }
         }
-
-        val responseAgeSeconds = Duration.between(updatedAt, now).seconds.coerceAtLeast(0L)
-        if (responseAgeSeconds > MAXIMUM_CHART_RESPONSE_AGE_SECONDS) {
-            throw IOException(
-                "The chart provider response is ${responseAgeSeconds}s old; waiting for a fresh OHLC response."
-            )
-        }
+        return JSONObject(response.toString())
     }
 
     internal fun requireUsableProviderSnapshot(

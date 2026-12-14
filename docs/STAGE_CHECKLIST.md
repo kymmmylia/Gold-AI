@@ -209,3 +209,16 @@ The Android CI workflow now generates a fresh Word handover from README, UPGRADE
 - [ ] Physical-device acceptance for Build 55 and the separate Stage 4.29 Build 54 closeout remain pending.
 
 **Stage 4.30 remains PARTIAL. Do not start Stage 4.31 until the live-feed timestamp/freshness contract is verified and documented. Keep BUY/SELL blocked to WAIT whenever evidence is unverified.**
+
+## Stage 4.30 — chart response metadata correction (latest)
+
+- [x] Emulator diagnostics identified the exact failure: XAUS chart payload omits top-level `updated_at`; the app had incorrectly required it for all chart responses.
+- [x] Validator now requires `data_state.status=fresh`; validates `updated_at` only if supplied. Completed-candle timestamp/freshness and M5 boundary policies remain independent.
+- [x] Add 60-second per-path chart response cache, per XAUS fair-use guidance.
+- [x] Add unit tests for optional updated_at and chart-cache 60-second expiry/path isolation.
+- [x] Correct QA scroll-back assertion to require both monitor interval controls before tapping.
+- [ ] Verify the new CI run shows valid chart bars on all six intervals and exposes the latest M5 close timestamp.
+- [ ] Confirm the live M5 timestamp is aligned to the 300-second boundary and the spot/M5 comparison is CONSISTENT. If not, maintain WAIT and resolve provider timestamp semantics.
+- [ ] Complete Build 55 physical-device acceptance and regenerate/verify the final Word/All-in-One package after the latest canonical documentation update.
+
+**Stage 4.30 remains PARTIAL. Do not start Stage 4.31 until live chart feed and M5 timestamp acceptance pass.**

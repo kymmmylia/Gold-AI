@@ -195,3 +195,12 @@ Run 49228303397 generated the Word handover from 22 Markdown files and uploaded 
 4. Do not floor/shift provider timestamps or relax any integrity/freshness thresholds. If the provider cannot guarantee aligned candle-open timestamps and fresh chart responses, propose a source with a documented OHLC timestamp contract and test it before use.
 5. Keep Stage 4.30 PARTIAL and do not start Stage 4.31 until live-feed acceptance is resolved. Preserve analysis-only mode, broker execution disabled, signing identity, package ID and all manual journal/tracker data.
 6. After resolving the feed, update all canonical docs, regenerate Word/source/All-in-One packages, verify checksums, and ask the user to install Build 55 for physical-device acceptance. Do not merge PRs or publish without explicit user approval.
+
+## Latest XAUS chart response correction — 14 December 2026
+
+- Emulator feed diagnostics in run 49249001088 showed all six chart intervals rejected because the live XAUS `/api/v1/chart` response omitted top-level `updated_at`; spot feed requests succeeded. This was an overly strict validator assumption, not evidence of HTTP 429.
+- The provider's public chart example contains `data_state` but no `updated_at`. Gold AI now requires `data_state.status=fresh` and validates `updated_at` only when present. Completed candle timestamps and freshness remain separately validated.
+- Added a per-path 60-second chart response cache to comply with XAUS fair-use guidance. Added tests for cache expiry/path isolation and optional `updated_at`.
+- The monitor smoke scroll-back assertion was also corrected to require both `Enable monitoring` and `30 min • Saver` before tapping. Previous monitor job failure was a QA scroll-position IndexError, not a product crash.
+- Next CI must confirm chart candles load and M5 close timestamp is available. If it remains off the 300-second boundary, keep WAIT and verify provider timestamp semantics. Do not round or shift timestamps.
+- Stage 4.30 remains PARTIAL; do not start Stage 4.31 until live-feed acceptance and M5 timestamp alignment are verified. Build 55 physical-phone acceptance and Stage 4.29 Build 54 phone closeout remain separate pending items.

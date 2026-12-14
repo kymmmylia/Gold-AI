@@ -183,11 +183,11 @@ try:
   print('Feed diagnostic summary',list(dict.fromkeys(diagnostic_summary)),flush=True)
   assert diagnostics_seen, 'Feed diagnostics dashboard was not reachable by scrolling the Tools screen.'
   for attempt in range(18):
-   if any(x=='Enable monitoring' for x,b in fields): break
+   if any(x=='Enable monitoring' for x,b in fields) and any(x=='30 min • Saver' for x,b in fields): break
    ensure_device()
    sh('input','swipe',360,700,360,1300,650)
    fields=capture('feedDiagnosticsTop'+str(attempt))
-  assert any(x=='Enable monitoring' for x,b in fields), 'Could not return to the background-monitor controls after feed diagnostics.'
+  assert any(x=='Enable monitoring' for x,b in fields) and any(x=='30 min • Saver' for x,b in fields), 'Could not return to the complete background-monitor controls after feed diagnostics.'
   time.sleep(3)
   tap('30 min • Saver')
   fields=capture('saver')

@@ -54,3 +54,12 @@ PARTIAL. The first push/PR CI runs (49232011856 and 49231986619) found one faile
 - XAUS public docs describe `/api/v1/chart` as a Yahoo Finance-proxy OHLCV endpoint with `points[].t` in Unix seconds, but do not explicitly specify that `t` is an aligned candle-open timestamp. The current `MarketDataRepository` parser reads `points[].t` and does not inspect chart response `data_state`.
 - Next: verify the provider's exact timestamp convention and response freshness metadata. If the contract cannot be verified, use an OHLC provider with documented candle-open timestamps. Do not round/floor/shift provider timestamps and do not weaken the 30-second pre-close or 90-second spot freshness rules.
 - Stage 4.30 remains **PARTIAL** until this live-feed contract is verified. Do not start Stage 4.31 yet. Physical-device acceptance for Build 55 and separate Stage 4.29 Build 54 acceptance remain pending.
+
+## Latest live chart response correction
+
+- Emulator feed diagnostics in run 49249001088 showed `The chart provider response has no updated_at timestamp.` on H4/H1/M30/M15/M5/M1. Spot feed succeeded.
+- The live XAUS chart response omits `updated_at`; the provider's chart example includes `data_state` without showing `updated_at`. The validator now requires `data_state.status=fresh` and treats `updated_at` as optional, validating it only when supplied.
+- Added 60-second per-path in-memory chart response cache to follow provider fair-use guidance. Cache tests verify expiry at 60 seconds and request-path isolation.
+- QA monitor test scrolls within the Android ScrollView and requires both interval controls visible before tapping, preventing the earlier scroll-position IndexError.
+- New CI must confirm chart bars are accepted and M5 close UTC is visible. The 300-second M5 boundary and 30-second pre-close skew remain fail-closed. If M5 is off-boundary, keep WAIT and investigate timestamp semantics.
+- Stage 4.30 remains PARTIAL until live chart and M5 timestamp acceptance pass; do not start Stage 4.31.
