@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   build:
+    if: "!contains(github.event.head_commit.message, '[verify-build-53]')"
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -145,6 +146,11 @@ jobs:
 
   smoke:
     needs: build
+    if: always() && (needs.build.result == 'success' || (needs.build.result == 'skipped' && contains(github.event.head_commit.message, '[verify-build-53]')))
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [monitor, navigation, chart]
     permissions:
       actions: read
       contents: read
@@ -163,7 +169,11 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Gold-AI-v0.12.4-Build-53-release-apk
+          run-id: ${{ needs.build.result == 'skipped' && '49212376931' || github.run_id }}
+          github-token: ${{ github.token }}
           path: install
+      - if: needs.build.result == 'skipped'
+        run: echo "d5669da5156d3c0cb8aa7e1f2f5887da19f6a5da11e14d82e65eb0bbf580324c  $(find install -name '*.apk')" | sha256sum -c -
       - run: |
           echo "24a2d92eb29e477de8ce068c8466899ce6686748f6133b3b49fbcd9530c8b9dc  $(find baseline -name '*.apk')" | sha256sum -c -
           sudo setfacl -m u:$USER:rw /dev/kvm
@@ -173,10 +183,12 @@ jobs:
           arch: x86_64
           profile: pixel_5
           disable-animations: true
-          script: python3 qa/smoke.py
+          ram-size: 3072M
+          heap-size: 512M
+          script: python3 qa/smoke.py ${{ matrix.suite }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ui53
+          name: ui53-${{ matrix.suite }}
           path: results
           retention-days: 2

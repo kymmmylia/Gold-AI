@@ -1,3 +1,5 @@
+import sys
+suite = sys.argv[1] if len(sys.argv)>1 else "all"
 import subprocess as sp, pathlib, time, re, xml.etree.ElementTree as ET
 d=pathlib.Path("results")
 d.mkdir(exist_ok=True)
@@ -41,149 +43,165 @@ try:
  fields=capture('startup')
  assert any('BUILD 53' in x for x,b in fields)
  sh('dumpsys','gfxinfo',pkg,'reset')
- for i,name in enumerate(['Signals','Live Chart','Tools','Stats','News','Outlook']):
-  tap(name,i%2==0)
-  fields=capture(name)
-  expected={'Signals':'CURRENT SIGNAL','Live Chart':'PRICE CHART','Tools':'Gold AI Toolkit','Stats':'Analysis Journal','News':'Market News','Outlook':'XAUUSD (GOLD)'}
-  assert any(expected[name] in x for x,b in fields),name
-  if name=='Signals':
-   assert any('7 evidence groups' in x for x,b in fields)
-   assert any(re.fullmatch(r'(100|[0-9]{1,2})/100',x) for x,b in fields)
-   assert any(x in ('BUY','SELL','WAIT') for x,b in fields)
-  if name=='Live Chart':
-   for attempt in range(3):
-    if any(x=='Full' for x,b in fields): break
-    fields=capture('chartLoad'+str(attempt))
-   if any(x=='Full' for x,b in fields):
-    tap('Full')
-    fields=capture('full')
-    assert any(x=='Exit' for x,b in fields)
-    tap('Line')
-    fields=capture('line')
-    assert any(x.startswith('Line') and ' bars ' in x for x,b in fields)
-    initial=int(next(re.search(r'(\d+) bars',x).group(1) for x,b in fields if ' bars ' in x and x.startswith('Line')))
-    tap('+')
-    fields=capture('zoom')
-    expected_zoom=min(initial,max(12,int(initial/1.5+0.5)))
-    assert any((' '+str(expected_zoom)+' bars ') in x for x,b in fields)
-    tap('Price plot')
-    fields=capture('cursor')
-    assert any('Open UTC' in x and ' H ' in x and ' C ' in x for x,b in fields)
-    x,y,r,t=next(b for label,b in fields if label=='Price plot')
-    sh('input','swipe',x+(r-x)//4,(y+t)//2,x+3*(r-x)//4,(y+t)//2,470)
-    fields=capture('pan')
-    if initial>expected_zoom:
-     assert any('History' in x for x,b in fields)
-    tap('Reset')
-    fields=capture('reset')
-    assert any('Latest' in x for x,b in fields)
-    assert not any('Open UTC' in x for x,b in fields)
-    tap('Candles')
-    fields=capture('candles')
-    assert any(x.startswith('Candles') and ' bars ' in x for x,b in fields)
-    tap('Exit')
-    fields=capture('inline')
-    assert any(x=='Full' for x,b in fields)
-   else:
-    (d/'chart-unverified.txt').write_text('No OHLC feed during interaction window.')
-  if name=='Live Chart' and any(x=='M15' for x,b in fields):
-   tap('M15')
-   fields=capture('M15')
-   assert any('M15' in x and 'PRICE CHART' in x for x,b in fields)
-  if name=='Live Chart':
-   for step in range(5):
-    if any('M5 close UTC' in x for x,b in fields): break
-    sh('input','swipe',540,1570,540,880,550)
-    fields=capture('comparison'+str(step))
-   assert any('M5 close UTC' in x for x,b in fields)
-   assert any('Spot UTC' in x for x,b in fields)
- swipe()
- fields=capture('scrolled')
- tap('Stats')
- fields=capture('afterScroll')
- assert any('Analysis Journal' in x for x,b in fields)
- (d/'navigation.txt').write_text(sh('dumpsys','gfxinfo',pkg))
- sh('input','keyevent','3')
- time.sleep(4)
- launch()
- fields=capture('resume')
- for i in range(3):
+ expected={'Signals':'CURRENT SIGNAL','Live Chart':'PRICE CHART','Tools':'Gold AI Toolkit','Stats':'Analysis Journal','News':'Market News','Outlook':'XAUUSD (GOLD)'}
+ if suite in ('all','chart'):
+  for i,name in enumerate(['Signals','Live Chart','Tools','Stats','News','Outlook']):
+   tap(name,i%2==0)
+   fields=capture(name)
+   expected={'Signals':'CURRENT SIGNAL','Live Chart':'PRICE CHART','Tools':'Gold AI Toolkit','Stats':'Analysis Journal','News':'Market News','Outlook':'XAUUSD (GOLD)'}
+   assert any(expected[name] in x for x,b in fields),name
+   if name=='Signals':
+    assert any('7 evidence groups' in x for x,b in fields)
+    assert any(re.fullmatch(r'(100|[0-9]{1,2})/100',x) for x,b in fields)
+    assert any(x in ('BUY','SELL','WAIT') for x,b in fields)
+   if name=='Live Chart':
+    for attempt in range(3):
+     if any(x=='Full' for x,b in fields): break
+     fields=capture('chartLoad'+str(attempt))
+    if any(x=='Full' for x,b in fields):
+     tap('Full')
+     fields=capture('full')
+     assert any(x=='Exit' for x,b in fields)
+     tap('Line')
+     fields=capture('line')
+     assert any(x.startswith('Line') and ' bars ' in x for x,b in fields)
+     initial=int(next(re.search(r'(\d+) bars',x).group(1) for x,b in fields if ' bars ' in x and x.startswith('Line')))
+     tap('+')
+     fields=capture('zoom')
+     expected_zoom=min(initial,max(12,int(initial/1.5+0.5)))
+     assert any((' '+str(expected_zoom)+' bars ') in x for x,b in fields)
+     tap('Price plot')
+     fields=capture('cursor')
+     assert any('Open UTC' in x and ' H ' in x and ' C ' in x for x,b in fields)
+     x,y,r,t=next(b for label,b in fields if label=='Price plot')
+     sh('input','swipe',x+(r-x)//4,(y+t)//2,x+3*(r-x)//4,(y+t)//2,470)
+     fields=capture('pan')
+     if initial>expected_zoom:
+      assert any('History' in x for x,b in fields)
+     tap('Reset')
+     fields=capture('reset')
+     assert any('Latest' in x for x,b in fields)
+     assert not any('Open UTC' in x for x,b in fields)
+     tap('Candles')
+     fields=capture('candles')
+     assert any(x.startswith('Candles') and ' bars ' in x for x,b in fields)
+     tap('Exit')
+     fields=capture('inline')
+     assert any(x=='Full' for x,b in fields)
+    else:
+     (d/'chart-unverified.txt').write_text('No OHLC feed during interaction window.')
+   if name=='Live Chart' and any(x=='M15' for x,b in fields):
+    tap('M15')
+    fields=capture('M15')
+    assert any('M15' in x and 'PRICE CHART' in x for x,b in fields)
+   if name=='Live Chart':
+    for step in range(5):
+     if any('M5 close UTC' in x for x,b in fields): break
+     sh('input','swipe',540,1570,540,880,550)
+     fields=capture('comparison'+str(step))
+    assert any('M5 close UTC' in x for x,b in fields)
+    assert any('Spot UTC' in x for x,b in fields)
+ if suite in ('all','navigation'):
+  swipe()
+  fields=capture('scrolled')
+  tap('Stats')
+  fields=capture('afterScroll')
+  assert any('Analysis Journal' in x for x,b in fields)
+  (d/'navigation.txt').write_text(sh('dumpsys','gfxinfo',pkg))
   sh('input','keyevent','3')
-  time.sleep(1)
+  time.sleep(4)
   launch()
-  assert sh('pidof',pkg).strip()
- sh('am','force-stop',pkg)
- launch()
- fields=capture('restart')
- assert any('XAUUSD (GOLD)' in x for x,b in fields)
- # Exercise opt-in and recovery on this disposable emulator only.
- tap('Tools')
- fields=capture('monitorOff')
- assert any(x=='Enable monitoring' for x,b in fields)
- tap('30 min • Saver')
- fields=capture('saver')
- tap('Enable monitoring')
- fields=capture('monitorOn')
- assert any(x=='Stop monitoring' for x,b in fields)
- assert any('ON • 30 MIN' in x for x,b in fields)
- assert any('History only' in x for x,b in fields)
- sh('am','force-stop',pkg)
- launch()
- fields=capture('monitorRestart')
- tap('Tools')
- fields=capture('monitorRecovered')
- assert any('ON • 30 MIN' in x for x,b in fields)
- tap('15 min')
- fields=capture('monitor15')
- assert any('ON • 15 MIN' in x for x,b in fields)
- sh('pm','grant',pkg,'android.permission.POST_NOTIFICATIONS')
- sh('input','keyevent','3')
- time.sleep(2)
- job='42853'
- def jobstate():
-  return sp.run(['adb','shell','cmd','jobscheduler','get-job-state',pkg,job],capture_output=True,text=True)
- assert jobstate().returncode==0
- try:
-  sh('cmd','connectivity','airplane-mode','enable')
-  time.sleep(5)
-  for i in range(2):
-   result=sh('cmd','jobscheduler','run','-f',pkg,job)
-   print('Job probe',i,result,flush=True)
-   time.sleep(5)
-  (d/'monitor-job.txt').write_text(jobstate().stdout)
-  logs=sh('dumpsys','notification','--noredact')
-  (d/'monitor-notifications.txt').write_text('\n'.join(l for l in logs.splitlines() if pkg in l or 'No validated internet' in l))
- finally:
-  sh('cmd','connectivity','airplane-mode','disable')
- time.sleep(7)
- launch()
- fields=capture('monitorReturn')
- if not any(x=='Stop monitoring' for x,b in fields):
+  fields=capture('resume')
+  for i in range(3):
+   sh('input','keyevent','3')
+   time.sleep(1)
+   launch()
+   assert sh('pidof',pkg).strip()
+  sh('am','force-stop',pkg)
+  launch()
+  fields=capture('restart')
+  assert any('XAUUSD (GOLD)' in x for x,b in fields)
+ if suite in ('all','monitor'):
+  # Exercise opt-in and recovery on this disposable emulator only.
   tap('Tools')
-  fields=capture('monitorTools')
- assert any(x=='Stop monitoring' for x,b in fields)
- assert any('Notifications allowed' in x for x,b in fields)
- assert any('Last scheduled check' in x and 'None yet' not in x for x,b in fields)
- if any(x=='Show history' for x,b in fields):
-  tap('Show history')
-  fields=capture('monitorHistory')
-  assert sum('No validated internet' in x for x,b in fields)<=1
- tap('Stop monitoring')
- fields=capture('monitorStopped')
- assert any(x=='Enable monitoring' for x,b in fields)
- assert jobstate().returncode!=0 or 'unknown' in jobstate().stdout.lower()
- sh('am','force-stop',pkg)
- launch()
- fields=capture('monitorDisabledRestart')
- sh('wm','density','540')
- sh('settings','put','system','font_scale','1.3')
- time.sleep(2)
- fields=capture('compact')
- for name in ['Signals','Live Chart','Tools','Stats','News','Outlook']:
-  assert sum(x==name for x,b in fields)==1, name
-  tap(name)
-  fields=capture('compact-'+name)
-  assert any(expected[name] in x for x,b in fields),name
+  fields=capture('monitorOff')
+  assert any(x=='Enable monitoring' for x,b in fields)
+  tap('30 min • Saver')
+  fields=capture('saver')
+  tap('Enable monitoring')
+  fields=capture('monitorOn')
+  assert any(x=='Stop monitoring' for x,b in fields)
+  assert any('ON • 30 MIN' in x for x,b in fields)
+  assert any('History only' in x for x,b in fields)
+  sh('am','force-stop',pkg)
+  launch()
+  fields=capture('monitorRestart')
+  tap('Tools')
+  fields=capture('monitorRecovered')
+  assert any('ON • 30 MIN' in x for x,b in fields)
+  tap('15 min')
+  fields=capture('monitor15')
+  assert any('ON • 15 MIN' in x for x,b in fields)
+  sh('pm','grant',pkg,'android.permission.POST_NOTIFICATIONS')
+  sh('input','keyevent','3')
+  time.sleep(2)
+  job='42853'
+  def jobstate():
+   return sp.run(['adb','shell','cmd','jobscheduler','get-job-state',pkg,job],capture_output=True,text=True)
+  assert jobstate().returncode==0
+  try:
+   sh('cmd','connectivity','airplane-mode','enable')
+   time.sleep(5)
+   for i in range(2):
+    result=sh('cmd','jobscheduler','run','-f',pkg,job)
+    print('Job probe',i,result,flush=True)
+    time.sleep(5)
+   (d/'monitor-job.txt').write_text(jobstate().stdout)
+   logs=sh('dumpsys','notification','--noredact')
+   assert 'No validated internet connection' in logs
+   (d/'monitor-notifications.txt').write_text('\n'.join(l for l in logs.splitlines() if pkg in l or 'No validated internet' in l))
+  finally:
+   sh('cmd','connectivity','airplane-mode','disable')
+  time.sleep(7)
+  launch()
+  fields=capture('monitorReturn')
+  if not any(x=='Stop monitoring' for x,b in fields):
+   tap('Tools')
+   fields=capture('monitorTools')
+  assert any(x=='Stop monitoring' for x,b in fields)
+  assert any('Notifications allowed' in x for x,b in fields)
+  assert any('Last scheduled check' in x and 'None yet' not in x for x,b in fields)
+  if any(x=='Show history' for x,b in fields):
+   tap('Show history')
+   fields=capture('monitorHistory')
+   if not any('No validated internet' in x for x,b in fields):
+    sh('input','swipe',540,1480,540,995,550)
+    fields=capture('monitorRecords')
+   assert sum('No validated internet' in x for x,b in fields)==1
+   if not any(x=='Stop monitoring' for x,b in fields):
+    sh('input','swipe',540,800,540,1650,550)
+    fields=capture('monitorBack')
+  else: raise AssertionError('Expected offline alert history')
+  tap('Stop monitoring')
+  fields=capture('monitorStopped')
+  assert any(x=='Enable monitoring' for x,b in fields)
+  assert jobstate().returncode!=0 or 'unknown' in jobstate().stdout.lower()
+  sh('am','force-stop',pkg)
+  launch()
+  fields=capture('monitorDisabledRestart')
+  tap('Tools')
+  fields=capture('offAfterRestart')
+  assert any(x=='Enable monitoring' for x,b in fields)
+ if suite in ('all','navigation'):
+  sh('wm','density','540')
+  sh('settings','put','system','font_scale','1.3')
+  time.sleep(2)
+  fields=capture('compact')
+  for name in ['Signals','Live Chart','Tools','Stats','News','Outlook']:
+   assert sum(x==name for x,b in fields)==1, name
+   tap(name)
+   fields=capture('compact-'+name)
+   assert any(expected[name] in x for x,b in fields),name
  assert 'FATAL EXCEPTION' not in adb('logcat','-b','crash','-d')
  assert sh('pidof',pkg).strip()
 finally:
