@@ -129,6 +129,36 @@ class MarketDataRepositoryTest {
         assertEquals(1, result.quality.recentConflictingDuplicateCandles)
     }
 
+    @Test
+    fun h4SnapshotCarriesRecentMissingIntervalsFromHourlySourceBars() {
+        val bucketStart = (1_900_000_000L / 14_400L) * 14_400L
+        val now = bucketStart + 24L * 3_600L
+        val rawHourly = (0 until 24).filter { it != 22 }.map { index ->
+            PriceCandle(
+                timestampSeconds = bucketStart + index * 3_600L,
+                open = 2_000.0,
+                high = 2_001.0,
+                low = 1_999.0,
+                close = 2_000.5,
+                volume = 10.0
+            )
+        }
+
+        val result = MarketDataRepository.prepareProviderSnapshot(
+            rawHourly,
+            MarketTimeframe.H4,
+            now
+        )
+        val integrity = CandleFeedIntegrityPolicy.assess(result.quality, "H4")
+
+        assertEquals(23, result.quality.sourceCandlesReceived)
+        assertEquals(5, result.candles.size)
+        assertEquals(bucketStart + 16L * 3_600L, result.candles.last().timestampSeconds)
+        assertEquals(1, result.quality.recentMissingCandles)
+        assertEquals(CandleFeedIntegrityStatus.RECENT_GAP, integrity.status)
+        assertEquals(1, integrity.recentMissingCandles)
+    }
+
     private val chartResponseNow = Instant.parse("2026-12-14T12:00:00Z")
 
     private fun chartResponse(
