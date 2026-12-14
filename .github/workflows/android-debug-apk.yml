@@ -28,16 +28,20 @@ jobs:
           fetch-depth: 2
       - name: Require evidence-only changes
         run: |
-          git diff --exit-code HEAD^ HEAD -- . ':!qa/biquote_probe.py' ':!qa/test_biquote_probe.py' ':!qa/gap_evidence.py' ':!qa/test_gap_probe.py' ':!qa/m5_probe.py' ':!qa/test_m5_probe.py' ':!.github/workflows/android-debug-apk.yml' ':!docs/*' ':!README.md'
+          git diff --exit-code HEAD^ HEAD -- . ':!qa/biquote_probe.py' ':!qa/test_biquote_probe.py' ':!qa/gap_evidence.py' ':!qa/test_gap_probe.py' ':!qa/m5_probe.py' ':!qa/test_m5_probe.py' ':!qa/xaus_cross_endpoint_probe.py' ':!qa/test_xaus_cross_endpoint_probe.py' ':!.github/workflows/android-debug-apk.yml' ':!docs/*' ':!README.md'
       - run: python3 -m unittest discover -s qa -p 'test_*probe.py'
       - name: Observe both chart feeds independently
         shell: bash
         run: |
           python3 qa/m5_probe.py --series &
           chart_pid=$!
+          python3 qa/xaus_cross_endpoint_probe.py &
+          cross_pid=$!
           python3 qa/biquote_probe.py
           wait "$chart_pid"
+          wait "$cross_pid"
           test -s results/xaus-m5-series.json
+          test -s results/xaus-cross-endpoint.json
           test -s results/biquote-provider-probe.json
           python3 qa/gap_evidence.py
       - uses: actions/upload-artifact@v4
@@ -46,6 +50,7 @@ jobs:
           path: |
             results/biquote-provider-probe.json
             results/xaus-m5-series.json
+            results/xaus-cross-endpoint.json
             results/interval-witnesses.json
           if-no-files-found: error
           retention-days: 30
