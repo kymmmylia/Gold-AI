@@ -8,6 +8,16 @@ Android-first XAUUSD market-analysis and paper-research app.
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
+## Project continuity and GPT handover
+
+The canonical living project records are maintained in this repository and must be read before every stage or when continuing from another GPT account:
+
+- [Upgrade progress](docs/UPGRADE_PROGRESS.md) — chronological implementation and verification history.
+- [Living stage checklist](docs/STAGE_CHECKLIST.md) — current stage status, roadmap, QA and deployment checklist.
+- [Master GPT handover](docs/GPT_HANDOVER.md) — project boundaries, architecture decisions, known gaps and copy/paste continuation prompt.
+
+At every stage, update all three documents plus this README and the relevant stage audit before marking work complete. For every new signed APK, regenerate the Word checklist, full-source ZIP and All-in-One ZIP with the latest handover documents, build information and verified SHA-256 checksums.
+
 ## Current candidate — Stage 4.29 Persistent Signal & Outcome Tracking (v0.12.5, Build 54)
 
 - Automatically records only fresh, qualified BUY/SELL decisions from Gold AI's existing M5 signal engine. WAIT, stale, conflicting or structurally invalid decisions are not captured.
