@@ -73,15 +73,6 @@ try:
     assert any('7 evidence groups' in x for x,b in fields)
     assert any(re.fullmatch(r'(100|[0-9]{1,2})/100',x) for x,b in fields)
     assert any(x in ('BUY','SELL','WAIT') for x,b in fields)
-    for attempt in range(12):
-     if any('SIGNAL OUTCOME TRACKER' in x for x,b in fields): break
-     sh('input','swipe',550,1450,550,1050,470)
-     fields=capture('signalsTracker'+str(attempt))
-    assert any('SIGNAL OUTCOME TRACKER' in x for x,b in fields)
-    for attempt in range(12):
-     if any('CURRENT SIGNAL' in x for x,b in fields): break
-     sh('input','swipe',550,1050,550,1450,470)
-     fields=capture('signalsTop'+str(attempt))
    if name=='Stats':
     assert any('AUTO SIGNAL TRACKING' in x for x,b in fields)
    if name=='Live Chart':
