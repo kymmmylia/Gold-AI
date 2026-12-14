@@ -69,6 +69,50 @@ def parse_bar(item):
     }
 
 
+def overlaps_scorecm_daily_break(start_epoch, end_epoch):
+    """Context-only overlap with ScoreCM's published daily XAUUSD break (22:00–23:00 UTC)."""
+    if end_epoch <= start_epoch:
+        return False
+    start = datetime.fromtimestamp(start_epoch, timezone.utc)
+    end = datetime.fromtimestamp(end_epoch, timezone.utc)
+    day = start.date()
+    while day <= end.date():
+        break_start = datetime(day.year, day.month, day.day, 22, 0, tzinfo=timezone.utc)
+        break_end = break_start + timedelta(hours=1)
+        if start < break_end and end > break_start:
+            return True
+        day += timedelta(days=1)
+    return False
+
+
+def describe_gap(previous, following, interval):
+    delta = following["open_epoch"] - previous["open_epoch"]
+    has_missing_window = delta > interval
+    missing_start = previous["open_epoch"] + interval if has_missing_window else None
+    missing_end = following["open_epoch"] if has_missing_window else None
+    return {
+        "from_open_epoch": previous["open_epoch"],
+        "from_open_utc": datetime.fromtimestamp(previous["open_epoch"], timezone.utc).isoformat(),
+        "to_open_epoch": following["open_epoch"],
+        "to_open_utc": datetime.fromtimestamp(following["open_epoch"], timezone.utc).isoformat(),
+        "delta_seconds": delta,
+        "expected_interval_seconds": interval,
+        "missing_intervals_estimate": max(0, delta // interval - 1) if has_missing_window else 0,
+        "missing_window_start_utc": (
+            datetime.fromtimestamp(missing_start, timezone.utc).isoformat()
+            if missing_start is not None else None
+        ),
+        "missing_window_end_utc": (
+            datetime.fromtimestamp(missing_end, timezone.utc).isoformat()
+            if missing_end is not None else None
+        ),
+        "overlaps_scorecm_daily_break_utc_context_only": (
+            overlaps_scorecm_daily_break(missing_start, missing_end)
+            if missing_start is not None else False
+        ),
+    }
+
+
 def summarize_bars(bars, now_epoch, interval=INTERVAL):
     parsed, malformed = [], []
     for index, item in enumerate(bars):
@@ -84,11 +128,16 @@ def summarize_bars(bars, now_epoch, interval=INTERVAL):
     duplicates = len(all_times) != len(set(all_times))
     off_grid = [row["open_epoch"] for row in parsed if row["open_epoch"] % interval != 0]
     bad_ohlc = [row for row in parsed if not row["valid_ohlc"]]
-    recent = closed[-30:]
-    gaps = [
-        {"from": a["open_epoch"], "to": b["open_epoch"], "seconds": b["open_epoch"] - a["open_epoch"]}
-        for a, b in zip(recent, recent[1:])
+    all_gaps = [
+        describe_gap(a, b, interval)
+        for a, b in zip(closed, closed[1:])
         if b["open_epoch"] - a["open_epoch"] != interval
+    ]
+    recent = closed[-30:]
+    recent_start = recent[0]["open_epoch"] if recent else None
+    recent_gaps = [
+        gap for gap in all_gaps
+        if recent_start is not None and gap["from_open_epoch"] >= recent_start
     ]
     latest_closed = closed[-1] if closed else None
     close_epoch = latest_closed["open_epoch"] + interval if latest_closed else None
@@ -104,7 +153,8 @@ def summarize_bars(bars, now_epoch, interval=INTERVAL):
         "duplicates": duplicates,
         "off_grid": off_grid,
         "bad_ohlc": bad_ohlc,
-        "recent_gaps": gaps,
+        "recent_gaps": recent_gaps,
+        "gap_observations": all_gaps,
         "latest_closed": latest_closed,
         "latest_closed_close_epoch": close_epoch,
         "latest_closed_age_seconds": close_age,
@@ -116,7 +166,6 @@ def summarize_bars(bars, now_epoch, interval=INTERVAL):
             and close_epoch <= now_epoch < close_epoch + interval
         ),
     }
-
 
 def add_check(report, name, passed, details, sample=None):
     row = {"name": name, "passed": bool(passed), "details": details}
@@ -327,7 +376,7 @@ def compare_quotes(sample, xaus, now):
 
 
 def coverage_snapshot():
-    """Independent interval observations. Session breaks are reported, never filled."""
+    """Independent interval observations; preserve exact gaps and never fill them."""
     coverage = {}
     for key, seconds in (("1m", 60), ("5m", 300), ("15m", 900), ("30m", 1800),
                          ("1h", 3600), ("4h", 14400), ("1d", 86400)):
@@ -343,6 +392,12 @@ def coverage_snapshot():
                 "malformed": len(data["malformed"]), "bad_ohlc": len(data["bad_ohlc"]),
                 "duplicates": data["duplicates"], "off_grid": len(data["off_grid"]),
                 "recent_gaps": len(data["recent_gaps"]),
+                "all_gap_observations": data["gap_observations"],
+                "recent_gap_observations": data["recent_gaps"],
+                "scorecm_daily_break_overlap_count_context_only": sum(
+                    item["overlaps_scorecm_daily_break_utc_context_only"]
+                    for item in data["gap_observations"]
+                ),
                 "last_close_epoch": data["latest_closed_close_epoch"],
             }
         except Exception as exc:
@@ -350,13 +405,131 @@ def coverage_snapshot():
     return coverage
 
 
+def aggregate_h1_to_h4(hourly_bars, now_epoch):
+    """Mirror Gold AI's strict UTC H1→H4 bucket rule for QA comparison only."""
+    parsed = []
+    for item in hourly_bars:
+        try:
+            row = parse_bar(item)
+            if not row["is_open"]:
+                parsed.append(row)
+        except Exception:
+            continue
+
+    groups = {}
+    for row in parsed:
+        bucket_start = (row["open_epoch"] // 14_400) * 14_400
+        groups.setdefault(bucket_start, []).append(row)
+
+    aggregated = []
+    for bucket_start, group in sorted(groups.items()):
+        bucket_end = bucket_start + 14_400
+        ordered_by_time = {}
+        for row in sorted(group, key=lambda item: item["open_epoch"]):
+            ordered_by_time.setdefault(row["open_epoch"], row)
+        ordered = list(ordered_by_time.values())
+        expected = [bucket_start + index * 3_600 for index in range(4)]
+        if now_epoch < bucket_end:
+            continue
+        if len(ordered) != 4 or [row["open_epoch"] for row in ordered] != expected:
+            continue
+        aggregated.append({
+            "open_epoch": bucket_start,
+            "open": ordered[0]["open"],
+            "high": max(row["high"] for row in ordered),
+            "low": min(row["low"] for row in ordered),
+            "close": ordered[-1]["close"],
+        })
+    return aggregated
+
+
+def compare_h1_h4_aggregation():
+    """Compare Biquote's direct H4 sample with Gold AI's strict H1-bucket rule."""
+    try:
+        h1_status, h1_payload = get_json(BIQUOTE_BASE, "/api/XAUUSD/ohlc?interval=1h&limit=100")
+        h4_status, h4_payload = get_json(BIQUOTE_BASE, "/api/XAUUSD/ohlc?interval=4h&limit=100")
+        if (h1_status != 200 or h4_status != 200
+                or h1_payload.get("symbol") != "XAUUSD" or h4_payload.get("symbol") != "XAUUSD"
+                or h1_payload.get("interval") != "1h" or h4_payload.get("interval") != "4h"
+                or not isinstance(h1_payload.get("bars"), list)
+                or not isinstance(h4_payload.get("bars"), list)):
+            raise ValueError("unexpected H1/H4 response identity or bars")
+
+        now_epoch = time.time()
+        h1_closed = []
+        h4_closed = []
+        for item in h4_payload["bars"]:
+            try:
+                row = parse_bar(item)
+                if not row["is_open"]:
+                    h4_closed.append(row)
+            except Exception:
+                continue
+        for item in h1_payload["bars"]:
+            try:
+                row = parse_bar(item)
+                if not row["is_open"]:
+                    h1_closed.append(row)
+            except Exception:
+                continue
+
+        app_style = aggregate_h1_to_h4(h1_payload["bars"], now_epoch)
+        app_by_time = {row["open_epoch"]: row for row in app_style}
+        direct_by_time = {row["open_epoch"]: row for row in h4_closed}
+        shared = sorted(set(app_by_time) & set(direct_by_time))
+        exact_matches = []
+        mismatches = []
+        for stamp in shared:
+            left, right = app_by_time[stamp], direct_by_time[stamp]
+            exact = all(left[key] == right[key] for key in ("open", "high", "low", "close"))
+            sample = {
+                "open_utc": datetime.fromtimestamp(stamp, timezone.utc).isoformat(),
+                "h1_aggregated": {key: left[key] for key in ("open", "high", "low", "close")},
+                "direct_h4": {key: right[key] for key in ("open", "high", "low", "close")},
+                "exact_ohlc_match": exact,
+            }
+            (exact_matches if exact else mismatches).append(sample)
+
+        direct_only = sorted(set(direct_by_time) - set(app_by_time))
+        app_only = sorted(set(app_by_time) - set(direct_by_time))
+        return {
+            "status": "OBSERVED",
+            "source_scope": "Biquote reference snapshots only; not the Gold AI runtime feed or Market4You broker data.",
+            "h1_closed_bars": len(h1_closed),
+            "direct_h4_closed_bars": len(h4_closed),
+            "app_style_h4_buckets": len(app_style),
+            "shared_bucket_count": len(shared),
+            "direct_h4_only_bucket_count": len(direct_only),
+            "app_style_h4_only_bucket_count": len(app_only),
+            "direct_h4_only_buckets_utc": [
+                datetime.fromtimestamp(stamp, timezone.utc).isoformat() for stamp in direct_only[-20:]
+            ],
+            "app_style_h4_only_buckets_utc": [
+                datetime.fromtimestamp(stamp, timezone.utc).isoformat() for stamp in app_only[-20:]
+            ],
+            "shared_bucket_exact_ohlc_matches": len(exact_matches),
+            "shared_bucket_ohlc_mismatches": len(mismatches),
+            "shared_bucket_mismatch_examples": mismatches[-10:],
+            "note": "Direct H4 and H1-derived H4 may use different upstream construction. Differences are diagnostic, not an automatic failure or price-parity threshold.",
+        }
+    except Exception as exc:
+        return {"status": "UNAVAILABLE", "error": repr(exc)}
+
 def main():
     report = {
         "provider": "Biquote public XAUUSD reference feed",
         "tested_at_utc": datetime.now(timezone.utc).isoformat(),
-        "purpose": "QA-only two-snapshot test across an M5 rollover plus same-window XAUS spot comparison; not production acceptance.",
+        "purpose": "QA-only M5 rollover, exact multi-interval gap endpoints, H1-to-H4 aggregation and same-window XAUS comparison; not production acceptance.",
         "checks": [],
         "status": "INCONCLUSIVE",
+        "session_context": {
+            "reference": "ScoreCM published XAUUSD hours effective 2026-11-01",
+            "timezone": "GMT/UTC",
+            "trading_window": "23:00–21:59",
+            "daily_break": "22:00–22:59",
+            "source_url": "https://www.scorecm.com/en/insights/news/forex/updated-trading-hours-due-to-us-daylight-saving-time",
+            "caveat": "Biquote identifies ScoreCM.com as the tick source but documents mixed OHLC bootstrap/tick/MT5 sourcing. Gap overlap is context only, not proof that a missing candle is an expected session break."
+        }
     }
     try:
         status, health = get_json(BIQUOTE_BASE, "/health")
@@ -417,7 +590,8 @@ def main():
         item["cross_source_comparison"]["status"] == "COMPARABLE" for item in report["samples"]
     )
     report["interval_observations"] = coverage_snapshot()
-    report["status_scope"] = "Biquote M5 only. No XAUS, broker parity or multi-interval acceptance."
+    report["h1_h4_aggregation_comparison"] = compare_h1_h4_aggregation()
+    report["status_scope"] = "Biquote M5 rollover candidate; multi-interval gaps and H1-to-H4 comparisons are diagnostics only. No production feed acceptance or broker parity."
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2, sort_keys=True), flush=True)

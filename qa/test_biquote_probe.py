@@ -3,7 +3,7 @@ from unittest.mock import patch
 from biquote_probe import compare_quotes, coverage_snapshot, fetch_xaus_quote
 from datetime import datetime, timezone
 
-from biquote_probe import parse_utc, parse_bar, summarize_bars
+from biquote_probe import parse_utc, parse_bar, summarize_bars, aggregate_h1_to_h4
 
 
 def stamp(epoch):
@@ -118,6 +118,42 @@ class BiquoteProbeTests(unittest.TestCase):
         self.assertIn("error", result["15m"])
         self.assertTrue(result["30m"]["current_forming_bar"])
         self.assertEqual(result["1h"]["off_grid"], 1)
+
+
+    def test_gap_observations_preserve_exact_endpoints_and_scorecm_context(self):
+        start = int(datetime(2026, 12, 14, 21, 0, tzinfo=timezone.utc).timestamp())
+        result = summarize_bars([bar(start), bar(start + 7200)], start + 10800, 3600)
+        gap = result["gap_observations"][0]
+        self.assertEqual(gap["from_open_utc"], "2026-12-14T21:00:00+00:00")
+        self.assertEqual(gap["to_open_utc"], "2026-12-14T23:00:00+00:00")
+        self.assertEqual(gap["missing_window_start_utc"], "2026-12-14T22:00:00+00:00")
+        self.assertEqual(gap["missing_window_end_utc"], "2026-12-14T23:00:00+00:00")
+        self.assertEqual(gap["missing_intervals_estimate"], 1)
+        self.assertTrue(gap["overlaps_scorecm_daily_break_utc_context_only"])
+
+    def test_gap_before_scorecm_daily_break_is_not_classified_as_overlap(self):
+        start = int(datetime(2026, 12, 14, 20, 0, tzinfo=timezone.utc).timestamp())
+        result = summarize_bars([bar(start), bar(start + 7200)], start + 10800, 3600)
+        self.assertFalse(result["gap_observations"][0]["overlaps_scorecm_daily_break_utc_context_only"])
+
+    def test_h1_to_h4_aggregation_requires_four_contiguous_completed_hours(self):
+        start = int(datetime(2026, 12, 14, 0, 0, tzinfo=timezone.utc).timestamp())
+        rows = [
+            bar(start, open=100, high=103, low=99, close=102),
+            bar(start + 3600, open=102, high=105, low=101, close=104),
+            bar(start + 7200, open=104, high=106, low=100, close=101),
+            bar(start + 10800, open=101, high=104, low=98, close=103),
+            bar(start + 14400, open=103, high=105, low=102, close=104),
+            bar(start + 18000, open=104, high=107, low=103, close=106),
+            bar(start + 25200, open=106, high=108, low=104, close=107),
+        ]
+        result = aggregate_h1_to_h4(rows, start + 28800)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["open_epoch"], start)
+        self.assertEqual(result[0]["open"], 100)
+        self.assertEqual(result[0]["high"], 106)
+        self.assertEqual(result[0]["low"], 98)
+        self.assertEqual(result[0]["close"], 103)
 
 
 if __name__ == "__main__":
