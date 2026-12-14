@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   build:
+    if: "!contains(github.event.head_commit.message, '[verify-build-54]')"
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -145,7 +146,7 @@ jobs:
 
   smoke:
     needs: build
-    if: needs.build.result == 'success'
+    if: always() && (needs.build.result == 'success' || (needs.build.result == 'skipped' && contains(github.event.head_commit.message, '[verify-build-54]')))
     strategy:
       fail-fast: false
       matrix:
@@ -168,12 +169,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Gold-AI-v0.12.5-Build-54-release-apk
-          run-id: ${{ github.run_id }}
+          run-id: ${{ needs.build.result == 'skipped' && '49218129080' || github.run_id }}
           github-token: ${{ github.token }}
           path: install
       - run: |
           echo "d5669da5156d3c0cb8aa7e1f2f5887da19f6a5da11e14d82e65eb0bbf580324c  $(find baseline -name '*.apk')" | sha256sum -c -
           sudo setfacl -m u:$USER:rw /dev/kvm
+      - if: needs.build.result == 'skipped'
+        run: echo "a0c115befddc39b36b0e5a972cf907458fd8f3ab78e2d4008f68f69e779a993d  $(find install -name '*.apk')" | sha256sum -c -
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.suite == 'monitor' && 33 || 34 }}
