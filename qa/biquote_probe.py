@@ -1,177 +1,371 @@
 #!/usr/bin/env python3
-"""Non-blocking live contract probe for the documented Biquote XAUUSD feed.
+"""Two-snapshot, M5-rollover QA probe for Biquote XAUUSD.
 
-This does not change the app's provider. PASS_CANDIDATE is only a snapshot-level
-screen; adoption still requires repeated observations and full app regression.
+This is investigation only. It never changes the app's provider. The source is
+reported explicitly; PASS_CANDIDATE is not production acceptance or broker parity.
 """
 import json
 import math
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-BASE = "https://biquote.io"
+BIQUOTE_BASE = "https://biquote.io"
+XAUS_BASE = "https://xaus.com"
 OUT = Path("results/biquote-provider-probe.json")
 INTERVAL = 300
 
 
-def parse_utc(value):
+def parse_iso_utc(value, require_whole_seconds=False):
     if not isinstance(value, str) or not value.strip():
         raise ValueError("missing UTC timestamp")
     dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    if dt.tzinfo is None:
-        raise ValueError("timestamp has no timezone")
+    if dt.tzinfo is None or dt.utcoffset() != timedelta(0):
+        raise ValueError("timestamp must include UTC timezone")
+    if require_whole_seconds and dt.microsecond != 0:
+        raise ValueError("candle timestamp must use whole UTC seconds")
     return dt.timestamp()
 
 
-def get_json(path):
+def parse_utc(value):
+    return int(parse_iso_utc(value, require_whole_seconds=True))
+
+
+def get_json(base, path):
     request = Request(
-        BASE + path,
-        headers={"Accept": "application/json", "User-Agent": "GoldAI-FeedContractProbe/1.0"},
+        base + path,
+        headers={"Accept": "application/json", "User-Agent": "GoldAI-FeedContractProbe/1.1"},
     )
     with urlopen(request, timeout=20) as response:
-        body = response.read().decode("utf-8")
-        return response.status, json.loads(body)
+        return response.status, json.loads(response.read().decode("utf-8"))
 
 
-def check(report, name, passed, details):
-    report["checks"].append({"name": name, "passed": bool(passed), "details": details})
+def parse_bar(item):
+    if not isinstance(item, dict):
+        raise ValueError("bar row is not an object")
+    if type(item.get("isOpen")) is not bool:
+        raise ValueError("missing or malformed isOpen")
+    stamp = parse_utc(item.get("openTime"))
+    values = {}
+    for key in ("open", "high", "low", "close"):
+        raw = item.get(key)
+        if isinstance(raw, bool):
+            raise ValueError("boolean OHLC value")
+        values[key] = float(raw)
+    valid = all(math.isfinite(x) and x > 0 for x in values.values())
+    valid = valid and values["high"] >= max(values["open"], values["close"], values["low"])
+    valid = valid and values["low"] <= min(values["open"], values["close"], values["high"])
+    return {
+        "open_epoch": stamp,
+        "is_open": item["isOpen"],
+        **values,
+        "valid_ohlc": valid,
+    }
+
+
+def summarize_bars(bars, now_epoch):
+    parsed, malformed = [], []
+    for index, item in enumerate(bars):
+        try:
+            parsed.append(parse_bar(item))
+        except Exception as error:
+            malformed.append({"index": index, "error": repr(error)})
+
+    parsed.sort(key=lambda row: row["open_epoch"])
+    closed = [row for row in parsed if not row["is_open"]]
+    open_bars = [row for row in parsed if row["is_open"]]
+    all_times = [row["open_epoch"] for row in parsed]
+    duplicates = len(all_times) != len(set(all_times))
+    off_grid = [row["open_epoch"] for row in parsed if row["open_epoch"] % INTERVAL != 0]
+    bad_ohlc = [row for row in parsed if not row["valid_ohlc"]]
+    recent = closed[-30:]
+    gaps = [
+        {"from": a["open_epoch"], "to": b["open_epoch"], "seconds": b["open_epoch"] - a["open_epoch"]}
+        for a, b in zip(recent, recent[1:])
+        if b["open_epoch"] - a["open_epoch"] != INTERVAL
+    ]
+    latest_closed = closed[-1] if closed else None
+    close_epoch = latest_closed["open_epoch"] + INTERVAL if latest_closed else None
+    close_age = now_epoch - close_epoch if close_epoch is not None else None
+    latest_open = open_bars[-1] if open_bars else None
+    open_is_latest = latest_open is None or latest_open["open_epoch"] == max(all_times, default=-1)
+
+    return {
+        "parsed": parsed,
+        "closed": closed,
+        "open_bars": open_bars,
+        "malformed": malformed,
+        "duplicates": duplicates,
+        "off_grid": off_grid,
+        "bad_ohlc": bad_ohlc,
+        "recent_gaps": gaps,
+        "latest_closed": latest_closed,
+        "latest_closed_close_epoch": close_epoch,
+        "latest_closed_age_seconds": close_age,
+        "latest_open": latest_open,
+        "open_bar_is_latest": open_is_latest,
+    }
+
+
+def add_check(report, name, passed, details, sample=None):
+    row = {"name": name, "passed": bool(passed), "details": details}
+    if sample:
+        row["sample"] = sample
+    report["checks"].append(row)
+
+
+def fetch_xaus_quote():
+    try:
+        status, payload = get_json(XAUS_BASE, "/api/v1/spot?compact=1")
+        data_state = payload.get("data_state") or {}
+        as_of_text = payload.get("price_as_of") or data_state.get("as_of")
+        as_of = parse_iso_utc(as_of_text)
+        now = time.time()
+        price = float(payload.get("spot_usd_oz"))
+        reported_age = data_state.get("age_seconds")
+        ages = [now - as_of]
+        if reported_age is not None:
+            ages.append(float(reported_age))
+        age = max(ages)
+        updated_age = None
+        updated_at = payload.get("updated_at")
+        if updated_at:
+            updated_epoch = parse_iso_utc(updated_at)
+            if updated_epoch > now + 120:
+                raise ValueError("XAUS updated_at is unexpectedly in the future")
+            updated_age = max(0.0, now - updated_epoch)
+        fresh = (
+            status == 200
+            and str(data_state.get("status", "")).lower() == "fresh"
+            and math.isfinite(price) and price > 0
+            and 0 <= now - as_of <= 90
+            and 0 <= age <= 90
+            and (updated_age is None or updated_age <= 180)
+        )
+        return {
+            "available": True,
+            "fresh": fresh,
+            "http_status": status,
+            "price": price,
+            "as_of_utc": datetime.fromtimestamp(as_of, timezone.utc).isoformat(),
+            "age_seconds": age,
+            "status": data_state.get("status"),
+            "source": payload.get("price_source") or data_state.get("source"),
+            "updated_at_age_seconds": updated_age,
+        }
+    except Exception as error:
+        return {"available": False, "fresh": False, "error": repr(error)}
+
+
+def fetch_sample(report, label):
+    sample = {
+        "label": label,
+        "sampled_at_utc": datetime.now(timezone.utc).isoformat(),
+        "checks_passed": False,
+    }
+    before = len(report["checks"])
+    tick_time = None
+    mid = None
+    source = None
+    market_state = "unknown"
+    try:
+        status, tick = get_json(BIQUOTE_BASE, "/api/XAUUSD?allowStale=false")
+        tick_time = parse_utc(tick.get("timestamp") or tick.get("lastQuoteAt"))
+        now = time.time()
+        mid = float(tick.get("mid"))
+        source = str(tick.get("source") or "").strip()
+        market_state = str(tick.get("marketState", "")).lower()
+        observed_age = now - tick_time
+        reported_age = tick.get("quoteAgeSeconds")
+        reported_age = float(reported_age) if reported_age is not None else observed_age
+        tick_valid = math.isfinite(mid) and mid > 0
+        add_check(report, "tick_http", status == 200, {"status": status}, label)
+        add_check(report, "tick_symbol", str(tick.get("symbol", "")).upper() == "XAUUSD",
+                  {"symbol": tick.get("symbol")}, label)
+        add_check(report, "tick_price", tick_valid, {"mid": mid}, label)
+        add_check(report, "tick_source_present", bool(source), {"source": source}, label)
+        add_check(
+            report, "tick_fresh",
+            tick.get("stale") is False and 0 <= reported_age <= 90 and 0 <= observed_age <= 90,
+            {"observed_age_seconds": observed_age, "quoteAgeSeconds": reported_age,
+             "stale": tick.get("stale")},
+            label,
+        )
+        add_check(report, "market_open", market_state == "open", {"marketState": market_state}, label)
+        sample.update({
+            "tick_mid": mid,
+            "tick_source": source,
+            "tick_time_epoch": tick_time,
+            "tick_time_utc": datetime.fromtimestamp(tick_time, timezone.utc).isoformat(),
+            "observed_quote_age_seconds": observed_age,
+            "reported_quote_age_seconds": reported_age,
+            "market_state": market_state,
+            "spread": tick.get("spread"),
+        })
+    except Exception as error:
+        sample["tick_error"] = repr(error)
+        add_check(report, "tick_payload", False, {"error": repr(error)}, label)
+
+    try:
+        status, payload = get_json(BIQUOTE_BASE, "/api/XAUUSD/ohlc?interval=5m&limit=100")
+        bars = payload.get("bars") if isinstance(payload, dict) else None
+        metadata = {
+            "http_status": status,
+            "symbol": payload.get("symbol") if isinstance(payload, dict) else None,
+            "interval": payload.get("interval") if isinstance(payload, dict) else None,
+            "bar_count": len(bars) if isinstance(bars, list) else 0,
+        }
+        add_check(report, "ohlc_http", status == 200, {"status": status}, label)
+        add_check(
+            report, "ohlc_symbol_interval",
+            isinstance(payload, dict)
+            and str(payload.get("symbol", "")).upper() == "XAUUSD"
+            and str(payload.get("interval", "")).lower() == "5m",
+            metadata, label,
+        )
+        if not isinstance(bars, list):
+            raise ValueError("OHLC response does not contain a bars array")
+        summary = summarize_bars(bars, time.time())
+        closed = summary["closed"]
+        latest = summary["latest_closed"]
+        latest_open = summary["latest_open"]
+        close_epoch = summary["latest_closed_close_epoch"]
+        close_price = latest["close"] if latest else None
+        add_check(report, "enough_closed_bars", len(closed) >= 30, {"count": len(closed)}, label)
+        add_check(report, "all_bar_open_times_on_5m_grid", bool(summary["parsed"]) and not summary["off_grid"],
+                  {"off_grid_count": len(summary["off_grid"])}, label)
+        add_check(report, "unique_bar_open_times", bool(summary["parsed"]) and not summary["duplicates"],
+                  {"duplicate_open_times": summary["duplicates"]}, label)
+        add_check(report, "well_formed_ohlc", bool(summary["parsed"]) and not summary["malformed"]
+                  and not summary["bad_ohlc"],
+                  {"malformed": len(summary["malformed"]), "invalid": len(summary["bad_ohlc"])}, label)
+        add_check(report, "at_most_one_forming_bar", len(summary["open_bars"]) <= 1,
+                  {"forming_bars": len(summary["open_bars"])}, label)
+        add_check(report, "forming_bar_is_latest", summary["open_bar_is_latest"],
+                  {"latest_open_time": latest_open["open_epoch"] if latest_open else None}, label)
+        add_check(report, "recent_30_bar_continuity", len(closed[-30:]) >= 30 and not summary["recent_gaps"],
+                  {"recent_gaps": summary["recent_gaps"][:5]}, label)
+        if market_state == "open":
+            age = summary["latest_closed_age_seconds"]
+            add_check(report, "latest_closed_bar_fresh", age is not None and 0 <= age <= INTERVAL,
+                      {"age_seconds": age}, label)
+            if tick_time is not None and close_epoch is not None:
+                add_check(report, "quote_not_before_latest_close",
+                          tick_time >= close_epoch - 30,
+                          {"quote_minus_close_seconds": tick_time - close_epoch}, label)
+        sample.update({
+            "ohlc_metadata": metadata,
+            "closed_bar_count": len(closed),
+            "malformed_bar_count": len(summary["malformed"]),
+            "duplicate_open_times": summary["duplicates"],
+            "off_grid_open_times_utc": [
+                datetime.fromtimestamp(x, timezone.utc).isoformat() for x in summary["off_grid"][:10]
+            ],
+            "invalid_ohlc_count": len(summary["bad_ohlc"]),
+            "recent_30_bar_gaps": summary["recent_gaps"],
+            "latest_closed_open_epoch": latest["open_epoch"] if latest else None,
+            "latest_closed_open_utc": datetime.fromtimestamp(latest["open_epoch"], timezone.utc).isoformat() if latest else None,
+            "latest_closed_close_epoch": close_epoch,
+            "latest_closed_close_utc": datetime.fromtimestamp(close_epoch, timezone.utc).isoformat() if close_epoch else None,
+            "latest_closed_age_seconds": summary["latest_closed_age_seconds"],
+            "latest_closed_close": close_price,
+            "latest_open_bar_epoch": latest_open["open_epoch"] if latest_open else None,
+            "quote_to_close_difference_percent": (
+                round(abs(mid - close_price) / mid * 100, 5) if mid and close_price else None
+            ),
+        })
+    except Exception as error:
+        sample["ohlc_error"] = repr(error)
+        add_check(report, "ohlc_payload", False, {"error": repr(error)}, label)
+
+    xaus = fetch_xaus_quote()
+    sample["xaus_quote"] = xaus
+    if xaus.get("available") and xaus.get("fresh") and mid is not None and tick_time is not None:
+        xaus_epoch = parse_iso_utc(xaus["as_of_utc"])
+        time_gap = abs(tick_time - xaus_epoch)
+        sample["cross_source_comparison"] = {
+            "status": "COMPARABLE" if time_gap <= 90 else "NOT_TIME_ALIGNED",
+            "biquote_source": source,
+            "xaus_source": xaus.get("source"),
+            "quote_time_gap_seconds": time_gap,
+            "biquote_mid": mid,
+            "xaus_spot": xaus["price"],
+            "absolute_price_difference": round(abs(mid - xaus["price"]), 5),
+            "absolute_price_difference_percent": round(abs(mid - xaus["price"]) / xaus["price"] * 100, 6),
+            "note": "Descriptive comparison only; no price-difference acceptance threshold has been approved.",
+        }
+    else:
+        sample["cross_source_comparison"] = {
+            "status": "UNAVAILABLE_OR_STALE",
+            "biquote_source": source,
+            "xaus": xaus,
+        }
+    sample["checks_passed"] = all(
+        row["passed"] for row in report["checks"][before:]
+        if row.get("sample") == label
+    )
+    return sample
 
 
 def main():
-    now = int(time.time())
     report = {
         "provider": "Biquote public XAUUSD reference feed",
         "tested_at_utc": datetime.now(timezone.utc).isoformat(),
-        "purpose": "Candidate source contract probe only; not production acceptance.",
+        "purpose": "QA-only two-snapshot test across an M5 rollover plus same-window XAUS spot comparison; not production acceptance.",
         "checks": [],
         "status": "INCONCLUSIVE",
     }
     try:
-        health_status, health = get_json("/health")
-        report["health"] = {"http_status": health_status, "body": health}
-        check(report, "health_endpoint", health_status == 200, {"status": health_status})
+        status, health = get_json(BIQUOTE_BASE, "/health")
+        report["health"] = {"http_status": status, "body": health}
+        add_check(report, "health_endpoint", status == 200, {"status": status})
     except Exception as error:
         report["health_error"] = repr(error)
-        check(report, "health_endpoint", False, {"error": repr(error)})
+        add_check(report, "health_endpoint", False, {"error": repr(error)})
 
-    market_state = "unknown"
-    tick_time = None
-    mid = None
-    tick_age = None
-    try:
-        tick_status, tick = get_json("/api/XAUUSD?allowStale=false")
-        report["tick"] = tick
-        tick_time = parse_utc(tick.get("timestamp") or tick.get("lastQuoteAt"))
-        now = time.time()
-        tick_age = tick.get("quoteAgeSeconds")
-        if tick_age is None:
-            tick_age = now - tick_time
-        tick_age = float(tick_age)
-        mid = float(tick.get("mid"))
-        market_state = str(tick.get("marketState", "")).lower()
-        check(report, "tick_http", tick_status == 200, {"status": tick_status})
-        check(report, "tick_symbol", str(tick.get("symbol", "")).upper() == "XAUUSD",
-              {"symbol": tick.get("symbol")})
-        check(report, "tick_price", math.isfinite(mid) and mid > 0, {"mid": mid})
-        check(report, "tick_fresh", tick.get("stale") is False and 0 <= tick_age <= 90
-              and 0 <= now - tick_time <= 90,
-              {"observed_age": now - tick_time, "stale": tick.get("stale"), "quoteAgeSeconds": tick_age})
-        check(report, "market_open", market_state == "open", {"marketState": market_state})
-    except (HTTPError, URLError, TimeoutError, ValueError, TypeError, KeyError) as error:
-        report["tick_error"] = repr(error)
-        check(report, "tick_payload", False, {"error": repr(error)})
+    first = fetch_sample(report, "before_rollover")
+    report["samples"] = [first]
+    second = None
+    if first.get("checks_passed") and first.get("market_state") == "open":
+        wait_seconds = INTERVAL - (time.time() % INTERVAL) + 15
+        report["rollover_wait_seconds"] = round(wait_seconds, 2)
+        time.sleep(wait_seconds)
+        second = fetch_sample(report, "after_rollover")
+        report["samples"].append(second)
+        first_closed = first.get("latest_closed_open_epoch")
+        second_closed = second.get("latest_closed_open_epoch")
+        if first_closed is not None and second_closed is not None:
+            advance = second_closed - first_closed
+            add_check(report, "closed_m5_bar_advanced_one_window", advance == INTERVAL,
+                      {"first_latest_closed_open": first_closed,
+                       "second_latest_closed_open": second_closed,
+                       "advance_seconds": advance})
+        else:
+            add_check(report, "closed_m5_bar_advanced_one_window", False,
+                      {"first_latest_closed_open": first_closed,
+                       "second_latest_closed_open": second_closed})
+        first_open = first.get("latest_open_bar_epoch")
+        if first_open is not None:
+            add_check(report, "forming_bar_transitioned_to_closed",
+                      second_closed == first_open,
+                      {"first_forming_bar_open": first_open,
+                       "second_latest_closed_open": second_closed})
+        if first.get("tick_source") and second.get("tick_source"):
+            add_check(report, "tick_source_stable",
+                      first["tick_source"] == second["tick_source"],
+                      {"first": first["tick_source"], "second": second["tick_source"]})
+        report["sample_interval_seconds"] = round(
+            parse_iso_utc(second["sampled_at_utc"]) - parse_iso_utc(first["sampled_at_utc"]), 2
+        )
+    else:
+        report["rollover_status"] = "NOT_RUN_FIRST_SAMPLE_NOT_READY_OR_MARKET_CLOSED"
 
-    try:
-        bars_status, payload = get_json("/api/XAUUSD/ohlc?interval=5m&limit=100")
-        bars = payload.get("bars") if isinstance(payload, dict) else None
-        report["ohlc_metadata"] = {
-            "http_status": bars_status,
-            "symbol": payload.get("symbol") if isinstance(payload, dict) else None,
-            "interval": payload.get("interval") if isinstance(payload, dict) else None,
-            "response_keys": sorted(payload.keys()) if isinstance(payload, dict) else [],
-            "bar_count": len(bars) if isinstance(bars, list) else 0,
-        }
-        check(report, "ohlc_http", bars_status == 200, {"status": bars_status})
-        check(report, "ohlc_symbol_interval",
-              isinstance(payload, dict) and str(payload.get("symbol", "")).upper() == "XAUUSD"
-              and str(payload.get("interval", "")).lower() == "5m",
-              report["ohlc_metadata"])
-        if not isinstance(bars, list):
-            raise ValueError("OHLC response does not contain a bars array")
-
-        parsed = []
-        malformed = []
-        for item in bars:
-            try:
-                if type(item.get("isOpen")) is not bool:
-                    raise ValueError("missing or malformed isOpen")
-                stamp = parse_utc(item.get("openTime"))
-                o, h, low, close = (float(item[k]) for k in ("open", "high", "low", "close"))
-                valid = all(math.isfinite(x) and x > 0 for x in (o, h, low, close))
-                valid = valid and h >= max(o, close, low) and low <= min(o, close, h)
-                parsed.append({
-                    "open_epoch": stamp, "is_open": bool(item.get("isOpen")),
-                    "open": o, "high": h, "low": low, "close": close, "valid_ohlc": valid,
-                })
-            except Exception as error:
-                malformed.append(repr(error))
-
-        closed = sorted((x for x in parsed if not x["is_open"]), key=lambda x: x["open_epoch"])
-        duplicates = len({x["open_epoch"] for x in closed}) != len(closed)
-        off_grid = [x["open_epoch"] for x in closed if x["open_epoch"] % INTERVAL != 0]
-        bad_ohlc = [x for x in parsed if not x["valid_ohlc"]]
-        recent = closed[-30:]
-        gaps = [
-            {"from": a["open_epoch"], "to": b["open_epoch"], "seconds": b["open_epoch"] - a["open_epoch"]}
-            for a, b in zip(recent, recent[1:])
-            if b["open_epoch"] - a["open_epoch"] != INTERVAL
-        ]
-        last = closed[-1] if closed else None
-        close_epoch = last["open_epoch"] + INTERVAL if last else None
-        close_age = time.time() - close_epoch if close_epoch else None
-
-        report["ohlc"] = {
-            "closed_bar_count": len(closed),
-            "malformed_rows": malformed,
-            "duplicate_open_times": duplicates,
-            "off_boundary_open_times_utc": [
-                datetime.fromtimestamp(x, timezone.utc).isoformat() for x in off_grid[:10]
-            ],
-            "invalid_ohlc_rows": len(bad_ohlc),
-            "recent_30_bar_gaps": gaps,
-            "latest_closed_open_utc": datetime.fromtimestamp(last["open_epoch"], timezone.utc).isoformat() if last else None,
-            "latest_closed_close_utc": datetime.fromtimestamp(close_epoch, timezone.utc).isoformat() if close_epoch else None,
-            "latest_closed_age_seconds": close_age,
-            "latest_closed_close": last["close"] if last else None,
-            "quote_to_close_difference_percent": (
-                round(abs(mid - last["close"]) / mid * 100, 5) if mid and last else None
-            ),
-        }
-        check(report, "enough_closed_bars", len(closed) >= 30, {"count": len(closed)})
-        check(report, "open_times_on_5m_grid", bool(closed) and not off_grid,
-              {"off_grid_count": len(off_grid)})
-        check(report, "unique_closed_bars", bool(closed) and not duplicates,
-              {"duplicate_open_times": duplicates})
-        check(report, "valid_ohlc_values", bool(parsed) and not malformed and not bad_ohlc,
-              {"malformed": len(malformed), "invalid": len(bad_ohlc)})
-        check(report, "recent_continuity", len(recent) >= 30 and not gaps,
-              {"recent_30_bar_gaps": gaps[:5]})
-        if market_state == "open":
-            check(report, "latest_closed_bar_fresh", close_age is not None and 0 <= close_age <= INTERVAL,
-                  {"age_seconds": close_age})
-            if tick_time is not None and close_epoch is not None:
-                check(report, "quote_not_before_close", tick_time >= close_epoch - 30,
-                      {"quote_minus_close_seconds": tick_time - close_epoch})
-    except (HTTPError, URLError, TimeoutError, ValueError, TypeError, KeyError) as error:
-        report["ohlc_error"] = repr(error)
-        check(report, "ohlc_payload", False, {"error": repr(error)})
-
-    failed = [x["name"] for x in report["checks"] if not x["passed"]]
-    if market_state != "open":
+    failed = [row["name"] for row in report["checks"] if not row["passed"]]
+    if first.get("market_state") != "open":
         report["status"] = "INCONCLUSIVE_MARKET_NOT_OPEN"
+    elif second is None:
+        report["status"] = "INCONCLUSIVE_SECOND_SAMPLE_NOT_RUN"
     elif failed:
         report["status"] = "REJECTED"
     else:
@@ -180,7 +374,7 @@ def main():
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2, sort_keys=True), flush=True)
-    # An external-provider outage never blocks the APK build.
+    # Candidate-provider outages never block the Gold AI APK build.
     return 0
 
 

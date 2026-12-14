@@ -93,3 +93,12 @@ ce4dad8539fe679edba4fd9a25c188a15b9a2cd8cf2a28d3659d131df784a109  delivery/Gold-
 fef45abb990c231a070befea1d3f9b162edeeb1dd9fcda8bb8cb309f3fc2e68c  delivery/Gold-AI-v0.12.6-Build-55-Full-Source.zip
 858d87daf41b8126ffe48e8fd19ce86561727df0ec8b87c8e642a5de298d7878  Gold-AI-v0.12.6-Build-55-ALL-IN-ONE.zip
 ```
+
+
+## Alternative feed candidate — evidence and next gate
+
+Two independent Biquote QA snapshots were recorded in runs [49264811206](https://github.com/kymmmylia/Gold-AI/actions/runs/49264811206) and [49265128744](https://github.com/kymmmylia/Gold-AI/actions/runs/49265128744). The first (10:27:36Z) returned a ScoreCM.com XAUUSD tick with 1-second reported age and 100 closed M5 bars; the second (10:29:29Z) returned a ScoreCM.com tick with 0-second reported age and 100 closed M5 bars. Both passed basic alignment, OHLC, duplicate and recent continuity checks. Both samples were within the same 10:25–10:30 UTC candle window, so they do not yet demonstrate a candle rollover.
+
+The Biquote API reference documents UTC bar-open timestamps and an explicit isOpen flag for the forming candle. Its terms permit use inside an app but describe the feed as indicative, potentially different from a particular market, and without an SLA. Its XAUUSD tick source is ScoreCM.com, not the user's Market4You broker. No production switch is authorized or implemented.
+
+Next QA adds strict validation for every openTime and isOpen value, a second sample just after the next M5 boundary, rollover/isOpen transition checks, and a same-window comparison of Biquote with XAUS spot. The cross-source percentage difference is descriptive only until a defensible acceptance threshold is agreed. Stage 4.30 remains PARTIAL; keep WAIT fail-closed and do not start Stage 4.31.

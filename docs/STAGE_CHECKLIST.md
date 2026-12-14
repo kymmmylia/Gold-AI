@@ -240,3 +240,15 @@ The Android CI workflow now generates a fresh Word handover from README, UPGRADE
 - [x] Raw XAUS off-grid tail confirmed (127 s). UNVERIFIED and WAIT confirmed.
 - [ ] Live acceptance failed. Verify aligned candle-open semantics and fresh spot comparison. One passing Biquote probe is insufficient.
 - [ ] Separate Build 54 and 55 phone checks. Refresh portable files upon next signed build. Stage 4.31 remains pending.
+
+
+## Stage 4.30 — Biquote candidate / rollover QA (PARTIAL)
+
+- [x] Two independent Biquote snapshots returned fresh XAUUSD ticks from ScoreCM.com and 100 closed M5 bars each.
+- [x] Both snapshots passed closed-bar UTC alignment, uniqueness, OHLC validity and recent-30-bar continuity checks.
+- [x] XAUS raw M5 sample and emulator comparison still fail the timestamp-integrity acceptance gate; Gold AI correctly remains UNVERIFIED / WAIT.
+- [ ] Verify Biquote forming-bar timestamps and strict isOpen semantics across an actual M5 rollover.
+- [ ] Compare Biquote and XAUS spot quotes at aligned timestamps; record source, age and percentage difference. Do not invent a price-deviation threshold.
+- [ ] Assess ScoreCM.com versus Market4You price differences and provider terms; do not silently switch production sources.
+- [ ] Obtain explicit user approval before any production data-provider change.
+- [ ] Physical-device acceptance for Build 55 and separate Build 54 closeout remain pending. Stage 4.31 remains blocked.

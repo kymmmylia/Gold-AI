@@ -65,9 +65,13 @@ jobs:
           assert totals["tests"] > totals["skipped"] and not totals["errors"] and not totals["failures"]
           PYTEST
 
+      - name: Test Biquote feed parser and rollover validation
+        run: python3 -m unittest discover -s qa -p 'test_biquote_probe.py'
+
       - name: Probe Biquote XAUUSD feed contract (non-blocking candidate)
         if: github.event_name == 'push'
         continue-on-error: true
+        timeout-minutes: 8
         run: python3 qa/biquote_probe.py
 
       - name: Upload Biquote XAUUSD probe evidence

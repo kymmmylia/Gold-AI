@@ -146,3 +146,13 @@ ce4dad8539fe679edba4fd9a25c188a15b9a2cd8cf2a28d3659d131df784a109  delivery/Gold-
 fef45abb990c231a070befea1d3f9b162edeeb1dd9fcda8bb8cb309f3fc2e68c  delivery/Gold-AI-v0.12.6-Build-55-Full-Source.zip
 858d87daf41b8126ffe48e8fd19ce86561727df0ec8b87c8e642a5de298d7878  Gold-AI-v0.12.6-Build-55-ALL-IN-ONE.zip
 ```
+
+
+## 2026-12-14 — Stage 4.30 alternative-feed verification expanded
+
+- The Build 55 CI run [49265128744](https://github.com/kymmmylia/Gold-AI/actions/runs/49265128744) passed 344 unit tests, debug/signed APK, package identity, existing signing certificate, zipalign, Build 54-to-55 emulator install-over, navigation, background monitor and Live Chart. The chart smoke observed spot 10:42:00Z versus M5 close 10:37:07Z; the close was off the 300-second boundary, so UNVERIFIED/WAIT remains correct.
+- XAUS raw M5 sample: 892 rows, zero malformed and duplicate timestamps, one off-grid final timestamp (10:22:07Z, offset 127 seconds), and four non-300-second adjacent steps. The endpoint reports fresh status but no updated_at; freshness does not establish candle timestamp semantics.
+- Biquote was independently probed in two CI builds: 10:27:36Z (mid 3683.893, source ScoreCM.com, reported quote age 1 second, 100 closed M5 bars, latest closed age 155 seconds) and 10:29:29Z (mid 3680.954, source ScoreCM.com, reported quote age 0 seconds, 100 closed bars, latest closed age 269.5 seconds). Both snapshots had zero off-grid closed bars, duplicates, malformed OHLC rows or gaps in the latest 30 closed bars. Both snapshots occurred in the same 10:25–10:30 candle window; they do not yet prove a rollover transition.
+- Biquote documentation specifies UTC bar-open timestamps and an explicit isOpen flag for the forming candle. It identifies ScoreCM.com as the XAUUSD tick source. Its terms permit using data inside an app, but describe the data as indicative, without an SLA, and potentially different from a particular broker. It is not Market4You price parity.
+- QA is being expanded to validate every bar timestamp (including the forming bar), strict isOpen typing, duplicates, continuity, a second sample after the next M5 boundary, and same-window comparison against XAUS spot. Price difference will be recorded without inventing an acceptance threshold. No app provider switch until repeatable evidence and user approval.
+- Stage 4.30 remains PARTIAL. Preserve XAUS fail-closed WAIT, the 30-second pre-close and 90-second quote-freshness gates. No Stage 4.31 until the feed contract is accepted. Build 54 and Build 55 physical-phone acceptance remain separate pending checks.

@@ -28,7 +28,7 @@ At every stage, update all three documents plus this README and the relevant sta
 - A descriptive hit rate is withheld until at least 30 resolved WIN/LOSS records exist. This is historical reference-candle analysis, not a win probability, broker fill, executed trade or forecast.
 - The optional Stage 4.28 background monitor also updates pending outcomes when the user has opted in and fresh, consistent market evidence is available. Android may defer scheduled checks; continuous monitoring is not guaranteed.
 - Retains analysis/paper-research only. No broker order execution, no changes to signal scoring thresholds, no Gold Quant AI imports, and no claim of equivalence to the missing separate 28-feature model.
-- Last signed release Build 54 / v0.12.5 remains the installable baseline. Stage 4.30 candidate is v0.12.6 / versionCode 55 / Build 55. CI run [49240177738](https://github.com/kymmmylia/Gold-AI/actions/runs/49240177738) passed 330 unit tests, debug and signed APK builds, existing signing-certificate and zipalign checks; the workflow package/version assertion was stale and has now been corrected. Do not install or release Build 55 until the fresh full CI and emulator suites pass. Physical-phone acceptance remains pending.
+- Last signed release baseline remains Build 54 / v0.12.5. Stage 4.30 Build 55 candidate is v0.12.6 / versionCode 55. CI run [49265128744](https://github.com/kymmmylia/Gold-AI/actions/runs/49265128744) passed 344 tests, signed APK verification, Build 54-to-55 install-over and all three emulator suites. Live XAUS M5 acceptance still fails: the app correctly shows UNVERIFIED and WAIT. Build 55 is a QA candidate, not a production-approved feed release; physical-device acceptance remains pending.
 
 ## Historical baseline — Stage 4.23 Advanced Multi-Timeframe Signal Validation (v0.11.8, Build 47)
 
@@ -499,3 +499,9 @@ Build 55 now rejects fractional chart timestamps before conversion. Run 49262096
 
 
 [Verified Build 55 CI](https://github.com/kymmmylia/Gold-AI/actions/runs/49265128744) passed automated checks. XAUS still returned a final timestamp 127 seconds off-grid. Biquote remains a QA candidate only. Stage 4.30 stays PARTIAL. See the [post-run evidence](docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md).
+
+
+## Stage 4.30 live-feed investigation
+
+- XAUS M5 timestamps remain untrusted: the raw 892-row sample included one off-grid tail timestamp (127 seconds off the five-minute boundary) and four non-300-second adjacent steps. The app preserves the raw timestamp and blocks directional output.
+- Biquote is a candidate only. Two independent snapshots passed basic tick/OHLC checks, but both were taken before the next M5 rollover. Its documented XAUUSD tick source is ScoreCM.com, not Market4You. A two-snapshot rollover and same-window XAUS price comparison is now part of QA; no production provider switch is made without evidence and explicit user approval.
