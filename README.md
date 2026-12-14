@@ -4,29 +4,30 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.11.9` (versionCode 48) — Stage 4.23 Update-Compatible Release
+- Version: `0.12.0` (versionCode 49) — Stage 4.23.1 GPT Astra UI Refinement
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current candidate — Stage 4.23 Update-Compatible Release (v0.11.9, Build 48)
+## Current candidate — Stage 4.23.1 GPT Astra UI Refinement (v0.12.0, Build 49)
 
-- Adds an explicit five-timeframe hierarchy: H4/H1 macro context, M30/M15 confirmation, and M5 setup; M1 remains optional and cannot repair or overrule a core conflict.
-- Requires both H4 and H1 to share the same directional macro bias, both M30 and M15 to confirm that bias, and the M5 setup direction to agree before the hierarchy can publish an actionable BUY/SELL bias.
-- Detects and blocks H4/H1 macro splits, M30/M15 confirmation splits, macro-versus-confirmation opposition, M5 countertrend setup, internal structure-versus-composite direction mismatch and the existing weighted divergence conflict.
-- Conflicts are authoritative only when all five core timeframes contain recent, completed and validated candles. Partial, delayed or stale data remains unavailable/non-actionable and never becomes confirmed alignment.
-- Preserves the existing 65% weighted MTF agreement threshold, 75/100 qualification threshold, component score weights, direction logic, price-action calculations, risk-plan validation and existing data-integrity protections. The new hierarchy adds a conservative confirmation gate; it does not lower existing thresholds.
-- Live decisions and historical replay continue to use the same point-in-time MTF and signal evaluation path. Replay truncates each timeframe at the decision timestamp; future candles are used only to label outcomes.
-- Adds regression tests for bullish/bearish full alignment, macro split, confirmation split, M5 countertrend, optional M1 non-override, partial/delayed context, and live/replay WAIT parity.
-- Updates the Signals MTF dashboard with macro, confirmation and setup layer states, core readiness, conflict labels and a clear aligned/unconfirmed/conflicted status.
-- Includes the approved six-screen premium charcoal, metallic-gold and electric-teal UI candidate.
-- Preserves package identity `com.goldai.mobile`, persistent release signing identity, journal format, backup/restore, calculators, news and existing app sections. Analysis/paper-research only; broker order execution remains disabled.
-- This Gold AI repository does not contain the separate Gold Quant AI 28-feature engine. No code or model from Gold Quant AI is imported or merged into this standalone app.
-- Version 0.11.8 / versionCode 47. Full regression suite, debug/release APK builds, zipalign, package/version checks, persistent signing-certificate continuity and All-in-One/full-source ZIP generation passed in CI run 449. Physical-device acceptance remains pending.
-- Keeps the GPT Astra-approved six-screen premium UI as the official baseline; routine engine, feed, risk and compatibility updates must not redesign the UI or change its navigation and interactions.
-- Creates an update-compatible release over Build 47: package ID remains \`com.goldai.mobile\`, versionCode increases from 47 to 48, versionName is \`0.11.9\`, and the release signing certificate is pinned to the Build 47 SHA-256 fingerprint.
-- Adds CI gates that reject a changed package ID, a versionCode not greater than 47, missing persistent release signing credentials or a signing-certificate mismatch. A debug APK alone is not accepted as an update deliverable.
-- Preserves the local paper journal in SharedPreferences file \`gold_ai_paper_journal\`, including keys \`entries\` and \`entries_recovery_backup\` and the existing JSON record format. No app-data clearing, destructive journal migration or package rename is introduced.
-- Verifies the All-in-One ZIP archive, embedded SHA-256 manifest and byte-for-byte equality between the standalone signed APK and the APK inside the delivery ZIP.
+- Removes the duplicate upper tab strip. The six destinations (Outlook, Signals, Live Chart, Tools, Stats and News) are now presented through one persistent bottom navigation dock.
+- Refines the GPT Astra header proportions: slightly larger brand mark and title, clearer subtitle, improved horizontal/vertical spacing and stronger quote readability.
+- Reworks the Tools feed-diagnostics summary from four narrow metrics in one row into a readable two-by-two metric grid. The provider-failure label no longer competes for a very narrow column.
+- Gives the Tools dashboard more consistent vertical rhythm while retaining the existing version card, live feed diagnostics, XAUUSD toolkit, calculators, journal, execution profile and news shortcut.
+- Keeps the current charcoal, metallic-gold and electric-teal design language. This is a refinement of the user's GPT Astra baseline, not a replacement theme or a new navigation concept.
+- Stage 4.23 MTF engine, H4/H1 macro → M30/M15 confirmation → M5 setup hierarchy, M1 optional-only behaviour, conflict vetoes, 65% weighted agreement and 75/100 qualification thresholds are not changed in this UI-only stage.
+- Preserves existing feed providers, candle validation, recovery/circuit-breaker behaviour, signal qualification, risk-plan validation, historical replay, paper journal, backup/restore, calculators and news feed.
+- Analysis and paper research only. Broker order execution remains disabled. This is the standalone Gold AI app and does not include or merge the separate Gold Quant AI 28-feature engine.
+
+## Forward-update compatibility
+
+- Package/application ID remains `com.goldai.mobile`.
+- Version increases from v0.11.9 / versionCode 48 to v0.12.0 / versionCode 49.
+- The persistent release signing certificate remains pinned to SHA-256 `66405300e8ec94efef82718087d2f2534affb79e8bccbb2521710ee49863099f`.
+- CI rejects package-ID changes, a versionCode not greater than 48, missing persistent signing credentials or a signing-certificate mismatch.
+- Existing local paper journal storage and JSON record format are preserved. No app-data clearing, package rename or destructive migration is introduced.
+- The signed APK, full-source ZIP and All-in-One ZIP are generated with checksum and archive-integrity checks. The standalone APK must match the APK inside the All-in-One package byte-for-byte.
+- Build 49 is intended to install directly over Build 48 without uninstalling. Actual phone installation and preservation of local data remain device-side acceptance checks.
 
 ## Included Premium UI Visual Rebuild (v0.11.7, Build 46)
 
