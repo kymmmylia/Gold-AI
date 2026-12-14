@@ -500,7 +500,7 @@ internal object SignalQualificationEngine {
         }
         val regimeContextConfirmed = supportiveSweep || alignedZoneNearPrice
 
-        val trendAligned = candidateSide != null && context?.trend == candidateSide.label
+        val trendAligned = SignalEvidencePolicy.trendMatches(candidateSide, context?.trend)
         val m5Freshness = prepared.quality.freshnessAt(nowEpochSeconds)
         val m5IsRecent = m5Freshness == CandleFreshness.RECENT
         val suppressedEvidence = "Suppressed: M5 candle data is ${m5Freshness.name.lowercase().replace("_", " ")}."
@@ -590,6 +590,15 @@ internal object SignalQualificationEngine {
             newsMinutesFromEvent = newsRisk.minutesFromEvent
         )
 
+        val sourceFault = MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES.firstNotNullOfOrNull { code ->
+            val quality = dataQualityByTimeframe[code] ?: return@firstNotNullOfOrNull null
+            val integrity = CandleFeedIntegrityPolicy.assess(quality, code)
+            when {
+                !integrity.isReliable -> integrity.message
+                quality.latestCandleAnomaly != null -> "$code source candle is flagged for anomaly review."
+                else -> null
+            }
+        }
         val blockReason = when {
             completed.size < MINIMUM_M5_HISTORY ->
                 "Waiting for at least ${MINIMUM_M5_HISTORY} completed M5 candles."
@@ -597,6 +606,7 @@ internal object SignalQualificationEngine {
                 "A suspected extreme OHLC candle was detected on ${anomalousCoreTimeframes.joinToString(", ")}. Maintain WAIT until the provider data is reviewed and a clean completed candle arrives."
             sourceAnomalyGuard.status == SourceAnomalyGuardStatus.BLOCKED ->
                 sourceAnomalyGuard.detail
+            sourceFault != null -> sourceFault
             priceConsistency != null && priceConsistency.status != SpotOhlcConsistencyStatus.CONSISTENT ->
                 priceConsistency.message
             !m5IsRecent && confluence.conflictDetected ->
@@ -671,7 +681,7 @@ internal object SignalQualificationEngine {
         }
 
         val qualified = blockReason == null && riskPlan != null && candidateSide != null
-        return QualifiedSignalSnapshot(
+        val decision = QualifiedSignalSnapshot(
             side = if (qualified) candidateSide!! else QualifiedSignalSide.WAIT,
             candidateSide = candidateSide,
             scorePercent = score,
@@ -684,10 +694,11 @@ internal object SignalQualificationEngine {
             asOfEpochSeconds = latest?.let { it.timestampSeconds + MarketTimeframe.M5.intervalSeconds },
             reason = blockReason ?: "All qualification gates passed using completed M5 candles, aligned H4/H1 macro context, validated multi-timeframe confirmation and a " + marketRegime.regime.name.lowercase().replace("_", " ") + " regime.",
             warning = "Research and paper-analysis only. Prices are public-feed references, not Market4You bid/ask quotes or executable orders. A score is not a win probability.",
-            guardrails = qualifiedGuardrails,
+            guardrails = if (qualified) qualifiedGuardrails else qualifiedGuardrails.copy(netRiskReward = null),
             sourceAnomalyGuard = sourceAnomalyGuard,
             riskPlanValidation = riskPlanValidation
         )
+        return SignalEvidencePolicy.reviewed(decision, confluence)
     }
 
     /**
@@ -744,8 +755,9 @@ internal object SignalQualificationEngine {
             )
         }
 
-        val sourceAnomalies = suppliedH4Quality?.sourceAnomalies
-            ?: completedH1Quality?.anomalies.orEmpty()
+        // Either endpoint may expose an anomaly absent from its sibling snapshot.
+        val sourceAnomalies = (suppliedH4Quality?.sourceAnomalies.orEmpty() +
+            completedH1Quality?.anomalies.orEmpty()).distinctBy { Triple(it.timeframe, it.timestampSeconds, it.type) }
         val sourceCloseJumpBaselineSamples = completedH1Quality?.closeJumpBaselineSamples
             ?: suppliedH4Quality?.sourceCloseJumpBaselineSamples
         val validSourceCount = completedH1Quality?.validSourceCandles

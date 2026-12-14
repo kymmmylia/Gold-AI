@@ -7,7 +7,8 @@ import org.junit.Test
 
 class LiveSignalIntegrityPolicyTest {
     private val now = 1_900_000_000L
-    private val m5DecisionTime = now - MarketTimeframe.M5.intervalSeconds
+    private val m5DecisionTime = now
+    private val m5Open = now - MarketTimeframe.M5.intervalSeconds
 
     private fun makeQuote(
         ageSeconds: Long? = 5L,
@@ -209,7 +210,7 @@ class LiveSignalIntegrityPolicyTest {
     @Test
     fun latestCompletedCandleAnomalyBlocksSignal() {
         val anomaly = CandleAnomaly(
-            timestampSeconds = m5DecisionTime,
+            timestampSeconds = m5Open,
             type = CandleAnomalyType.EXTREME_RANGE,
             observedMultiple = 20.0,
             description = "Test anomaly",
@@ -220,7 +221,7 @@ class LiveSignalIntegrityPolicyTest {
             thresholdValue = 4.0,
             baselineSampleCount = 20,
             previousClose = 2_349.0,
-            candle = PriceCandle(m5DecisionTime, 2_350.0, 2_360.0, 2_349.0, 2_359.0, 10.0)
+            candle = PriceCandle(m5Open, 2_350.0, 2_360.0, 2_349.0, 2_359.0, 10.0)
         )
         val result = assess(quality = qualities() + ("M5" to quality("M5", anomaly = anomaly)))
 
@@ -277,14 +278,14 @@ class LiveSignalIntegrityPolicyTest {
     fun newlyCompletedRawM5BarInvalidatesOlderConfluenceEvidence() {
         val oldDecisionTime = m5DecisionTime - MarketTimeframe.M5.intervalSeconds
         val newerRawM5 = quality("M5").copy(
-            lastCandleTimestampSeconds = m5DecisionTime,
-            lastCompletedCandleTimestampSeconds = oldDecisionTime
+            lastCandleTimestampSeconds = m5Open,
+            lastCompletedCandleTimestampSeconds = oldDecisionTime - MarketTimeframe.M5.intervalSeconds
         )
         val baseConfluence = makeConfluence()
         val olderM5Confluence = baseConfluence.copy(
             rows = baseConfluence.rows.map { row ->
                 if (row.timeframe == "M5") {
-                    row.copy(lastCompletedCandleTimestampSeconds = oldDecisionTime)
+                    row.copy(lastCompletedCandleTimestampSeconds = oldDecisionTime - MarketTimeframe.M5.intervalSeconds)
                 } else row
             }
         )
@@ -300,4 +301,18 @@ class LiveSignalIntegrityPolicyTest {
     }
 
 
+
+    @Test fun closeTimestampPassesAndOpenTimestampCannotMasqueradeAsClose() {
+        assertTrue(assess(signal = makeSignal(asOf = m5Open + 300)).isValid)
+        assertFalse(assess(signal = makeSignal(asOf = m5Open)).isValid)
+    }
+
+    @Test fun rawSourceConflictsAreNotLostAfterCandleDeduplication() {
+        for (code in MultiTimeframeConfluenceSnapshot.REQUIRED_TIMEFRAMES) {
+            val bad = quality(code).copy(recentConflictingDuplicateCandles = 1)
+            assertFalse(assess(quality = qualities() + (code to bad)).isValid)
+            assertEquals(CandleFreshness.NO_DATA, SignalEvidencePolicy.zoneFreshness(bad, code, now))
+            assertEquals(CandleFreshness.RECENT, SignalEvidencePolicy.zoneFreshness(quality(code), code, now))
+        }
+    }
 }

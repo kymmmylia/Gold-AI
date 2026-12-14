@@ -364,4 +364,62 @@ class SignalDiagnosticsEngineTest {
     }
 
 
+
+    private fun audited(side: QualifiedSignalSide): Pair<QualifiedSignalSnapshot, MultiTimeframeConfluenceSnapshot> {
+        val buy = side == QualifiedSignalSide.BUY
+        val bias = if (buy) ConfluenceBias.BULLISH else ConfluenceBias.BEARISH
+        val mtf = confluence(rows = listOf("H4","H1","M30","M15","M5").map { row(it, bias) }).copy(bias = bias)
+        val original = signal(side = side, candidate = side, score = 100,
+            stop = if (buy) 2345.0 else 2355.0, target = if (buy) 2359.0 else 2341.0)
+        val parts = SignalEvidencePolicy.weights.map { (name, max) -> SignalScoreComponent(name, max, max, "fixture") }
+        return original.copy(components = parts,
+            guardrails = original.guardrails.copy(marketRegime = MarketRegimeSnapshot(regime = MarketRegime.TRENDING, bias = bias)),
+            riskPlanValidation = RiskPlanValidationPolicy.assess(side, original.entryPrice, original.stopLoss, original.takeProfit, original.riskReward),
+            sourceAnomalyGuard = SourceAnomalyGuardSnapshot(SourceAnomalyGuardStatus.CLEAR)) to mtf
+    }
+
+    @Test fun auditedBuyAndSellRequireEveryCoreRowAndIntactRisk() {
+        for (side in listOf(QualifiedSignalSide.BUY, QualifiedSignalSide.SELL)) {
+            val (clean, mtf) = audited(side)
+            assertEquals(side, SignalEvidencePolicy.reviewed(clean, mtf).side)
+            for (row in mtf.rows) {
+                val duplicate = mtf.copy(rows = mtf.rows + row)
+                assertFalse(SignalEvidencePolicy.reviewed(clean, duplicate).isQualified)
+                assertFalse(SignalEvidencePolicy.reviewed(clean, mtf.copy(rows = mtf.rows - row)).isQualified)
+            }
+            val invalid = listOf(clean.copy(scorePercent = 99), clean.copy(stopLoss = Double.NaN),
+                clean.copy(riskReward = 3.0), clean.copy(components = clean.components.dropLast(1)),
+                clean.copy(components = clean.components.dropLast(1) + clean.components.first()),
+                clean.copy(guardrails = clean.guardrails.copy(newsRiskStatus = NewsRiskStatus.BLACKOUT)),
+                clean.copy(guardrails = clean.guardrails.copy(executionCostStatus = ExecutionCostStatus.EXCESSIVE)),
+                clean.copy(sourceAnomalyGuard = SourceAnomalyGuardSnapshot(SourceAnomalyGuardStatus.REVIEW)))
+            for (bad in invalid) {
+                val safe = SignalEvidencePolicy.reviewed(bad, mtf)
+                assertEquals(QualifiedSignalSide.WAIT, safe.side)
+                assertEquals(0, safe.scorePercent)
+                assertTrue(listOf(safe.entryPrice, safe.stopLoss, safe.takeProfit, safe.riskReward, safe.guardrails.netRiskReward).all { it == null })
+            }
+        }
+    }
+
+    @Test fun scoreCannotOverrideWaitOrLeakRisk() {
+        val (clean, mtf) = audited(QualifiedSignalSide.BUY)
+        val safe = SignalEvidencePolicy.reviewed(clean.copy(side = QualifiedSignalSide.WAIT), mtf)
+        assertFalse(safe.isQualified)
+        assertTrue(safe.entryPrice == null && safe.targetMethod == null)
+        val wait = clean.copy(side = QualifiedSignalSide.WAIT, entryPrice = null, stopLoss = null,
+            takeProfit = null, riskReward = null, targetMethod = null)
+        assertEquals(wait, SignalEvidencePolicy.reviewed(wait, mtf))
+    }
+
+    @Test fun rawOhlcDirectionMapsTrendLabelsToSides() {
+        assertTrue(SignalEvidencePolicy.trendMatches(QualifiedSignalSide.BUY, "Bullish"))
+        assertTrue(SignalEvidencePolicy.trendMatches(QualifiedSignalSide.SELL, "Bearish"))
+        assertFalse(SignalEvidencePolicy.trendMatches(QualifiedSignalSide.BUY, "Bearish"))
+        assertFalse(SignalEvidencePolicy.trendMatches(QualifiedSignalSide.SELL, "Bullish"))
+        for (side in QualifiedSignalSide.values()) {
+            assertFalse(SignalEvidencePolicy.trendMatches(side, "Sideways"))
+            assertFalse(SignalEvidencePolicy.trendMatches(side, null))
+        }
+    }
 }

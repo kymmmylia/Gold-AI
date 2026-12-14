@@ -253,4 +253,15 @@ class H1SourceAnomalySignalProtectionTest {
         assertEquals(historical.signal.sourceAnomalyGuard, live.signal.sourceAnomalyGuard)
     }
 
+
+    @Test fun emptyAggregateEvidenceCannotEraseObservedHourlyAnomaly() {
+        val market = buildMarketData(anomalyIndex = 77)
+        val stripped = market.h4Quality.copy(sourceAnomalies = emptyList())
+        val result = SignalQualificationEngine.evaluatePointInTime(
+            candlesByTimeframe = market.candlesByTimeframe, nowEpochSeconds = market.nowEpochSeconds,
+            dataQualityByTimeframe = mapOf("H4" to stripped))
+        assertEquals(SourceAnomalyGuardStatus.BLOCKED, result.signal.sourceAnomalyGuard.status)
+        assertEquals(QualifiedSignalSide.WAIT, result.signal.side)
+        assertEquals(CandleFreshness.NO_DATA, SignalEvidencePolicy.zoneFreshness(market.h4Quality, "H4", market.nowEpochSeconds))
+    }
 }

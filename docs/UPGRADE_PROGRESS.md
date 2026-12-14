@@ -8,6 +8,9 @@ Actions 49184857429 at 30aa070 passed build, regression and 48 → 49 smoke. Sta
 ## Stage 4.25 • 0.12.1 Build 50
 Build 49 showed 0.79% vs 0.30% tolerance, correctly WAIT. No original paired timestamps, so cause remains unresolved. Both references are XAUS and can represent different moments. No price substitution or threshold widening.
 Require a price timestamp, reject future and regressing quotes, mark failed refreshes untrusted. Restrict live snapshots to bars complete at request start so cached partial data cannot become a close. Block missing M5 closes, estimated break overlap and integrity faults. Display UTC pair, signed time gap, absolute difference and tolerance in Live Chart. Use existing foreground circuit-controlled recovery, with open-session comparison retries at up to once per minute under normal scheduling.
-Check this SHA’s regression, 49 → 50 smoke and comparison captures plus delivery hashes. Physical device, sustained feed and session-transition monitoring remain for Stage 5.
+Actions 49191606103 at c73ff03 passed regression and 49 → 50 smoke after emulator disconnect and job retry. Delivery hashes checked. Paired captures showed 324s skew and a stale quote on retry. Physical device, sustained feed and session-transition monitoring remain for Stage 5.
+## Stage 4.26 • 0.12.2 Build 51
+See STAGE_4_26_SIGNAL_AUDIT.md. Correct OHLC trend scoring and M5 open/close comparison. Validate component totals, required rows, risk geometry, news, costs and regime before publishing. Preserve raw feed conflicts, combine hourly anomaly evidence, distinguish limited baselines and suppress untrusted zone overlays.
+The original 28-feature model specification and source remain missing as documented in README. Do not claim model parity or import from another project. Check this commit's Actions regression, signed 50 → 51 smoke, source and hashes. Physical phone and long-duration verification remain open.
 ## Next
-4.26 audit all 28 features, decisions, confluence, anomalies, zones, risk and scoring. Then 4.27–4.33, Stage 5 audit and Stage 6 release. Keep com.goldai.mobile analysis only.
+4.27 interactive chart, then 4.28–4.33, Stage 5 audit and Stage 6 release. Keep com.goldai.mobile analysis only.

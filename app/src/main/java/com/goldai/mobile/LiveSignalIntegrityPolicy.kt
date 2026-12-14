@@ -119,6 +119,8 @@ internal object LiveSignalIntegrityPolicy {
                 failures += "$code feed-quality evidence is labelled for a different timeframe."
                 return@forEach
             }
+            val integrity = CandleFeedIntegrityPolicy.assess(quality, code)
+            if (!integrity.isReliable) failures += integrity.message
             if (!quality.hasMinimumHistory) {
                 failures += "$code does not contain the minimum validated analysis history."
             }
@@ -131,8 +133,7 @@ internal object LiveSignalIntegrityPolicy {
                 failures += "$code latest completed candle is flagged for anomaly review."
             }
 
-            // A provider bar that was forming at fetch time can become completed
-            // as the clock advances. Prefer that newly completed raw timestamp.
+            // Quality and confluence store the bar open. Signal timestamps store the close.
             val completedTimestamp = quality.lastCandleTimestampSeconds
                 ?.takeIf { it <= nowEpochSeconds - timeframe.intervalSeconds }
                 ?: quality.lastCompletedCandleTimestampSeconds
@@ -152,7 +153,7 @@ internal object LiveSignalIntegrityPolicy {
             }
 
             if (code == "M5" && decisionTime != null &&
-                completedTimestamp != null && completedTimestamp != decisionTime
+                completedTimestamp != null && completedTimestamp + timeframe.intervalSeconds != decisionTime
             ) {
                 failures += "The current signal was evaluated on a different M5 completed candle than the latest validated M5 snapshot."
             }

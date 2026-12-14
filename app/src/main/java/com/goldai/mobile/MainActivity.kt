@@ -246,11 +246,15 @@ private fun GoldAiApp() {
     var confluence by remember { mutableStateOf(initialSignalEvaluation.confluence) }
     var qualifiedSignal by remember { mutableStateOf(initialSignalEvaluation.signal) }
     // Hide a stale directional result immediately, even while a worker is evaluating.
-    val visibleSignal = remember(qualifiedSignal, m5PriceConsistency) {
+    val visibleSignal = remember(qualifiedSignal, m5PriceConsistency, confluence, quote, qualityByTimeframe, clockEpochSeconds) {
+        val reviewed = SignalEvidencePolicy.reviewed(qualifiedSignal, confluence)
+        val integrity = LiveSignalIntegrityPolicy.assess(reviewed, quote, qualityByTimeframe, confluence, clockEpochSeconds)
         if (qualifiedSignal.side != QualifiedSignalSide.WAIT &&
             m5PriceConsistency.status != SpotOhlcConsistencyStatus.CONSISTENT)
             SignalQualificationEngine.invalidateDirectionalSignal(qualifiedSignal, m5PriceConsistency.message)
-        else qualifiedSignal
+        else if (integrity.status == LiveSignalIntegrityStatus.BLOCKED)
+            SignalQualificationEngine.invalidateDirectionalSignal(reviewed, integrity.detail)
+        else reviewed
     }
     var historicalValidation by remember {
         mutableStateOf(SignalQualificationEngine.replayHistorical(emptyMap()))
@@ -1338,7 +1342,7 @@ private fun LiveChartScreen(
     val candleLow = remember(candles) { candles.minOfOrNull { it.low } }
     val chartPrice = quote?.priceUsdPerTroyOunce ?: candles.lastOrNull()?.close
     val candleFreshness = dataQuality?.freshnessAt(clockEpochSeconds) ?: CandleFreshness.NO_DATA
-    val overlaysTrusted = candleFreshness == CandleFreshness.RECENT && dataQuality?.latestCandleAnomaly == null
+    val overlaysTrusted = zones.isReady && SignalEvidencePolicy.zoneFreshness(dataQuality, timeframe, clockEpochSeconds) == CandleFreshness.RECENT
     Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
 
         CardSurface {
@@ -1379,7 +1383,7 @@ private fun LiveChartScreen(
                 }
                 if (candles.isNotEmpty() && !overlaysTrusted) {
                     Text(
-                        "FVG / OB overlays hidden: the selected OHLC feed is not recent or its latest candle is flagged for review.",
+                        "Overlays hidden until recent, complete OHLC data and zone checks are available.",
                         color = Warning,
                         fontSize = 8.sp
                     )
@@ -1497,7 +1501,10 @@ private fun QualifiedSignalCard(
                     }
                 }
             }
-            Text("Rule evidence only • not win probability", color = Muted, fontSize = 9.sp)
+            Text("7 evidence groups • rule points only", color = Muted, fontSize = 9.sp)
+            if (displayedDecision == QualifiedSignalSide.WAIT && snapshot.scorePercent > 0) {
+                Text("WAIT • Evidence points alone cannot qualify a signal.", color = Warning, fontSize = 10.sp)
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 InsightTile("TREND", confluence.actionableBias.label.uppercase(), confluence.actionableBias == ConfluenceBias.BULLISH, Modifier.weight(1f))
                 InsightTile("ALIGNMENT", confluence.hierarchy.alignmentStatus.name, confluence.hierarchy.isFullyAligned, Modifier.weight(1f))
@@ -1898,7 +1905,7 @@ private fun MarketStructureCard(snapshot: MarketStructureSnapshot, dataQuality: 
 
 @Composable
 private fun PriceZonesCard(snapshot: PriceZoneSnapshot, dataQuality: CandleDataQuality?) {
-    val candleFreshness = dataQuality?.freshnessAt(Instant.now().epochSecond) ?: CandleFreshness.NO_DATA
+    val candleFreshness = SignalEvidencePolicy.zoneFreshness(dataQuality, snapshot.timeframe, Instant.now().epochSecond)
     val zoneCardStatus = when (candleFreshness) {
         CandleFreshness.RECENT -> if (snapshot.isReady) "ANALYZED" else "BUILDING"
         CandleFreshness.DELAYED -> "DELAYED DATA"
@@ -2066,15 +2073,19 @@ private fun DataQualityCard(quality: CandleDataQuality?, marketSession: MarketSe
                         fontWeight = FontWeight.SemiBold
                     )
                 }
+                val limited = quality.analysisCandles <= CandleAnomalyPolicy.BASELINE_CANDLES ||
+                    quality.closeJumpBaselineSamples < CandleAnomalyPolicy.MINIMUM_CLOSE_MOVE_SAMPLES ||
+                    (quality.timeframe == "H4" && (quality.sourceCloseJumpBaselineSamples ?: 0) < CandleAnomalyPolicy.MINIMUM_CLOSE_MOVE_SAMPLES)
                 val anomalyEvidence = (quality.anomalies + quality.sourceAnomalies)
+                    .distinctBy { Triple(it.timeframe, it.timestampSeconds, it.type) }
                     .sortedWith(compareBy<CandleAnomaly> { it.timestampSeconds }.thenBy { it.timeframe })
                 Text(
                     if (anomalyEvidence.isEmpty()) {
-                        "ANOMALY EVIDENCE • NO FLAGS"
+                        if (limited) "ANOMALY EVIDENCE • LIMITED HISTORY" else "ANOMALY EVIDENCE • NO FLAGS"
                     } else {
                         "ANOMALY EVIDENCE • LATEST ${minOf(5, anomalyEvidence.size)} OF ${anomalyEvidence.size}"
                     },
-                    color = if (anomalyEvidence.isEmpty()) Teal else Warning,
+                    color = if (anomalyEvidence.isEmpty() && !limited) Teal else Warning,
                     fontSize = 8.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -2087,8 +2098,9 @@ private fun DataQualityCard(quality: CandleDataQuality?, marketSession: MarketSe
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            "No candles crossed the configured anomaly thresholds in this analysis window.",
-                            color = Teal,
+                            if (limited) "Insufficient baseline for a full anomaly check. No flags from available checks."
+                            else "No candles crossed the configured anomaly thresholds in this analysis window.",
+                            color = if (limited) Warning else Teal,
                             fontSize = 8.sp,
                             fontWeight = FontWeight.Medium
                         )

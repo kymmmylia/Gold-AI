@@ -39,13 +39,17 @@ try:
  adb('logcat','-c')
  launch()
  fields=capture('startup')
- assert any('BUILD 50' in x for x,b in fields)
+ assert any('BUILD 51' in x for x,b in fields)
  sh('dumpsys','gfxinfo',pkg,'reset')
  for i,name in enumerate(['Signals','Live Chart','Tools','Stats','News','Outlook']):
   tap(name,i%2==0)
   fields=capture(name)
   expected={'Signals':'CURRENT SIGNAL','Live Chart':'CANDLESTICK CHART','Tools':'Gold AI Toolkit','Stats':'Analysis Journal','News':'Market News','Outlook':'XAUUSD (GOLD)'}
   assert any(expected[name] in x for x,b in fields),name
+  if name=='Signals':
+   assert any('7 evidence groups' in x for x,b in fields)
+   assert any(re.fullmatch(r'(100|[0-9]{1,2})/100',x) for x,b in fields)
+   assert any(x in ('BUY','SELL','WAIT') for x,b in fields)
   if name=='Live Chart' and any(x=='M15' for x,b in fields):
    tap('M15')
    fields=capture('M15')
