@@ -65,8 +65,6 @@ internal object MarketDataRepository {
     private const val CHART_RESPONSE_CACHE_TTL_SECONDS = 60L
     private const val MAXIMUM_CHART_RESPONSE_AGE_SECONDS = 300L
     private val chartResponseCache = ChartResponseCache(CHART_RESPONSE_CACHE_TTL_SECONDS)
-    // Reject chart responses that are stale or cached beyond one M5 interval.
-    private const val MAXIMUM_CHART_RESPONSE_AGE_SECONDS = 300L
     private val quoteRequests = SingleFlightRequestCoordinator<String, SpotQuote>()
     private val candleRequests = SingleFlightRequestCoordinator<String, CandleSeriesSnapshot>()
     private val jsonRequests = SingleFlightRequestCoordinator<String, JSONObject>()
