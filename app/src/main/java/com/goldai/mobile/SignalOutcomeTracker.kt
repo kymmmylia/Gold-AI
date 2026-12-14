@@ -33,7 +33,7 @@ internal data class TrackedSignalRecord(
 internal object SignalOutcomePolicy {
     const val MAX_RECORDS = 500
     const val FORWARD_HORIZON_BARS = 12
-    private const val MAX_CAPTURE_AGE_SECONDS =
+    private val MAX_CAPTURE_AGE_SECONDS =
         MarketTimeframe.M5.recentAfterSeconds - MarketTimeframe.M5.intervalSeconds
 
     fun capture(
@@ -86,10 +86,9 @@ internal object SignalOutcomePolicy {
         val future = m5Candles
             .asSequence()
             .filter {
-                it.timestampSeconds >= record.decisionTimeEpochSeconds &&
+                it.timestampSeconds > record.decisionTimeEpochSeconds &&
                     it.timestampSeconds + interval <= nowEpochSeconds
             }
-            .distinctBy { it.timestampSeconds }
             .sortedBy { it.timestampSeconds }
             .take(FORWARD_HORIZON_BARS)
             .toList()
