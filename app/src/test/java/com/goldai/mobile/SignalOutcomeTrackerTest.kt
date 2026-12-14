@@ -78,15 +78,15 @@ class SignalOutcomeTrackerTest {
         assertEquals(TrackedSignalOutcome.WIN, buyWin.outcome)
 
         val buyLoss = SignalOutcomePolicy.resolve(
-            record(), listOf(candle(decisionTime + 300L, low = 1_989.0)), quality(decisionTime + 300L, decisionTime),
-            decisionTime + 300L
+            record(), listOf(candle(decisionTime + 300L, low = 1_989.0)), quality(decisionTime + 600L, decisionTime + 300L),
+            decisionTime + 600L
         )
         assertEquals(TrackedSignalOutcome.LOSS, buyLoss.outcome)
 
         val sellRecord = record(QualifiedSignalSide.SELL)
         val sellWin = SignalOutcomePolicy.resolve(
             sellRecord, listOf(candle(decisionTime + 300L, high = 2_005.0, low = 1_979.0)),
-            quality(decisionTime + 300L, decisionTime), decisionTime + 300L
+            quality(decisionTime + 600L, decisionTime + 300L), decisionTime + 600L
         )
         assertEquals(TrackedSignalOutcome.WIN, sellWin.outcome)
 
@@ -129,7 +129,7 @@ class SignalOutcomeTrackerTest {
         assertEquals(3, pending.barsHeld)
 
         val full = (0 until SignalOutcomePolicy.FORWARD_HORIZON_BARS).map {
-            candle(decisionTime + it * 300L)
+            candle(decisionTime + (it + 1) * 300L)
         }
         val expired = SignalOutcomePolicy.resolve(
             record(), full, quality(decisionTime + 3_900L, decisionTime + 3_600L), decisionTime + 3_900L
@@ -151,7 +151,7 @@ class SignalOutcomeTrackerTest {
 
     @Test
     fun flaggedFutureAnomalyIsExcludedFromOutcomeStatistics() {
-        val base = quality(decisionTime + 300L, decisionTime)
+        val base = quality(decisionTime + 600L, decisionTime + 300L)
         val flagged = base.copy(
             anomalies = listOf(
                 CandleAnomaly(
