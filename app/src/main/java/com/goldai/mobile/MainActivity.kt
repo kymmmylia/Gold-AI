@@ -180,7 +180,11 @@ private fun GoldAiApp() {
     var chartQuality by remember { mutableStateOf<CandleDataQuality?>(null) }
     val m5Freshness = m5Quality?.freshnessAt(clockEpochSeconds) ?: CandleFreshness.NO_DATA
     val m5RefreshBucket = clockEpochSeconds / MarketTimeframe.M5.intervalSeconds
+    val closeDue = m5Candles.lastOrNull()?.let {
+        clockEpochSeconds >= it.timestampSeconds + 2 * MarketTimeframe.M5.intervalSeconds
+    } ?: true
     val m5PriceConsistency = remember(
+        closeDue, m5Quality,
         quote,
         m5Candles,
         quoteFresh,
@@ -188,13 +192,17 @@ private fun GoldAiApp() {
         marketSession.state,
         m5RefreshBucket
     ) {
-        SpotOhlcConsistencyPolicy.assess(
+        val integrity = CandleFeedIntegrityPolicy.assess(m5Quality, "M5")
+        val comparison = SpotOhlcConsistencyPolicy.assess(
             quote = quote,
             candles = m5Candles,
             timeframeCode = "M5",
             session = marketSession,
             nowEpochSeconds = clockEpochSeconds
         )
+        if (m5Quality != null && !integrity.isReliable && comparison.status != SpotOhlcConsistencyStatus.NOT_COMPARABLE)
+            comparison.copy(status = SpotOhlcConsistencyStatus.UNVERIFIED, message = integrity.message)
+        else comparison
     }
     var chartError by remember { mutableStateOf<String?>(null) }
     var newsEvents by remember { mutableStateOf<List<CalendarEvent>>(emptyList()) }
@@ -237,6 +245,13 @@ private fun GoldAiApp() {
     }
     var confluence by remember { mutableStateOf(initialSignalEvaluation.confluence) }
     var qualifiedSignal by remember { mutableStateOf(initialSignalEvaluation.signal) }
+    // Hide a stale directional result immediately, even while a worker is evaluating.
+    val visibleSignal = remember(qualifiedSignal, m5PriceConsistency) {
+        if (qualifiedSignal.side != QualifiedSignalSide.WAIT &&
+            m5PriceConsistency.status != SpotOhlcConsistencyStatus.CONSISTENT)
+            SignalQualificationEngine.invalidateDirectionalSignal(qualifiedSignal, m5PriceConsistency.message)
+        else qualifiedSignal
+    }
     var historicalValidation by remember {
         mutableStateOf(SignalQualificationEngine.replayHistorical(emptyMap()))
     }
@@ -258,12 +273,18 @@ private fun GoldAiApp() {
         try {
             val refreshed = withContext(Dispatchers.IO) { MarketDataRepository.fetchSpotQuote() }
             if (!refreshCoordinator.isLatest("spot", generation)) return
+            clockEpochSeconds = Instant.now().epochSecond
+            val previous = quote
+            if (previous != null && Instant.parse(refreshed.asOf) < Instant.parse(previous.asOf)) {
+                throw java.io.IOException("Spot timestamp moved backwards. Waiting for a newer quote.")
+            }
             quote = refreshed
             quoteError = null
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             if (refreshCoordinator.isLatest("spot", generation)) {
+                quote = quote?.copy(isFresh = false)
                 quoteError = error.message ?: "Unable to connect to the public gold-price feed."
             }
         } finally {
@@ -688,11 +709,14 @@ private fun GoldAiApp() {
         .associateWith { code ->
             qualityByTimeframe[code]?.freshnessAt(clockEpochSeconds) ?: CandleFreshness.NO_DATA
         }
-    val multiTimeframeRefreshIntervalMillis =
+    val ordinaryRefreshMillis =
         MarketFeedRecoveryPolicy.multiTimeframeRefreshIntervalMillis(
             session = marketSession,
             freshnessByTimeframe = multiTimeframeFreshnessByCode
         )
+    val multiTimeframeRefreshIntervalMillis = MarketFeedRecoveryPolicy.comparisonIntervalMillis(
+        ordinaryRefreshMillis, marketSession, m5PriceConsistency
+    )
     LaunchedEffect(multiTimeframeRefreshIntervalMillis, marketPollingEnabled) {
         if (marketPollingEnabled) {
             while (isActive && marketPollingEnabled) {
@@ -761,7 +785,7 @@ private fun GoldAiApp() {
                         candles = m5Candles,
                         quality = m5Quality,
                         marketSession = marketSession,
-                        qualifiedSignal = qualifiedSignal,
+                        qualifiedSignal = visibleSignal,
                         confluence = confluence,
                         onRefresh = { scope.launch { refreshQuote(); refreshMultiTimeframe() } },
                         onSignals = { selectedTab = "Signals" }
@@ -777,7 +801,7 @@ private fun GoldAiApp() {
                         confluence = confluence,
                         confluenceLoading = multiTimeframeLoading,
                         confluenceError = multiTimeframeError,
-                        qualifiedSignal = qualifiedSignal,
+                        qualifiedSignal = visibleSignal,
                         historicalValidation = historicalValidation,
                         historicalReplayLoading = historicalReplayLoading,
                         onRefreshConfluence = { scope.launch { refreshMultiTimeframe() } }
@@ -1380,6 +1404,7 @@ private fun LiveChartScreen(
                 Text("Source: XAUS public chart API. Some intervals may be proxy-based or delayed; this is not a broker execution chart.", color = Muted, fontSize = 8.sp)
             }
         }
+        SpotOhlcConsistencyCard(priceConsistency, onRefresh)
         SectionHeading("Chart Analysis", "XAUUSD  •  ${timeframe}  •  ${candleFreshness.name.replace("_", " ")}")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             InsightTile("TREND", context?.trend?.uppercase() ?: "—", context?.trend == "Bullish", Modifier.weight(1f))
@@ -1395,7 +1420,6 @@ private fun LiveChartScreen(
                 .firstOrNull { it?.contains("temporarily paused", ignoreCase = true) == true }
                 ?: error ?: confluenceError ?: quoteError
         )
-        SpotOhlcConsistencyCard(priceConsistency, onRefresh)
         MultiTimeframeConfluenceCard(confluence, confluenceLoading, confluenceError, onRefreshConfluence)
         DataQualityCard(dataQuality, marketSession)
         MarketStructureCard(structure, dataQuality)
@@ -2220,9 +2244,23 @@ private fun SpotOhlcConsistencyCard(
                 MiniMetric("M5 CLOSE", snapshot.latestCompletedClose?.let { price(it) } ?: "—", Modifier.weight(1f))
                 MiniMetric("DIFFERENCE", snapshot.differencePercent?.let { String.format(Locale.US, "%.2f%%", it) } ?: "N/A", Modifier.weight(1f))
             }
-            Text(snapshot.message, color = statusColor, fontSize = 8.sp)
+            val spotTime = snapshot.spotEpochSeconds
+            val closeTime = snapshot.closeEpochSeconds
+            Text("Spot UTC  " + (spotTime?.let { Instant.ofEpochSecond(it).toString() } ?: "—"),
+                color = White, fontSize = 10.sp)
+            Text("M5 close UTC  " + (closeTime?.let { Instant.ofEpochSecond(it).toString() } ?: "—"),
+                color = White, fontSize = 10.sp)
+            if (spotTime != null && closeTime != null) {
+                Text(String.format(Locale.US, "Spot minus close time  %+,d s", spotTime - closeTime),
+                    color = Muted, fontSize = 10.sp)
+            }
+            snapshot.toleranceUsd?.let { limit ->
+                Text("Absolute gap USD " + (snapshot.differenceUsd?.let { price(it) } ?: "—") +
+                    "  •  Limit USD " + price(limit), color = statusColor, fontSize = 10.sp)
+            }
+            Text(snapshot.message, color = statusColor, fontSize = 10.sp)
             Text(
-                "Reference sanity check between separate XAUS public spot and OHLC endpoints. It is not independent vendor confirmation or a Market4You broker quote.",
+                "XAUS public endpoints • same provider • completed bars only. Session estimate: " + snapshot.sessionLabel.orEmpty(),
                 color = Muted,
                 fontSize = 8.sp
             )

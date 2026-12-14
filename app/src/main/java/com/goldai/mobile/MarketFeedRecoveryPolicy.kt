@@ -97,6 +97,15 @@ internal object MarketFeedRecoveryPolicy {
             ?: normalIntervalMillis
     }
 
+    // Reuse the existing foreground loop and breaker. A price discrepancy does
+    // not authorize a second loop, immediate retries or faster closed-session polling.
+    fun comparisonIntervalMillis(
+        ordinary: Long, session: MarketSessionSnapshot, comparison: SpotOhlcConsistencySnapshot
+    ): Long = if (session.state == MarketSessionState.SESSION_POSSIBLY_OPEN &&
+        (comparison.status == SpotOhlcConsistencyStatus.DIVERGENT ||
+            comparison.status == SpotOhlcConsistencyStatus.UNVERIFIED)
+    ) minOf(ordinary, CANDLE_OPEN_STALE_REFRESH_INTERVAL_MILLIS) else ordinary
+
     /** Retry delay inside one bounded request cycle; calendar retries stay unchanged. */
     fun retryDelayMillis(
         feedKey: String,

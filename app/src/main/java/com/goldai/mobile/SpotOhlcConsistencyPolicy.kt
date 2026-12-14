@@ -1,6 +1,7 @@
 package com.goldai.mobile
 
 import java.util.Locale
+import java.time.Instant
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -18,7 +19,10 @@ internal data class SpotOhlcConsistencySnapshot(
     val differenceUsd: Double? = null,
     val differencePercent: Double? = null,
     val toleranceUsd: Double? = null,
-    val message: String
+    val message: String,
+    val spotEpochSeconds: Long? = null,
+    val closeEpochSeconds: Long? = null,
+    val sessionLabel: String? = null
 )
 
 /**
@@ -39,6 +43,22 @@ internal object SpotOhlcConsistencyPolicy {
         nowEpochSeconds: Long
     ): SpotOhlcConsistencySnapshot {
         val timeframe = MarketTimeframe.fromCode(timeframeCode)
+        val observed = quote?.let { runCatching { Instant.parse(it.asOf).epochSecond }.getOrNull() }
+        val end = timeframe?.let { tf ->
+            candles.asSequence().map { it.timestampSeconds }
+                .filter { it > 0 && it <= nowEpochSeconds - tf.intervalSeconds }
+                .maxOrNull()?.plus(tf.intervalSeconds)
+        }
+        return compare(quote, candles, timeframe, session, nowEpochSeconds, observed).copy(
+            spotEpochSeconds = observed, closeEpochSeconds = end, sessionLabel = session.state.label
+        )
+    }
+
+    private fun compare(
+        quote: SpotQuote?, candles: List<PriceCandle>, interval: MarketTimeframe?,
+        session: MarketSessionSnapshot, nowEpochSeconds: Long, observed: Long?
+    ): SpotOhlcConsistencySnapshot {
+        val timeframe = interval
             ?: return unverified("Unsupported timeframe; spot/OHLC comparison is unavailable.", quote)
 
         if (session.state != MarketSessionState.SESSION_POSSIBLY_OPEN) {
@@ -49,12 +69,16 @@ internal object SpotOhlcConsistencyPolicy {
             )
         }
 
-        if (quote == null || !quote.isFreshAt(nowEpochSeconds)) {
+        if (quote == null || !quote.isFreshAt(nowEpochSeconds) ||
+            !quote.priceUsdPerTroyOunce.isFinite() || quote.priceUsdPerTroyOunce <= 0.0 ||
+            !quote.providerStatus.equals("fresh", true) || observed == null ||
+            observed !in (nowEpochSeconds - 90L)..nowEpochSeconds
+        ) {
             return unverified("The public spot quote is stale or unverified; wait for a fresh quote before comparing it with M5 candles.", quote)
         }
 
         val completed = candles
-            .filter { it.timestampSeconds + timeframe.intervalSeconds <= nowEpochSeconds }
+            .filter { it.timestampSeconds <= nowEpochSeconds - timeframe.intervalSeconds }
             .sortedBy { it.timestampSeconds }
         if (completed.size < CandleAnomalyPolicy.BASELINE_CANDLES + 1) {
             return unverified(
@@ -83,6 +107,19 @@ internal object SpotOhlcConsistencyPolicy {
         }
         if (latest == null || !latest.close.isFinite() || latest.close <= 0.0) {
             return unverified("No valid completed ${timeframe.code} close is available for comparison.", quote)
+        }
+
+        val integrity = CandleFeedIntegrityPolicy.assess(quality, timeframe.code)
+        if (!integrity.isReliable) return unverified(integrity.message, quote, latest.close)
+        val closeTime = latest.timestampSeconds + timeframe.intervalSeconds
+        if (timeframe == MarketTimeframe.M5) {
+            if (MarketSessionPolicy.assess(observed).state != MarketSessionState.SESSION_POSSIBLY_OPEN ||
+                MarketSessionPolicy.assess(latest.timestampSeconds).state != MarketSessionState.SESSION_POSSIBLY_OPEN) {
+                return unverified("Spot or M5 belongs to an estimated break. Wait for fresh open-session data.", quote, latest.close)
+            }
+            if (nowEpochSeconds - closeTime >= timeframe.intervalSeconds) {
+                return unverified("A newer M5 close is due. Waiting for a post-close refresh.", quote, latest.close)
+            }
         }
 
         val baselineRanges = prepared.candles

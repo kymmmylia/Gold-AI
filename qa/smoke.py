@@ -39,7 +39,7 @@ try:
  adb('logcat','-c')
  launch()
  fields=capture('startup')
- assert any('BUILD 49' in x for x,b in fields)
+ assert any('BUILD 50' in x for x,b in fields)
  sh('dumpsys','gfxinfo',pkg,'reset')
  for i,name in enumerate(['Signals','Live Chart','Tools','Stats','News','Outlook']):
   tap(name,i%2==0)
@@ -50,6 +50,13 @@ try:
    tap('M15')
    fields=capture('M15')
    assert any('M15' in x and 'CANDLESTICK' in x for x,b in fields)
+  if name=='Live Chart':
+   for step in range(5):
+    if any('M5 close UTC' in x for x,b in fields): break
+    sh('input','swipe',540,1570,540,880,550)
+    fields=capture('comparison'+str(step))
+   assert any('M5 close UTC' in x for x,b in fields)
+   assert any('Spot UTC' in x for x,b in fields)
  swipe()
  fields=capture('scrolled')
  tap('Stats')

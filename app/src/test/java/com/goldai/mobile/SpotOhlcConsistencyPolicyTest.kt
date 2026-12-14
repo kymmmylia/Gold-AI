@@ -115,4 +115,76 @@ class SpotOhlcConsistencyPolicyTest {
         assertEquals(SpotOhlcConsistencyStatus.UNVERIFIED, result.status)
         assertTrue(result.message.contains("anomaly"))
     }
+
+    private fun check(spot: SpotQuote, bars: List<PriceCandle> = candles(), at: Long = now) =
+        SpotOhlcConsistencyPolicy.assess(spot, bars, "M5", MarketSessionPolicy.assess(at), at)
+
+    @Test fun timingEvidenceUsesCloseRatherThanBarOpen() {
+        val result = check(quote())
+        assertEquals(now, result.closeEpochSeconds)
+        assertEquals(now - 5L, result.spotEpochSeconds)
+        assertEquals(SpotOhlcConsistencyStatus.CONSISTENT, result.status)
+    }
+
+    @Test fun missedCloseBlocksComparisonUntilNewSnapshotArrives() {
+        val cached = candles(now - 600L)
+        assertEquals(SpotOhlcConsistencyStatus.UNVERIFIED, check(quote(), cached).status)
+        assertEquals(SpotOhlcConsistencyStatus.CONSISTENT, check(quote()).status)
+    }
+
+    @Test fun cachedPartialCannotBecomeACompletedCloseAtBoundary() {
+        val snapshot = MarketDataRepository.prepareProviderSnapshot(candles(), MarketTimeframe.M5, now - 1L)
+        assertEquals(now - 600L, snapshot.candles.last().timestampSeconds)
+        assertEquals(600L, snapshot.quality.ageAt(now))
+        assertEquals(SpotOhlcConsistencyStatus.UNVERIFIED, check(quote(), snapshot.candles).status)
+        val refreshed = MarketDataRepository.prepareProviderSnapshot(candles(), MarketTimeframe.M5, now + 1L)
+        assertEquals(SpotOhlcConsistencyStatus.CONSISTENT, check(quote(), refreshed.candles).status)
+    }
+
+    @Test fun invalidTimestampOrPriceCannotPassEvenWithFreshFlag() {
+        for (stamp in listOf("invalid", Instant.ofEpochSecond(now + 1).toString(),
+            Instant.ofEpochSecond(now - 91).toString())) {
+            assertEquals(SpotOhlcConsistencyStatus.UNVERIFIED, check(quote().copy(asOf = stamp)).status)
+        }
+        assertEquals(SpotOhlcConsistencyStatus.UNVERIFIED, check(quote(Double.NaN)).status)
+        assertEquals(SpotOhlcConsistencyStatus.UNVERIFIED, check(quote().copy(providerStatus = "delayed")).status)
+    }
+
+    @Test fun gapOrConflictingDuplicateCannotReportAligned() {
+        val bars = candles()
+        assertEquals(SpotOhlcConsistencyStatus.UNVERIFIED, check(quote(), bars.filterIndexed { i, _ -> i != 28 }).status)
+        assertEquals(SpotOhlcConsistencyStatus.UNVERIFIED, check(quote(), bars + bars.last().copy(close = 2000.31)).status)
+    }
+
+    @Test fun sessionReopenRequiresAnOpenSessionBar() {
+        val reopen = Instant.parse("2026-12-14T22:00:00Z").epochSecond
+        val spot = quote().copy(asOf = Instant.ofEpochSecond(reopen).toString(), fetchedAtEpochSeconds = reopen)
+        assertEquals(SpotOhlcConsistencyStatus.UNVERIFIED, check(spot, candles(reopen - 300), reopen).status)
+    }
+
+    @Test fun recoveryAcceleratesOnlyDuringOpenSession() {
+        val divergent = check(quote(2020.0))
+        val open = MarketSessionPolicy.assess(now)
+        val weekend = MarketSessionPolicy.assess(Instant.parse("2026-12-12T10:00:00Z").epochSecond)
+        assertEquals(60_000L, MarketFeedRecoveryPolicy.comparisonIntervalMillis(300_000L, open, divergent))
+        assertEquals(900_000L, MarketFeedRecoveryPolicy.comparisonIntervalMillis(900_000L, weekend, divergent))
+        assertEquals(300_000L, MarketFeedRecoveryPolicy.comparisonIntervalMillis(300_000L, open, check(quote())))
+    }
+
+    @Test(expected = java.io.IOException::class)
+    fun responseTimeCannotSubstituteForMissingPriceTimestamp() {
+        val response = org.json.JSONObject().put("spot_usd_oz", 2000.0)
+            .put("updated_at", Instant.ofEpochSecond(now).toString())
+            .put("data_state", org.json.JSONObject().put("status", "fresh"))
+        MarketDataRepository.parseSpotQuote(response, Instant.ofEpochSecond(now))
+    }
+
+    @Test fun staleProviderAgeOverridesRecentPriceTime() {
+        val response = org.json.JSONObject().put("spot_usd_oz", 2000.0)
+            .put("price_as_of", Instant.ofEpochSecond(now).toString())
+            .put("data_state", org.json.JSONObject().put("status", "fresh").put("age_seconds", 100))
+        val parsed = MarketDataRepository.parseSpotQuote(response, Instant.ofEpochSecond(now))
+        assertTrue(!parsed.isFreshAt(now))
+        assertTrue(!quote().isFreshAt(now - 1))
+    }
 }

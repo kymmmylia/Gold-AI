@@ -21,7 +21,8 @@ internal data class SpotQuote(
         ageSeconds?.plus((nowEpochSeconds - fetchedAtEpochSeconds).coerceAtLeast(0L))
 
     fun isFreshAt(nowEpochSeconds: Long): Boolean =
-        isFresh && ageAt(nowEpochSeconds)?.let { it <= 90L } == true
+        isFresh && nowEpochSeconds >= fetchedAtEpochSeconds &&
+            ageAt(nowEpochSeconds)?.let { it in 0L..90L } == true
 }
 
 internal data class PriceCandle(
@@ -93,6 +94,10 @@ internal object MarketDataRepository {
 
     private fun fetchSpotQuoteFromProvider(): SpotQuote {
         val json = getJson("/api/v1/spot?compact=1", "spot")
+        return parseSpotQuote(json, Instant.now())
+    }
+
+    internal fun parseSpotQuote(json: JSONObject, now: Instant): SpotQuote {
         val price = json.optDouble("spot_usd_oz", Double.NaN)
         if (!price.isFinite() || price <= 0.0) {
             throw IOException("The market-data provider returned an invalid gold price.")
@@ -106,17 +111,15 @@ internal object MarketDataRepository {
 
         val asOf = firstNonBlank(
             json.optString("price_as_of", ""),
-            dataState.optString("as_of", ""),
-            json.optString("updated_at", "")
+            dataState.optString("as_of", "")
         )
         if (asOf.isBlank()) {
             throw IOException("The provider response has no price timestamp.")
         }
 
-        val now = Instant.now()
         val parsedAsOf = runCatching { Instant.parse(asOf) }.getOrNull()
             ?: throw IOException("The gold-price timestamp could not be verified.")
-        if (parsedAsOf.isAfter(now.plusSeconds(120L))) {
+        if (parsedAsOf.isAfter(now)) {
             throw IOException("The gold-price timestamp is unexpectedly in the future.")
         }
         val providerAge = dataState.optLong("age_seconds", -1L).takeIf { it >= 0L }
@@ -124,6 +127,9 @@ internal object MarketDataRepository {
         val age = listOfNotNull(providerAge, localAge).maxOrNull()
         val generatedAt = json.optString("updated_at", "")
         val parsedGeneratedAt = runCatching { Instant.parse(generatedAt) }.getOrNull()
+        if (generatedAt.isNotBlank() && parsedGeneratedAt == null) {
+            throw IOException("Invalid response timestamp.")
+        }
         if (parsedGeneratedAt != null && parsedGeneratedAt.isAfter(now.plusSeconds(120L))) {
             throw IOException("The market-data response timestamp is unexpectedly in the future.")
         }
@@ -175,6 +181,8 @@ internal object MarketDataRepository {
             MarketTimeframe.H4 -> ChartRequest("1h", "3mo")
             MarketTimeframe.D1 -> ChartRequest("1d", "1y")
         }
+        // Never certify a partial response when a request straddles a bar boundary.
+        val requestedAt = Instant.now().epochSecond
         val json = getJson(
             "/api/v1/chart?symbol=xau&range=${request.range}&interval=${request.interval}",
             "candles:${timeframe.code}"
@@ -198,7 +206,7 @@ internal object MarketDataRepository {
             }
         }
 
-        val snapshot = prepareProviderSnapshot(rawCandles, timeframe)
+        val snapshot = prepareProviderSnapshot(rawCandles, timeframe, minOf(requestedAt, Instant.now().epochSecond))
         return requireUsableProviderSnapshot(snapshot, timeframe.code)
     }
 
@@ -245,10 +253,22 @@ internal object MarketDataRepository {
                 sourceCloseJumpBaselineSamples = sourceSnapshot.quality.closeJumpBaselineSamples
             ))
         } else sourceSnapshot
-        val retained = snapshot.candles.takeLast(1_500)
+        // An in-progress value cannot become a verified close by sitting in memory.
+        // Keep raw counts and anomaly evidence, but require a refetch after close.
+        val completed = snapshot.candles.filter { it.timestampSeconds <= nowEpochSeconds - timeframe.intervalSeconds }
+        val retained = completed.takeLast(1_500)
+        val excluded = snapshot.candles.size - completed.size
+        val last = retained.lastOrNull()?.timestampSeconds
         return snapshot.copy(
             candles = retained,
-            quality = snapshot.quality.copy(analysisCandles = retained.size)
+            quality = snapshot.quality.copy(
+                analysisCandles = retained.size,
+                lastCandleTimestampSeconds = last,
+                lastCandleAgeSeconds = last?.let { nowEpochSeconds - it },
+                hasMinimumHistory = retained.size >= QuantDataPipeline.MINIMUM_HISTORY_CANDLES,
+                warnings = if (excluded == 0) snapshot.quality.warnings else
+                    snapshot.quality.warnings + "Excluded $excluded unfinished bar(s) pending a post-close refresh."
+            )
         )
     }
 
