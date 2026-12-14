@@ -4,11 +4,23 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Version: `0.11.8` (versionCode 47) — Stage 4.23 Advanced Multi-Timeframe Signal Validation
+- Version: `0.12.5` (versionCode 54) — Stage 4.29 Persistent Signal & Outcome Tracking
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
-## Current candidate — Stage 4.23 Advanced Multi-Timeframe Signal Validation (v0.11.8, Build 47)
+## Current candidate — Stage 4.29 Persistent Signal & Outcome Tracking (v0.12.5, Build 54)
+
+- Automatically records only fresh, qualified BUY/SELL decisions from Gold AI's existing M5 signal engine. WAIT, stale, conflicting or structurally invalid decisions are not captured.
+- Each M5 decision candle can create at most one record, preventing repeated refreshes or a same-candle direction flip from inflating the history.
+- Signal history is persisted locally in a dedicated store, separate from the user's manually created Trade Journal. Existing journal records, backup format and manual Mark Win / Mark Loss workflow remain unchanged.
+- Outcomes are evaluated only from subsequent completed M5 public-reference candles, using the existing conservative historical outcome resolver and a 12-bar observation horizon.
+- Outcomes are labelled WIN, LOSS, EXPIRED, AMBIGUOUS or DATA_GAP. Same-candle stop/target touches, conflicting duplicates, flagged anomalies and short missing intervals are excluded from win/loss counts.
+- A descriptive hit rate is withheld until at least 30 resolved WIN/LOSS records exist. This is historical reference-candle analysis, not a win probability, broker fill, executed trade or forecast.
+- The optional Stage 4.28 background monitor also updates pending outcomes when the user has opted in and fresh, consistent market evidence is available. Android may defer scheduled checks; continuous monitoring is not guaranteed.
+- Retains analysis/paper-research only. No broker order execution, no changes to signal scoring thresholds, no Gold Quant AI imports, and no claim of equivalence to the missing separate 28-feature model.
+- Version 0.12.5 / versionCode 54. CI regression, signed release, in-place Build 53 → Build 54 upgrade and emulator smoke verification are pending.
+
+## Historical baseline — Stage 4.23 Advanced Multi-Timeframe Signal Validation (v0.11.8, Build 47)
 
 - Adds an explicit five-timeframe hierarchy: H4/H1 macro context, M30/M15 confirmation, and M5 setup; M1 remains optional and cannot repair or overrule a core conflict.
 - Requires both H4 and H1 to share the same directional macro bias, both M30 and M15 to confirm that bias, and the M5 setup direction to agree before the hierarchy can publish an actionable BUY/SELL bias.
