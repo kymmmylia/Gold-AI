@@ -1,5 +1,5 @@
 # Gold AI Android upgrades
-Work on gold-ai-upgrades only. Base df69c0f11bc62bdbdb7c26047eec69cdec467881 (signed premium Build 47).
+Base integration branch: `gold-ai-upgrades`. Work on the current approved Gold AI feature branch / PR; do not commit directly to the base branch unless explicitly approved. Current candidate branch at last check: `stage-4.29-persistent-signal-outcome-tracking` (PR #32, draft/open).
 ## Stage 4.23 • 0.11.9 Build 48
 Implemented separate scroll state on tab changes, immediate interval isolation, coalesced concurrent refreshes, grouped chart fetches, cached display calculations and frame-aware startup. Actions 49182574231 at 6ad8110 passed build, regression, signing/package verification and API 34 upgrade smoke from Build 47. Includes Stage 4.23 advanced MTF validation from e74fa4c, preserving the premium design from df69c0f. No additional change to trading rules. Real phone and extended performance checks remain open for Stage 5.
 ## Stage 4.24 • 0.12.0 Build 49
@@ -28,3 +28,25 @@ Candidate: v0.12.5 / versionCode 54. CI run [49220148047](https://github.com/kym
 
 ## Next
 4.30–4.33, Stage 5 audit and Stage 6 release. Keep com.goldai.mobile analysis only. Original 28-feature model equivalence remains unverified.
+
+
+## Living documentation and account-continuity contract — mandatory for every stage
+
+The canonical handover files are:
+- `docs/UPGRADE_PROGRESS.md` — chronological implementation/build evidence.
+- `docs/STAGE_CHECKLIST.md` — current stage status, completed work, next roadmap, test and deployment checklist.
+- `docs/GPT_HANDOVER.md` — project identity, strict constraints, current state, build/test commands, known risks and copy/paste prompt for a new GPT account.
+
+At the start of every stage, read all three files plus README and the relevant stage audit. Mark the stage IN PROGRESS in STAGE_CHECKLIST before code changes.
+
+Before marking any stage COMPLETE, update all three files in the same feature branch/PR, update README's current candidate, and update relevant stage audit/QA notes. Record exact scope, user decisions, version/versionCode/build, commit SHA, CI run links, test totals, signed build/package/certificate/zipalign/checksum evidence, emulator and physical-device acceptance separately, failures, unresolved items, next stage and real artifact links. Never invent results or mark a failed/pending check complete.
+
+For every new signed APK, regenerate a fresh Word (.docx) checklist from the latest Markdown documents and a full-source ZIP. The All-in-One ZIP must include the signed release APK, debug APK if available, full-source ZIP, BUILD-INFO, SHA256SUMS, latest Word checklist, latest STAGE_CHECKLIST.md, latest GPT_HANDOVER.md and relevant stage audit/release notes. Recalculate and verify all checksums after packaging and run a ZIP integrity test. Commit canonical Markdown documents to GitHub and provide actual downloadable APK, All-in-One ZIP and Word checklist links. If any packaging/document generation step is unavailable, record a concrete blocker and do not claim delivery complete.
+
+New GPT accounts must read README, UPGRADE_PROGRESS, STAGE_CHECKLIST and GPT_HANDOVER first, then verify live branch/PR/CI. Never rely only on ChatGPT Memory or this account's conversation history.
+
+## Latest post-sync CI note
+
+Run [49221538920](https://github.com/kymmmylia/Gold-AI/actions/runs/49221538920) completed with build, background-monitor and navigation checks passing, but chart smoke failed during ADB screenshot capture / emulator connection closure. Treat as an emulator transport failure pending isolated chart rerun; do not call this run fully green. The prior full green run [49220148047](https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047) passed all three emulator suites. Physical-device acceptance remains pending.
+
+Current PR at last check: [#32](https://github.com/kymmmylia/Gold-AI/pull/32), draft/open. Verify current state before any merge or release.
