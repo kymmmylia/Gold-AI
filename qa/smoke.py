@@ -172,6 +172,9 @@ try:
   assert any(x=='Stop monitoring' for x,b in fields)
   assert any('Notifications allowed' in x for x,b in fields)
   assert any('Last scheduled check' in x and 'None yet' not in x for x,b in fields)
+  if not any(x=='Show history' for x,b in fields):
+   sh('input','swipe',540,1530,540,950,650)
+   fields=capture('monitorHistoryButton')
   if any(x=='Show history' for x,b in fields):
    tap('Show history')
    fields=capture('monitorHistory')
@@ -179,6 +182,7 @@ try:
     sh('input','swipe',540,1480,540,995,550)
     fields=capture('monitorRecords')
    assert sum('No validated internet' in x for x,b in fields)==1
+   assert sum('Internet restored' in x for x,b in fields)==1
    if not any(x=='Stop monitoring' for x,b in fields):
     sh('input','swipe',540,800,540,1650,550)
     fields=capture('monitorBack')
