@@ -1,6 +1,7 @@
 # Gold AI — Stage 4.23 Advanced Multi-Timeframe Signal Validation
 
-Candidate: v0.11.8 / versionCode 47  
+Stage 4.23 baseline: v0.11.8 / versionCode 47
+Update-compatible candidate: v0.11.9 / versionCode 48  
 Base candidate: v0.11.7 / versionCode 46  
 Package: com.goldai.mobile  
 Branch: stage-ui-premium-redesign (existing open UI PR updated in place)
@@ -76,7 +77,7 @@ Conflict evidence is authoritative only when all five core timeframes are recent
 - On-device review covers all six screens and MTF alignment/WAIT behaviour.
 
 
-## Build verification — 14 December 2026
+## Build 47 verification — 14 December 2026
 
 - GitHub Actions run 449 completed successfully.
 - Full `testDebugUnitTest` regression suite passed.
@@ -89,3 +90,19 @@ Conflict evidence is authoritative only when all five core timeframes are recent
 - Release APK, full-source ZIP and All-in-One ZIP artifacts were generated. The All-in-One ZIP and full-source ZIP passed archive-integrity checks; the All-in-One internal SHA-256 manifest passed verification.
 - The standalone APK was confirmed byte-identical to the APK inside the All-in-One package.
 - Physical-device installation and review remain pending; CI verification does not substitute for on-device acceptance.
+
+
+## Forward-update compatibility baseline — Build 48
+
+- Installed baseline: Gold AI Build 47, versionName 0.11.8.
+- Update candidate: Gold AI Build 48, versionName 0.11.9.
+- Application ID and namespace remain \`com.goldai.mobile\`.
+- Release signing certificate remains SHA-256 \`66405300e8ec94efef82718087d2f2534affb79e8bccbb2521710ee49863099f\`, matching Build 47.
+- \`versionCode\` is increased to 48. CI rejects any release candidate whose versionCode is not greater than 47.
+- CI requires the persistent release keystore/password. It cannot silently publish a debug-only build as an update.
+- CI verifies package ID, version name/code, APK signature, signing-certificate SHA-256 and ZIP alignment before publishing.
+- The GPT Astra-approved six-screen UI remains the design baseline. No MainActivity/UI layout rewrite is part of this compatibility update.
+- Existing local paper-journal storage remains unchanged: SharedPreferences file \`gold_ai_paper_journal\`, keys \`entries\` and \`entries_recovery_backup\`, with the existing JSON record format.
+- Existing backup/restore format and merge behaviour remain unchanged. No data wipe or destructive migration is introduced.
+- All-in-One ZIP is checked with \`unzip -t\`; the embedded SHA-256 manifest is verified; the standalone APK must be byte-identical to the APK packaged inside the ZIP.
+- Android in-place update compatibility is supported by preserving package ID and signing certificate and increasing versionCode. Actual installation over the user's Build 47 phone app remains the final device-side acceptance test.
