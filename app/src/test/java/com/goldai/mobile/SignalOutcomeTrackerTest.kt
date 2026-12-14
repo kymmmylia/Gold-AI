@@ -92,7 +92,7 @@ class SignalOutcomeTrackerTest {
 
         val sellLoss = SignalOutcomePolicy.resolve(
             sellRecord, listOf(candle(decisionTime + 300L, open = 2_011.0, high = 2_012.0, low = 1_995.0)),
-            quality(decisionTime + 300L, decisionTime), decisionTime + 300L
+            quality(decisionTime + 600L, decisionTime + 300L), decisionTime + 600L
         )
         assertEquals(TrackedSignalOutcome.LOSS, sellLoss.outcome)
     }
@@ -102,8 +102,8 @@ class SignalOutcomeTrackerTest {
         val result = SignalOutcomePolicy.resolve(
             record(),
             listOf(candle(decisionTime + 300L, high = 2_021.0, low = 1_989.0)),
-            quality(decisionTime + 300L, decisionTime),
-            decisionTime + 300L
+            quality(decisionTime + 600L, decisionTime + 300L),
+            decisionTime + 600L
         )
         assertEquals(TrackedSignalOutcome.AMBIGUOUS, result.outcome)
     }
