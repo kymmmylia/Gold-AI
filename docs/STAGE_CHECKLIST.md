@@ -168,3 +168,12 @@ The Android CI workflow now generates a fresh Word handover from README, UPGRADE
 - [ ] Verify fail-closed WAIT behavior; do not modify signal score weights or thresholds.
 - [ ] Run full regression, debug/release builds, package/signature/zipalign, in-place upgrade and all three emulator suites.
 - [ ] Generate the fresh Word handover, source ZIP and All-in-One ZIP with current docs and checksums after successful Build 55.
+
+## Stage 4.30 — post-close test correction
+
+- [x] Identified the single initial CI failure: post-close test used M5 candle open `now - 360`, off the 300-second boundary.
+- [x] Corrected test fixture in commit `6eadc7e98a310de1458d548c3dca16dd5ad75da5` to use aligned `now - 300` and a fresh post-close quote at `now + 5`.
+- [ ] Verify the full 330+ test regression passes in the fresh push and PR CI runs.
+- [ ] Complete signed Build 55, package/signature/zipalign, Build 54-to-55 install-over and all three emulator suites.
+- [ ] Generate and verify current Word handover, source ZIP and All-in-One ZIP after successful CI.
+- [ ] Keep Stage 4.29 actual-phone acceptance as a separate pending release task.

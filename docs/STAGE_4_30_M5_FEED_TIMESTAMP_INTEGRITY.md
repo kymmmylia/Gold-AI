@@ -36,4 +36,4 @@ Ensure a directional Gold AI signal is never validated using a public spot quote
 
 ## Status
 
-IN PROGRESS. Implementation commit and CI evidence are pending. Stage 4.29 remains the parent candidate; its latest fully green CI is run 49229673054. Physical-device acceptance for Build 54 remains pending.
+IN PROGRESS. The first push/PR CI runs (49232011856 and 49231986619) found one failed post-close test out of 330. Root cause was an invalid test fixture using an M5 candle open at `now - 360`, which is off the 300-second boundary. Production code correctly rejected it. Test fixture corrected in commit `6eadc7e98a310de1458d548c3dca16dd5ad75da5` to use an aligned M5 open (`now - 300`) and a fresh quote five seconds after the close. Full CI rerun is required. No production safeguards, 30-second skew or 90-second freshness threshold were weakened. Stage 4.29 remains the parent candidate; CI [49229673054](https://github.com/kymmmylia/Gold-AI/actions/runs/49229673054) passed. Physical-device acceptance for Build 54 remains pending.

@@ -77,3 +77,10 @@ Current PR at last check: [#32](https://github.com/kymmmylia/Gold-AI/pull/32), d
 - Preserve the existing 90-second spot freshness gate, BUY/SELL/WAIT scoring weights and thresholds, MTF hierarchy, risk/news/anomaly/gap checks, journal/tracker storage, package ID and release signing identity.
 - Tests and full CI verification are pending. Do not mark Stage 4.30 complete or deliver Build 55 until regression, signed build, signature/zipalign and all emulator suites pass.
 - Stage 4.29 latest fully green CI: [49229673054](https://github.com/kymmmylia/Gold-AI/actions/runs/49229673054). Its physical-device acceptance remains pending.
+
+## 2026-12-14 — Stage 4.30 post-close test fixture corrected
+
+- Initial Stage 4.30 push run [49232011856](https://github.com/kymmmylia/Gold-AI/actions/runs/49232011856) and PR run [49231986619](https://github.com/kymmmylia/Gold-AI/actions/runs/49231986619) each ran 330 unit tests and failed only `SpotOhlcConsistencyPolicyTest.postCloseSpotQuoteCanBeComparedWithTheCompletedM5Close` at line 202.
+- Root cause: the test used `lastTimestamp = now - 360`, which is not aligned to the 300-second M5 epoch boundary. The new Stage 4.30 integrity rule correctly rejected the fixture. This was a test setup defect, not evidence that the production check should be relaxed.
+- Test correction commit `6eadc7e98a310de1458d548c3dca16dd5ad75da5` now uses an aligned M5 open at `now - 300`, a quote timestamp five seconds after the close, and explicit assertions for the close and quote timestamps.
+- No production code, 30-second pre-close skew limit, 90-second freshness limit, BUY/SELL thresholds or scoring weights were changed by this correction. Full regression and CI rerun are required.
