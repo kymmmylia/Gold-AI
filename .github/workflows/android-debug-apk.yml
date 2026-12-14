@@ -81,7 +81,7 @@ jobs:
           grep -Fi "Signer #1 certificate SHA-256 digest: 66405300e8ec94efef82718087d2f2534affb79e8bccbb2521710ee49863099f" signer.txt
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          printf '%s\n' "$BADGING" | grep -F "package: name='com.goldai.mobile' versionCode='54' versionName='0.12.5'"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.goldai.mobile' versionCode='55' versionName='0.12.6'"
 
       - name: Upload debug APK (testing only)
         uses: actions/upload-artifact@v4
@@ -193,7 +193,7 @@ jobs:
           github-token: ${{ github.token }}
           path: install
       - run: |
-          echo "f541564e1b79d9eb79d82cc52f5dad0cbbddde24bf2948c322603467854b2a94  $(find baseline -name '*.apk')" | sha256sum -c -
+          echo "bb1dd5786533b1aa3328dd84ddedb1f5a5935d90e38a18bd7cdc08b0dda24a9d  $(find baseline -name '*.apk')" | sha256sum -c -
           sudo setfacl -m u:$USER:rw /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
