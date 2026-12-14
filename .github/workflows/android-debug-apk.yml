@@ -69,7 +69,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Gold-AI-Biquote-XAUUSD-probe
-          run-id: 49275158979
+          run-id: 49278281583
           github-token: ${{ github.token }}
           path: results
       - name: Check exact previously verified APK bytes

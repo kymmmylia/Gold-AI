@@ -1,7 +1,7 @@
 # GOLD AI — LIVING STAGE CHECKLIST
 
 Last updated: 14 December 2026
-Current candidate: v0.12.6 / versionCode 55 / Build 55 (CI 49265128744 green; live-feed acceptance failed)
+Current candidate: v0.12.6 / versionCode 55 / Build 55 (Android CI 49269483466 green; evidence-only QA 49278281583 passed; XAUS live-feed acceptance still failed)
 Current stage: 4.30 — M5 Feed Timestamp Integrity (PARTIAL)
 Package: `com.goldai.mobile`
 Repository: https://github.com/kymmmylia/Gold-AI
@@ -17,7 +17,8 @@ Repository: https://github.com/kymmmylia/Gold-AI
 - [ ] PR #32 final review and merge decision; it was open/draft at last check. Do not merge without user approval.
 - [ ] Stage 4.29 closeout after remaining evidence is reviewed.
 
-Latest Stage 4.30 fully green CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49241728231
+Latest Stage 4.30 signed Android CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49269483466
+Latest Stage 4.30 evidence-only feed QA: https://github.com/kymmmylia/Gold-AI/actions/runs/49278281583
 Latest Stage 4.29 fully green CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49229673054
 Previous fully green CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047
 Previous post-sync CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49221538920
@@ -262,3 +263,16 @@ The Android CI workflow now generates a fresh Word handover from README, UPGRADE
 - [ ] Establish exact-time broker comparison and classify M30/H1/H4/D1 gaps. Validate H1-derived H4 separately.
 - [ ] XAUS live acceptance still fails. Keep WAIT and retain existing provider pending explicit approval.
 - [ ] Build 54 and 55 phone tests. No 4.31 yet.
+
+
+## Stage 4.30 • 14 December 2026 • Evidence-only run 49278281583 • PARTIAL
+
+- [x] 18 Python feed-QA unit tests passed; independent M5 probe and Biquote rollover probe completed; evidence artifact 16747471784 uploaded.
+- [x] Biquote M5 rollover: latest closed bar advanced exactly 300 seconds; prior forming bar became latest closed; both samples had 100 closed bars, one forming bar and no off-grid/duplicate/malformed/invalid OHLC or recent-30 gaps.
+- [x] Biquote H1-to-H4 diagnostic: 21 shared complete buckets matched direct H4 OHLC exactly; five direct-H4-only 20:00 UTC buckets remain excluded by the strict complete-H1 rule.
+- [x] Exact interval gap endpoints and ScoreCM daily-break overlap context captured. Do not infer that every gap is an expected session closure.
+- [ ] XAUS production M5 acceptance: 906 rows, one off-grid final timestamp at 11:32:21 UTC (141-second offset), four non-300-second adjacent steps; updated_at absent. Keep WAIT.
+- [ ] Confirm XAUS timestamp semantics and obtain repeated aligned live M5 samples.
+- [ ] Review the one-hour difference between the app's approximate session window and ScoreCM's published winter XAUUSD schedule; do not change session policy without the production provider's schedule.
+- [ ] Repeat at a documented session transition and obtain synchronized Market4You bid/ask evidence if available.
+- [ ] Physical Build 54 and Build 55 phone acceptance remain separate pending checks. No Stage 4.31.
