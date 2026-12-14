@@ -29,20 +29,41 @@ def launch():
 def capture(tag):
  ensure_device()
  time.sleep(1.1)
- if suite != 'monitor': (d/(tag+'.png')).write_bytes(sp.check_output(['adb','exec-out','screencap','-p'],timeout=20))
- for i in range(3):
+ if suite != 'monitor':
+  screenshot_saved=False
+  for attempt in range(2):
+   try:
+    ensure_device()
+    result=sp.run(['adb','exec-out','screencap','-p'],capture_output=True,timeout=15)
+    if result.returncode!=0: raise RuntimeError(result.stderr.decode(errors='replace') or 'ADB screencap returned a non-zero exit code')
+    if not result.stdout.startswith(b'\\x89PNG\\r\\n\\x1a\\n'): raise RuntimeError('ADB screencap did not return a valid PNG')
+    (d/(tag+'.png')).write_bytes(result.stdout)
+    screenshot_saved=True
+    break
+   except Exception as error:
+    print('Screenshot capture retry',attempt+1,repr(error),flush=True)
+    if attempt==0:
+     try: ensure_device()
+     except Exception as recovery_error: print('Screenshot device recovery',repr(recovery_error),flush=True)
+     time.sleep(2)
+  if not screenshot_saved:
+   print('Screenshot skipped after ADB instability; UI-tree assertions will continue.',flush=True)
+ for i in range(4):
   try:
+   ensure_device()
    sh('uiautomator','dump','/sdcard/view.xml')
    data=sh('cat','/sdcard/view.xml')
    root=ET.fromstring(data)
    break
-  except Exception:
-   time.sleep(1)
- else: raise RuntimeError('UI tree unavailable')
+  except Exception as error:
+   print('UI-tree capture retry',i+1,repr(error),flush=True)
+   time.sleep(2)
+ else: raise RuntimeError('UI tree unavailable after ADB recovery attempts')
  (d/(tag+'.xml')).write_text(data)
- fields=[(n.get('text') or n.get('content-desc'),list(map(int,re.findall(r'\d+',n.get('bounds'))))) for n in root.iter('node')]
+ fields=[(n.get('text') or n.get('content-desc'),list(map(int,re.findall(r'\\d+',n.get('bounds'))))) for n in root.iter('node')]
  print(tag,[x for x,b in fields if x][:34],flush=True)
  return fields
+
 def tap(name,last=False):
  ensure_device()
  rows=[b for x,b in fields if x==name]
