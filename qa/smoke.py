@@ -49,8 +49,17 @@ def tap(name,last=False):
  x,y,r,s=rows[-1 if last else 0]
  sh('input','tap',(x+r)//2,(y+s)//2)
 def swipe():
- ensure_device()
- sh('input','swipe',550,1450,550,1050,470)
+ last_error=None
+ for attempt in range(3):
+  try:
+   ensure_device()
+   sh('input','swipe',550,1450,550,1050,470)
+   return
+  except Exception as error:
+   last_error=error
+   print('Swipe retry',attempt+1,repr(error),flush=True)
+   time.sleep(2)
+ raise last_error
 try:
  sh('wm','size','720x1600' if suite=='monitor' else '1080x2340')
  sh('wm','density','290' if suite=='monitor' else '440')
@@ -156,6 +165,22 @@ try:
   tap('Tools')
   fields=capture('monitorOff')
   assert any(x=='Enable monitoring' for x,b in fields)
+  # Scroll through the read-only feed diagnostics so provider-freshness failures
+  # are visible in CI logs instead of being mistaken for a generic NO DATA state.
+  for attempt in range(18):
+   diagnostic_text=[x for x,b in fields if 'Last provider issue:' in x or 'Last issue (recovered):' in x]
+   if diagnostic_text: break
+   swipe()
+   fields=capture('feedDiagnostics'+str(attempt))
+  diagnostic_text=[x for x,b in fields if 'Last provider issue:' in x or 'Last issue (recovered):' in x]
+  print('Feed diagnostic issue details',diagnostic_text,flush=True)
+  print('Feed diagnostic summary',[x for x,b in fields if 'LIVE FEED DIAGNOSTICS' in x or 'RECOVERY HISTORY' in x or 'PROVIDER FAILURES' in x or 'M5' in x],flush=True)
+  for attempt in range(18):
+   if any(x=='Enable monitoring' for x,b in fields): break
+   ensure_device()
+   sh('input','swipe',340,670,340,1450,650)
+   fields=capture('feedDiagnosticsTop'+str(attempt))
+  assert any(x=='Enable monitoring' for x,b in fields), 'Could not return to the background-monitor controls after feed diagnostics.'
   time.sleep(3)
   tap('30 min • Saver')
   fields=capture('saver')
