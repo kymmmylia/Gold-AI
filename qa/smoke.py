@@ -39,7 +39,7 @@ try:
  adb('logcat','-c')
  launch()
  fields=capture('startup')
- assert any('BUILD 48' in x for x,b in fields)
+ assert any('BUILD 49' in x for x,b in fields)
  sh('dumpsys','gfxinfo',pkg,'reset')
  for i,name in enumerate(['Signals','Live Chart','Tools','Stats','News','Outlook']):
   tap(name,i%2==0)
@@ -69,6 +69,15 @@ try:
  launch()
  fields=capture('restart')
  assert any('XAUUSD (GOLD)' in x for x,b in fields)
+ sh('wm','density','540')
+ sh('settings','put','system','font_scale','1.3')
+ time.sleep(2)
+ fields=capture('compact')
+ for name in ['Signals','Live Chart','Tools','Stats','News','Outlook']:
+  assert sum(x==name for x,b in fields)==1, name
+  tap(name)
+  fields=capture('compact-'+name)
+  assert any(expected[name] in x for x,b in fields),name
  assert 'FATAL EXCEPTION' not in adb('logcat','-b','crash','-d')
  assert sh('pidof',pkg).strip()
 finally:

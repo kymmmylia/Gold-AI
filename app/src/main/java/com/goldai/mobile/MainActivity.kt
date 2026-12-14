@@ -37,6 +37,13 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CandlestickChart
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material.icons.outlined.Article
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Build
@@ -738,7 +745,6 @@ private fun GoldAiApp() {
                 quoteFresh = quoteFresh,
                 marketSession = marketSession
             )
-            MainBottomNavigation(selectedTab) { selectedTab = it }
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -844,12 +850,19 @@ private fun GoldAiApp() {
 }
 
 @Composable
+private fun compactDisplay(): Boolean {
+    val config = LocalConfiguration.current
+    return config.screenWidthDp / config.fontScale < 375f || config.screenHeightDp < 500
+}
+
+@Composable
 private fun GoldHeader(
     quote: SpotQuote?,
     isLoading: Boolean,
     quoteFresh: Boolean,
     marketSession: MarketSessionSnapshot
 ) {
+    val compact = compactDisplay()
     val age = quote?.ageAt(Instant.now().epochSecond)
     Box(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Background, Color(0xFF032125), Background)))) {
         Image(painterResource(R.drawable.summit), null,
@@ -857,7 +870,7 @@ private fun GoldHeader(
         Column(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 9.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(R.drawable.shield), "Gold AI", Modifier.size(52.dp))
+            Image(painterResource(R.drawable.shield), "Gold AI", Modifier.size(if (compact) 34.dp else 52.dp))
             Spacer(Modifier.width(6.dp))
             Spacer(Modifier.width(1.dp).height(42.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Gold, Color.Transparent))))
             Spacer(Modifier.width(7.dp))
@@ -865,8 +878,8 @@ private fun GoldHeader(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Text("GOLD AI", color = GoldBright, fontSize = 21.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
-                Text("GOLD TRADING INTELLIGENCE", color = Muted, fontSize = 8.sp, letterSpacing = 0.65.sp)
+                Text("GOLD AI", color = GoldBright, fontSize = if (compact) 16.sp else 21.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
+                if (!compact) Text("GOLD TRADING INTELLIGENCE", color = Muted, fontSize = 8.sp, letterSpacing = 0.65.sp)
                 Text(
                     "v${BuildConfig.VERSION_NAME}  •  BUILD ${BuildConfig.VERSION_CODE}",
                     color = Gold,
@@ -880,7 +893,7 @@ private fun GoldHeader(
                 Text(
                     quote?.let { "$" + price(it.priceUsdPerTroyOunce) } ?: "—",
                     color = White,
-                    fontSize = 17.sp,
+                    fontSize = if (compact) 14.sp else 17.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1
                 )
@@ -916,7 +929,7 @@ private fun MainNavItem(
     onClick: () -> Unit
 ) {
     Surface(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier.selectable(selected = selected, role = Role.Tab, onClick = onClick),
         shape = RoundedCornerShape(13.dp),
         color = if (selected) Color(0xFF005654) else Color.Transparent,
         border = androidx.compose.foundation.BorderStroke(
@@ -931,15 +944,17 @@ private fun MainNavItem(
         ) {
             Icon(
                 imageVector = mainTabIcon(label),
-                contentDescription = label,
+                contentDescription = null,
                 tint = if (selected) Teal else Muted,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(21.dp)
             )
             Text(
                 label,
                 color = if (selected) White else Muted,
-                fontSize = 9.sp,
-                maxLines = 1,
+                fontSize = if (compactDisplay()) 9.sp else 10.sp,
+                textAlign = TextAlign.Center,
+                lineHeight = 12.sp,
+                maxLines = 2,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 overflow = TextOverflow.Ellipsis
             )
@@ -970,7 +985,7 @@ private fun MainBottomNavigation(selectedTab: String, onSelect: (String) -> Unit
 private fun mainTabIcon(label: String): ImageVector = when (label) {
     "Outlook" -> Icons.Outlined.Home
     "Signals" -> Icons.Outlined.ShowChart
-    "Live Chart" -> Icons.Outlined.Timeline
+    "Live Chart" -> Icons.Outlined.CandlestickChart
     "Tools" -> Icons.Outlined.Build
     "Stats" -> Icons.Outlined.BarChart
     else -> Icons.Outlined.Article
@@ -979,7 +994,7 @@ private fun mainTabIcon(label: String): ImageVector = when (label) {
 @Composable
 private fun TabPill(label: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.selectable(selected = selected, role = Role.Tab, onClick = onClick),
         shape = RoundedCornerShape(19.dp),
         color = if (selected) TealDark.copy(alpha = 0.58f) else PanelAlt.copy(alpha = 0.52f),
         border = androidx.compose.foundation.BorderStroke(
@@ -992,7 +1007,7 @@ private fun TabPill(label: String, selected: Boolean, onClick: () -> Unit) {
             color = if (selected) White else Muted,
             fontSize = 10.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 9.dp)
+            maxLines = 1, modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
         )
     }
 }
@@ -1045,11 +1060,11 @@ private fun OutlookScreen(
                     Text("XAUUSD (GOLD)", color = White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                     Text("GOLD / US DOLLAR  •  INDICATIVE SPOT", color = Muted, fontSize = 8.sp, letterSpacing = .5.sp)
                     Text(quote?.let { "$" + price(it.priceUsdPerTroyOunce) } ?: "—",
-                        color = White, fontSize = 32.sp, fontWeight = FontWeight.Black, letterSpacing = (-.8).sp)
+                        color = White, fontSize = if (compactDisplay()) 24.sp else 32.sp, fontWeight = FontWeight.Black, letterSpacing = (-.8).sp)
                     Text(dayChange?.let { percent(it) + String.format(Locale.US, "  (%+.2f)  •  M5", recentDay.last().close - recentDay.first().open) }
                         ?: (quoteError ?: "Waiting for verified candles"),
                         color = if ((dayChange ?: 0.0) >= 0.0) Teal else Red, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text(if (quote == null) "Spot offline" else "Updated ${formatAge(quoteAgeSeconds)} ago", color = if (quoteFresh) Muted else Warning, fontSize = 9.sp)
+                    Text(if (quote == null && quoteError == null) "Awaiting spot quote" else if (quote == null) "Spot offline" else "Updated ${formatAge(quoteAgeSeconds)} ago", color = if (quoteFresh) Muted else Warning, fontSize = 9.sp)
                     Text(marketSession.state.label + if (historicalWindow) "  •  Historical M5" else "", color = Warning, fontSize = 8.sp)
                 }
                 HorizontalDivider(color = Border)
@@ -1320,11 +1335,9 @@ private fun LiveChartScreen(
                         Text("Spot age ${formatAge(quote?.ageAt(clockEpochSeconds))}", color = if (quoteFresh) Teal else Warning, fontSize = 8.sp)
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Timeframes.forEach { code ->
-                        Box(Modifier.weight(1f)) {
-                            TabPill(code, timeframe == code) { onTimeframe(code) }
-                        }
+                        TabPill(code, timeframe == code) { onTimeframe(code) }
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1333,11 +1346,11 @@ private fun LiveChartScreen(
                         Text("FVG / order-block overlays appear only on trusted recent data", color = Muted, fontSize = 8.sp)
                     }
                     StatusTag(candleFreshness.name.replace("_", " "), candleFreshness == CandleFreshness.RECENT)
-                    TextButton(onClick = onRefresh) { Text("↻", color = GoldBright, fontSize = 17.sp) }
+                    TextButton(onClick = onRefresh) { Icon(Icons.Outlined.Refresh, "Refresh chart", tint = GoldBright) }
                 }
                 when {
                     candles.isNotEmpty() -> CandleChart(candles, if (overlaysTrusted) zones.activeZones else emptyList())
-                    isLoading -> ChartPlaceholder("LOADING $timeframe DATA…")
+                    isLoading -> ChartPlaceholder("Loading $timeframe candles…", loading = true)
                     else -> ChartPlaceholder(error ?: "CHART DATA UNAVAILABLE")
                 }
                 if (candles.isNotEmpty() && !overlaysTrusted) {
@@ -1410,9 +1423,10 @@ private fun QualifiedSignalCard(
             .format(Instant.ofEpochSecond(it))
     } ?: "Not available"
     CardSurface {
-        Image(painterResource(R.drawable.bullion), null, Modifier.align(Alignment.TopEnd).fillMaxWidth(.32f).height(109.dp), contentScale = ContentScale.FillBounds)
+        val compact = compactDisplay()
+        if (!compact) Image(painterResource(R.drawable.bullion), null, Modifier.align(Alignment.TopEnd).fillMaxWidth(.32f).height(109.dp), contentScale = ContentScale.FillBounds)
         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth(.77f), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(if (compact) 1f else .77f), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("CURRENT SIGNAL", color = White, fontWeight = FontWeight.Black, fontSize = 13.sp, letterSpacing = 0.5.sp)
                     Text("XAUUSD  •  COMPLETED M5 ANALYSIS", color = Muted, fontSize = 8.sp, letterSpacing = 0.7.sp)
@@ -1426,7 +1440,7 @@ private fun QualifiedSignalCard(
                     displayedDecision != QualifiedSignalSide.WAIT && !isLoading
                 )
             }
-            Row(Modifier.fillMaxWidth(.77f), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(if (compact) 1f else .77f), verticalAlignment = Alignment.CenterVertically) {
                 Surface(
                     color = signalColor.copy(alpha = 0.13f),
                     shape = RoundedCornerShape(16.dp),
@@ -2673,8 +2687,9 @@ private fun AppVersionCard() {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Icon(Icons.Outlined.Settings, null, tint = GoldBright, modifier = Modifier.size(20.dp))
                     Text("GOLD AI APP VERSION", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                    Text("Installed application build details", color = Muted, fontSize = 8.sp)
+                    Text("Installed on this device", color = Muted, fontSize = 11.sp)
                 }
                 StatusTag(BuildConfig.RELEASE_STAGE.uppercase(Locale.US), true)
             }
@@ -3129,7 +3144,7 @@ private fun StatsScreen(entries: List<PaperTrade>) {
     Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Analysis Journal — Stats", color = White, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                Text("Analysis Journal — Stats", color = White, fontSize = if (compactDisplay()) 15.sp else 18.sp, fontWeight = FontWeight.Black)
                 Text("PAPER TRADING  •  ACTUAL LOCAL RECORDS", color = Muted, fontSize = 8.sp, letterSpacing = 0.8.sp)
             }
             StatusTag("PAPER / DEMO", false)
@@ -3316,6 +3331,7 @@ private fun NewsScreen(
     val mediumCount = events.count { it.impact == "Medium" }
     val feedAgeMillis = CalendarFreshnessPolicy.ageMillis(fetchedAtEpochMillis, nowEpochMillis)
     val feedFresh = CalendarFreshnessPolicy.isFresh(fetchedAtEpochMillis, nowEpochMillis)
+    fun eventCount(count: Int) = if (events.isEmpty() && (!feedFresh || error != null || isLoading)) "—" else count.toString()
     val feedAgeLabel = when {
         feedAgeMillis == null -> "Not refreshed yet"
         feedAgeMillis < 60_000L -> "Updated just now"
@@ -3339,9 +3355,9 @@ private fun NewsScreen(
                     StatusTag("CALENDAR ONLY", false)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    MiniMetric("HIGH IMPACT", highCount.toString(), Modifier.weight(1f))
-                    MiniMetric("MEDIUM IMPACT", mediumCount.toString(), Modifier.weight(1f))
-                    MiniMetric("USD EVENTS", events.size.toString(), Modifier.weight(1f))
+                    MiniMetric("HIGH IMPACT", eventCount(highCount), Modifier.weight(1f))
+                    MiniMetric("MEDIUM IMPACT", eventCount(mediumCount), Modifier.weight(1f))
+                    MiniMetric("USD EVENTS", eventCount(events.size), Modifier.weight(1f))
                 }
                 Row(Modifier.fillMaxWidth().height(8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (highCount > 0) Box(Modifier.weight(highCount.toFloat()).fillMaxSize().background(Red, RoundedCornerShape(8.dp)))
@@ -3371,9 +3387,9 @@ private fun NewsScreen(
         }
         SectionHeading("Upcoming USD Events", "${events.size} events in the current verified feed")
         when {
-            isLoading && events.isEmpty() -> EmptyState("Loading calendar", "Fetching this week's USD economic events.")
-            events.isEmpty() && feedFresh && error == null -> EmptyState("No relevant scheduled events", "The verified weekly response contains no USD high- or medium-impact events in the supported time window.")
-            events.isEmpty() -> EmptyState("Calendar unavailable", error ?: "No verified events are available. Refresh to try again.")
+            isLoading && events.isEmpty() -> EmptyState("Loading calendar", "Fetching this week's USD economic events.", loading = true)
+            events.isEmpty() && feedFresh && error == null -> EmptyState("No relevant scheduled events", "The verified weekly response contains no USD high- or medium-impact events in the supported time window.", icon = Icons.Outlined.CalendarToday)
+            events.isEmpty() -> EmptyState("Calendar unavailable", error ?: "No verified events are available. Refresh to try again.", icon = Icons.Outlined.CalendarToday)
             else -> events.forEach { event -> CalendarEventCard(event) }
         }
         Text("Source: public Forex Factory weekly JSON feed via Fair Economy. Times use your phone's local timezone. Confirm important releases with the official issuer; schedules can change.", color = Muted, fontSize = 8.sp)
@@ -3522,22 +3538,23 @@ private fun SectionHeading(title: String, subtitle: String) {
         ) {}
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, color = White, fontSize = 17.sp, fontWeight = FontWeight.Black, letterSpacing = 0.05.sp)
-            Text(subtitle, color = Muted, fontSize = 8.sp, letterSpacing = 0.35.sp)
+            Text(subtitle, color = Muted, fontSize = 11.sp, letterSpacing = 0.2.sp)
         }
     }
 }
 
 @Composable
-private fun EmptyState(title: String, body: String) {
+private fun EmptyState(title: String, body: String, loading: Boolean = false, icon: ImageVector = Icons.Outlined.History) {
     CardSurface {
         Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Surface(modifier = Modifier.size(48.dp), color = GoldPanel, shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Gold.copy(alpha = 0.65f))) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Outlined.Article, contentDescription = null, tint = GoldBright, modifier = Modifier.size(25.dp))
+                    if (loading) CircularProgressIndicator(Modifier.size(24.dp), color = Teal, strokeWidth = 2.dp)
+                    else Icon(icon, contentDescription = null, tint = GoldBright, modifier = Modifier.size(25.dp))
                 }
             }
             Text(title, color = White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            Text(body, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+            Text(body, color = Muted, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center)
         }
     }
 }
@@ -3563,12 +3580,16 @@ private fun GoldButton(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ChartPlaceholder(message: String) {
+private fun ChartPlaceholder(message: String, loading: Boolean = false) {
     Box(
         Modifier.fillMaxWidth().height(210.dp).background(PanelAlt, RoundedCornerShape(12.dp)),
         contentAlignment = Alignment.Center
     ) {
-        Text(message, color = Muted, fontSize = 9.sp)
+        Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (loading) CircularProgressIndicator(Modifier.size(26.dp), color = Teal, strokeWidth = 2.dp)
+            else Icon(Icons.Outlined.CandlestickChart, null, tint = GoldBright)
+            Text(message, color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
+        }
     }
 }
 
