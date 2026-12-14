@@ -520,3 +520,8 @@ Build 55 now rejects fractional chart timestamps before conversion. Run 49262096
 ## Stage 4.30 PARTIAL • 14 December 2026
 
 [Build 55](https://github.com/kymmmylia/Gold-AI/actions/runs/49285889107/artifacts/16751068151) passed 345 Kotlin tests and all three emulator suites after a monitor rerun. [Feed QA](https://github.com/kymmmylia/Gold-AI/actions/runs/49289331748) passed 29 tests. XAUS reported zero age while its last timestamps were 611–670 seconds old. Keep WAIT. No provider change. See the [audit](docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md), [checklist](docs/STAGE_CHECKLIST.md), [progress](docs/UPGRADE_PROGRESS.md) and [handover](docs/GPT_HANDOVER.md).
+
+
+### Stage 4.30 • HTTP timing evidence • 14 December 2026
+
+[QA run 49291159679](https://github.com/kymmmylia/Gold-AI/actions/runs/49291159679) passed 35 tests. All nine XAUS M1/M5/M15 chart responses ended off-grid, with final points 613–710 seconds old despite HTTP Age of 7–59 seconds. [Stage 4.30 remains PARTIAL](docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md). Build 55 remains a signed QA candidate. No Android provider change.

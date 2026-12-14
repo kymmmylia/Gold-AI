@@ -285,3 +285,11 @@ The Android CI workflow now generates a fresh Word handover from README, UPGRADE
 - [x] Identify the 4 December H4 endpoint within a missing D1 window. No synthetic repair.
 - [ ] Establish production timestamp semantics and fresh aligned M5 samples. Verify session-transition behavior and D1 provenance. Obtain synchronized broker evidence if available.
 - [ ] Separate phone acceptance for Builds 54 and 55. No Stage 4.31 or provider change.
+
+
+## Stage 4.30 • 14 December 2026 • HTTP timing • PARTIAL
+
+- [x] [Run 49291159679](https://github.com/kymmmylia/Gold-AI/actions/runs/49291159679) passed 35 QA tests. Recorded HTTP Date/Age and independent chart receipt timestamps for nine responses.
+- [x] Reproduced the age discrepancy on M1, M5 and M15 and another Biquote rollover.
+- [ ] All nine XAUS final points failed grid alignment. Confirm documented semantics and repeat across a relevant transition.
+- [ ] Verify D1 provenance, synchronized broker evidence and separate phone checks. Keep WAIT and hold Stage 4.31.

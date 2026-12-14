@@ -251,3 +251,22 @@ Original inner file SHA-256 from 49285889107. Refreshed documentation changes Wo
 0a093a82bc672cf134ee6d1216517af401ec007c0958e23607b1c3d1e1eea06f  delivery/Gold-AI-v0.12.6-Build-55-Full-Source.zip
 5dbb99db06bee41fe6f8d58490afef61000b442b2e83566ad8a89cf9e33c200e  Gold-AI-v0.12.6-Build-55-ALL-IN-ONE.zip
 ```
+
+
+## 14 December 2026 • HTTP timing versus chart timestamps • PARTIAL
+
+[Evidence run 49291159679](https://github.com/kymmmylia/Gold-AI/actions/runs/49291159679) at `b5e9d1de0c01dbf3eaeeeb9fec6d9f2377a7650c` passed 35 Python tests, including absent/malformed headers, signed time differences, clock skew, different grids and failure isolation. [JSON reports](https://github.com/kymmmylia/Gold-AI/actions/runs/49291159679/artifacts/16752779858). This QA change made no Android, provider, scoring, session or signing change. The signed candidate remains com.goldai.mobile v0.12.6 (55) from [run 49285889107](https://github.com/kymmmylia/Gold-AI/actions/runs/49285889107) at c1b587010d315760b883b719f742d07a4a66d50c. Its 345 Kotlin tests and emulator checks passed after the isolated monitor retry.
+
+**XAUS live acceptance failed.** Three sequential rounds requested the same M1, M5 and M15 chart paths used by the app. All nine responses reported fresh and zero provider age, yet every series had exactly one off-grid point at its end. HTTP Date was within one second of receipt for each request. Across the nine, HTTP Age ranged from 7 to 59 seconds. The observed lag of the final point ranged from 613 to 710 seconds, rounded to whole seconds. A recent HTTP response cannot establish a recent market observation.
+
+| M5 receipt UTC | Raw final t / as_of UTC | Offset (s) | HTTP Age (s) | M5 point age (s) | M1 point age (s) | M15 point age (s) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 12:55:55 | 12:45:31 | 31 | 21 | 624 | 648 | 617 |
+| 12:58:40 | 12:48:27 | 207 | 7 | 613 | 687 | 664 |
+| 13:01:25 | 12:49:35 | 275 | 52 | 710 | 655 | 678 |
+
+Each interval used its own receipt time. Earlier M5 final timestamps disappeared inside later overlapping history while the preceding aligned point remained. All three M5 responses reported source upstream and lacked a usable updated_at. [XAUS documentation](https://xaus.com/api/) describes generation-time freshness and Unix-second t. It does not confirm an aligned open for the final point. The measured HTTP cache age alone does not explain these observations. Do not infer a specific upstream cause or impose an M5 response-age rule on longer interval opens. Never normalize or discard the last bar. Preserve UNVERIFIED / WAIT and the 30 s and 90 s safeguards.
+
+Biquote passed the 13:00 UTC M5 rollover. The two absolute differences against XAUS were 0.122305% and 0.107904% at 55 and 76 seconds of quote skew. No synchronized Market4You reference or approved price threshold was available. All 21 shared H4 buckets matched the strict H1 aggregation. The 4 December H4 observation inside the D1 gap remains unresolved.
+
+**Next checks.** Obtain the production provider's documented final-point meaning and session calendar, verify fresh aligned samples across a documented transition, and check synchronized Market4You observations if available. Do not infer acceptance from additional midday samples. Keep XAUS until explicit approval for any provider change. Physical Builds 54 and 55 remain separate pending checks. Hold Stage 4.31.

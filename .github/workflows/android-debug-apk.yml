@@ -80,7 +80,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Gold-AI-Biquote-XAUUSD-probe
-          run-id: 49289331748
+          run-id: 49291159679
           github-token: ${{ github.token }}
           path: results
       - name: Check interval evidence from the pinned QA run
