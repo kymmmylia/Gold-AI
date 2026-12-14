@@ -1,4 +1,4 @@
-name: Gold AI Android APK — Stage 4.23 Update-Compatible Build 48
+name: Gold AI Android APK — Stage 4.23.1 GPT Astra UI Refinement
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: gold-ai-update-compatible-build-${{ github.ref }}
+  group: gold-ai-stage-4-23-1-ui-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -58,7 +58,7 @@ jobs:
           keytool -list -keystore "$KEY_PATH" -storepass "$GOLD_AI_KEYSTORE_PASSWORD" -alias goldai-release
           echo "GOLD_AI_KEYSTORE_PATH=$KEY_PATH" >> "$GITHUB_ENV"
 
-      - name: Run Stage 4.23 MTF regression suite and update-compatibility validation
+      - name: Run Stage 4.23.1 UI refinement and Stage 4.23 regression suite
         run: gradle --no-daemon testDebugUnitTest
 
       - name: Build debug APK
@@ -74,7 +74,7 @@ jobs:
           APK="app/build/outputs/apk/release/app-release.apk"
           EXPECTED_PACKAGE="com.goldai.mobile"
           EXPECTED_CERT_SHA256="66405300e8ec94efef82718087d2f2534affb79e8bccbb2521710ee49863099f"
-          MIN_UPDATE_VERSION_CODE=47
+          MIN_UPDATE_VERSION_CODE=48
 
           APP_ID="$(awk -F'"' '/^[[:space:]]*applicationId[[:space:]]*=/ {print $2; exit}' app/build.gradle.kts)"
           VERSION_CODE="$(awk -F'=' '/^[[:space:]]*versionCode[[:space:]]*=/ {gsub(/[[:space:]]/, "", $2); print $2; exit}' app/build.gradle.kts)"
@@ -84,7 +84,7 @@ jobs:
           test -n "$VERSION_CODE"
           test -n "$VERSION_NAME"
           if (( VERSION_CODE <= MIN_UPDATE_VERSION_CODE )); then
-            echo "versionCode must be greater than installed Build 47 (47); refusing a downgrade or same-version update."
+            echo "versionCode must be greater than installed Build 48 (48); refusing a downgrade or same-version update."
             exit 1
           fi
 
@@ -112,7 +112,7 @@ jobs:
         if: ${{ env.GOLD_AI_KEYSTORE_BASE64 != '' && env.GOLD_AI_KEYSTORE_PASSWORD != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: Gold-AI-v0.11.9-Build-48-release-apk
+          name: Gold-AI-v0.12.0-Build-49-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
@@ -125,7 +125,7 @@ jobs:
       - name: Upload full source ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: Gold-AI-v0.11.9-Build-48-full-source
+          name: Gold-AI-v0.12.0-Build-49-full-source
           path: Gold-AI-full-source.zip
           if-no-files-found: error
           retention-days: 30
@@ -135,38 +135,38 @@ jobs:
         shell: bash
         run: |
           mkdir -p delivery
-          cp app/build/outputs/apk/release/app-release.apk delivery/Gold-AI-v0.11.9-Build-48.apk
-          cp app/build/outputs/apk/debug/app-debug.apk delivery/Gold-AI-v0.11.9-Build-48-debug.apk
-          cp Gold-AI-full-source.zip delivery/Gold-AI-v0.11.9-Build-48-Full-Source.zip
+          cp app/build/outputs/apk/release/app-release.apk delivery/Gold-AI-v0.12.0-Build-49.apk
+          cp app/build/outputs/apk/debug/app-debug.apk delivery/Gold-AI-v0.12.0-Build-49-debug.apk
+          cp Gold-AI-full-source.zip delivery/Gold-AI-v0.12.0-Build-49-Full-Source.zip
           cat > delivery/BUILD-INFO.txt <<'EOF'
           App: Gold AI
-          Version: 0.11.9
-          Version code: 48
-          Stage: 4.23 — Advanced MTF Validation + GPT Astra UI Baseline + Update Compatibility
+          Version: 0.12.0
+          Version code: 49
+          Stage: 4.23.1 — GPT Astra UI Refinement; Stage 4.23 MTF engine preserved
           Package: com.goldai.mobile
           Mode: analysis / paper research only
           Broker execution: disabled
-          Physical-device update acceptance: pending installation over Build 47
+          Physical-device update acceptance: pending installation over Build 48
           EOF
           (cd delivery && sha256sum *.apk *.zip BUILD-INFO.txt > SHA256SUMS.txt)
-          (cd delivery && zip -9 -r "$GITHUB_WORKSPACE/Gold-AI-v0.11.9-Build-48-ALL-IN-ONE.zip" .)
+          (cd delivery && zip -9 -r "$GITHUB_WORKSPACE/Gold-AI-v0.12.0-Build-49-ALL-IN-ONE.zip" .)
 
       - name: Verify delivery archive and embedded checksums
         shell: bash
         run: |
           set -euo pipefail
-          unzip -t Gold-AI-v0.11.9-Build-48-ALL-IN-ONE.zip
+          unzip -t Gold-AI-v0.12.0-Build-49-ALL-IN-ONE.zip
           mkdir -p "$RUNNER_TEMP/gold-ai-delivery-check"
-          unzip -q Gold-AI-v0.11.9-Build-48-ALL-IN-ONE.zip -d "$RUNNER_TEMP/gold-ai-delivery-check"
+          unzip -q Gold-AI-v0.12.0-Build-49-ALL-IN-ONE.zip -d "$RUNNER_TEMP/gold-ai-delivery-check"
           (cd "$RUNNER_TEMP/gold-ai-delivery-check" && sha256sum -c SHA256SUMS.txt)
-          cmp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/gold-ai-delivery-check/Gold-AI-v0.11.9-Build-48.apk"
+          cmp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/gold-ai-delivery-check/Gold-AI-v0.12.0-Build-49.apk"
 
 
       - name: Upload all-in-one delivery ZIP
         if: ${{ env.GOLD_AI_KEYSTORE_BASE64 != '' && env.GOLD_AI_KEYSTORE_PASSWORD != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: Gold-AI-v0.11.9-Build-48-all-in-one
-          path: Gold-AI-v0.11.9-Build-48-ALL-IN-ONE.zip
+          name: Gold-AI-v0.12.0-Build-49-all-in-one
+          path: Gold-AI-v0.12.0-Build-49-ALL-IN-ONE.zip
           if-no-files-found: error
           retention-days: 30
