@@ -556,3 +556,8 @@ Read the [SignalR transport decision](docs/STAGE_4_30_SIGNALR_TRANSPORT_DECISION
 ## Stage 4.30-S1 — upstream provider evaluation
 
 The provider research pass is recorded in [docs/STAGE_4_30_S1_PROVIDER_EVALUATION.md](docs/STAGE_4_30_S1_PROVIDER_EVALUATION.md). FXCM Java/ForexConnect is the first no-subscription candidate to test with a demo account, subject to written confirmation of Malaysia XAUUSD access, bid/ask timestamps and private-app relay terms. Twelve Data is the paid alternative (full WebSocket currently requires individual Pro from USD 99/month, with a documented bid/ask payload conflict). Markets4you MT5 bridge offers broker parity but requires an always-on desktop/VPS. No provider has been selected or switched; keep XAUS as a reference/fallback only and preserve WAIT fail-closed behaviour.
+
+
+## FXCM demo feed evaluation (approved, isolated)
+
+The user approved FXCM Java/ForexConnect as a separate **read-only demo test source only**. No paid subscription, production-provider switch or order execution is permitted. See [FXCM demo setup and live-test gates](docs/FXCM_DEMO_TEST_SETUP.md). The SDK-independent quote policy is implemented in `FxcmDemoFeedPolicy.kt`; it pins the Demo environment, validates XAU/USD bid/ask and provider timestamps, and blocks all order operations. This is not a live SDK connection: the official ForexConnect SDK archive and a user-created demo account/EULA are still required.

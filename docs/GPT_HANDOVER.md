@@ -454,3 +454,14 @@ Twelve Data is the paid alternative: XAU/USD commodity is listed with 1-minute+ 
 Markets4you MT5 supports EAs and real-time mobile quotes but the reviewed public pages do not document a retail REST/WebSocket API. An EA bridge would require an always-on desktop/VPS and broker permission. OANDA v20 API eligibility is uncertain because its docs exclude OANDA Global Markets accounts.
 
 No upstream provider is selected or switched. No API key, paid subscription, backend, SignalR dependency or Android source change was added. Keep XAUS as a reference/fallback only; its 60-second spot edge cache and five-minute first-party intraday sampler do not meet the required tick stream. Preserve WAIT fail-closed and all existing integrity gates. Stage 4.30 remains PARTIAL; Stage 4.31 remains on hold.
+
+
+## 16. FXCM demo source — user-approved isolated test only
+
+User approval: test FXCM Java/ForexConnect as a separate read-only demo data source for Gold AI. Explicit restrictions: do not switch the production provider; do not incur a paid subscription; do not enable order execution. XAUS remains the existing source/reference until a separately approved migration passes all gates.
+
+Official FXCM documentation reviewed: Java and ForexConnect APIs are listed as free, require demo or live credentials, provide live feed and historical prices, support Windows/Mac/Linux, and are limited to up to 2–3 updates per second per symbol. The official ForexConnect repository says the API EULA must be signed, a Trading Station II account is needed, and Android is a supported target. The FXCM sample's Android code reads the Offers table and updates bid/ask values; the same SDK is capable of trading, so Gold AI must wrap only read operations and must never call order methods. The public `AvailableSymbols.md` lists XAU/USD historical data, but actual live XAU/USD availability on the user's demo account remains to be confirmed.
+
+Added `app/src/main/java/com/goldai/mobile/FxcmDemoFeedPolicy.kt` and unit tests. This SDK-independent safety boundary pins `Demo`, `https://www.fxcorporate.com/Hosts.jsp`, and `XAU/USD`; validates bid/ask, raw provider time and local receipt time; rejects missing/future/stale timestamps and quotes older than 90 seconds; derives midpoint only from a valid bid/ask pair; and blocks place/modify/cancel/close operations. It is a tested policy layer, not a live FXCM SDK adapter or feed connection.
+
+Next blocker: user must open a free FXCM demo account, complete the EULA applicable to the assigned FXCM branch, and provide the official ForexConnect SDK archive (not credentials) so the Android native/JAR libraries can be integrated and compiled. The app must collect credentials locally; never ask the user to paste passwords into chat or GitHub. See `docs/FXCM_DEMO_TEST_SETUP.md`. No SDK binaries, secrets, paid services, production feed changes, engine scoring changes or APK release changes were made.

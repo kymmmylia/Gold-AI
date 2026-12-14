@@ -134,3 +134,12 @@ After S1 is approved, S2 may implement an isolated ASP.NET Core collector and ty
 The Android client must remain analysis-only, use the existing canonical market-data and signal-integrity pipeline, and keep the 30-second pre-close / 90-second spot freshness safeguards. A healthy SignalR socket carrying stale upstream data must still display UNVERIFIED and keep BUY/SELL withdrawn to WAIT.
 
 No broker order endpoints, order execution, invented ticks, synthetic OHLC, timestamp rounding or provider mixing are permitted.
+
+
+## 9. User approval and FXCM demo-only test boundary — 14 December 2026
+
+The user explicitly approved testing FXCM Java/ForexConnect as a separate read-only demo source, with no production-provider switch and no paid subscription. This does not approve a live account, paid API, paid hosting, VPS, or broker order execution.
+
+The FXCM demo test setup and gates are in [`docs/FXCM_DEMO_TEST_SETUP.md`](FXCM_DEMO_TEST_SETUP.md). An SDK-independent policy and unit tests were added in `FxcmDemoFeedPolicy.kt`. It pins the Demo environment and XAU/USD, preserves provider and local receipt timestamps separately, rejects invalid/crossed/future/missing/stale quotes, and blocks order operations. It is not a live SDK connection.
+
+The next required user-side inputs are: a free FXCM demo account, the EULA applicable to the assigned branch, and the official ForexConnect SDK archive. Do not request credentials in chat or commit them. Only after the SDK archive is supplied can the Android native/JAR integration be compiled and the actual demo XAU/USD symbol/feed be tested. XAUS remains unchanged and FXCM stays test-only.

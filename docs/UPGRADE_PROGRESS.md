@@ -347,3 +347,12 @@ Completed a public-documentation review of XAUS, FXCM, Twelve Data, Markets4you 
 - OANDA: v20 streaming exists but v20 account eligibility excludes OANDA Global Markets; Malaysia account division/API access remains uncertain.
 
 Recommendation is to test FXCM Java/ForexConnect with a demo account first, subject to written XAUUSD/API eligibility confirmation, and compare against Markets4you MT5 without mixing provider prices. No provider was selected or switched. No credentials, subscription, backend, SignalR client or Android code was added. Stage 4.30 remains PARTIAL and Stage 4.31 remains on hold.
+
+
+## 2026-12-14 — FXCM Java/ForexConnect demo test approved • S1.1 READ-ONLY BOUNDARY
+
+User approved a separate FXCM demo source for testing only, with no paid subscription, no production provider switch and no order execution. Public FXCM docs list Java and ForexConnect as free APIs requiring demo/live credentials, with live feed/history and up to 2–3 updates per second per symbol. The official ForexConnect repository requires the API EULA and a TSII account; it documents Android support. XAU/USD is present in FXCM's public historical symbol list, but live quote availability on the specific demo account remains unverified.
+
+Implemented `FxcmDemoFeedPolicy.kt` and unit tests. The SDK-independent boundary pins Demo connection, HTTPS Hosts.jsp and XAU/USD; validates bid/ask and separate provider/receipt timestamps; rejects future/missing/stale quotes; keeps the existing 90-second freshness limit; derives midpoint only from a valid bid/ask pair; and blocks all order-related operations. This is a safety/normalization layer only, not a live connector.
+
+Added `docs/FXCM_DEMO_TEST_SETUP.md` with the user setup and live test sequence. Next blockers are the user's free FXCM demo account, applicable EULA completion, and official ForexConnect SDK archive. No credentials should be pasted into chat or committed. No SDK binaries, paid services, source-provider switch, production engine wiring or APK release changes were made.

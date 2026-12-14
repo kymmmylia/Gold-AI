@@ -371,3 +371,23 @@ Latest PR run [49316176702](https://github.com/kymmmylia/Gold-AI/actions/runs/49
 - [ ] User explicitly approves provider choice and any subscription/hosting cost.
 
 S1 status: desk research complete; provider selection and live test pending. No provider switch, backend, Android dependency or APK change. Keep XAUS reference/fallback only, preserve all current integrity gates and WAIT fail-closed. Do not start Stage 4.31.
+
+
+## Stage 4.30-S1.1 — FXCM read-only demo test boundary (user approved)
+
+- [x] User explicitly approved FXCM Java/ForexConnect as a separate read-only demo source.
+- [x] Record hard restrictions: no paid subscription, no production-provider switch, no broker order execution.
+- [x] Verify official FXCM API comparison: Java/ForexConnect free, demo/live credentials, live feed + historical prices, up to 2–3 updates/sec/symbol.
+- [x] Verify official ForexConnect setup requirements: sign EULA, obtain FXCM TSII demo account, download SDK; Android sample path exists.
+- [x] Verify XAU/USD appears in FXCM's published historical symbol list (live demo availability still unconfirmed).
+- [x] Implement SDK-independent FXCM demo quote validation and read-only operation allow-list.
+- [x] Add unit tests for symbol, bid/ask, timestamp, freshness, midpoint and blocked order operations.
+- [ ] User opens free FXCM demo account and completes the applicable EULA.
+- [ ] User supplies official ForexConnect SDK archive (SDK only; no account credentials) for integration.
+- [ ] Compile official Android SDK/native libraries and implement a local secure demo login; do not store credentials in GitHub or send them through chat.
+- [ ] Confirm live XAU/USD symbol availability on the actual demo account.
+- [ ] Capture live bid/ask + provider time + receipt time + connection state; compare against Markets4you MT5 without blending feeds.
+- [ ] Verify history timeframe and candle timestamp/finality semantics before any engine use.
+- [ ] Real-device reconnect/session test passes; keep FXCM test-only and XAUS unchanged until explicit provider migration approval.
+
+**S1.1 status:** policy and unit-test boundary implemented; live FXCM connection not yet possible without the SDK archive, EULA and demo login. No APK release is declared from this substage.
