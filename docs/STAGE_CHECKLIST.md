@@ -1,0 +1,138 @@
+# GOLD AI — LIVING STAGE CHECKLIST
+
+Last updated: 14 December 2026
+Current candidate: v0.12.5 / versionCode 54 / Build 54
+Current stage: 4.29 — Persistent Signal & Outcome Tracking
+Package: `com.goldai.mobile`
+Repository: https://github.com/kymmmylia/Gold-AI
+
+> This file is the canonical living checklist. Update it at the start and end of every stage. The current Word checklist and All-in-One ZIP must be regenerated from the latest version of this file and `GPT_HANDOVER.md` after every signed build.
+
+## Current release / CI status
+
+- [x] Stage 4.29 implementation exists on the current candidate branch.
+- [x] CI run 49220148047 passed 324 unit tests, debug and signed release builds, package/version/certificate/zipalign checks, source and All-in-One checksum checks, Build 53 → Build 54 in-place emulator update, and all three emulator suites.
+- [ ] Isolated rerun of chart smoke after post-sync run 49221538920 ADB screenshot timeout. The post-sync build, monitor and navigation suites passed; chart suite failed during ADB screenshot capture / emulator connection closure. Do not call this run fully green.
+- [ ] Physical-device acceptance on the user's Android phone.
+- [ ] PR #32 final review and merge decision; it was open/draft at last check. Do not merge without user approval.
+- [ ] Stage 4.29 closeout after remaining evidence is reviewed.
+
+Last fully green CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047
+Post-sync CI requiring chart rerun: https://github.com/kymmmylia/Gold-AI/actions/runs/49221538920
+Current PR at last check: https://github.com/kymmmylia/Gold-AI/pull/32
+Current branch at last check: `stage-4.29-persistent-signal-outcome-tracking`
+Current head at last check: `2261fdd72434b3858f3c36ee99e885ad7089188c`
+
+## Completed stage register
+
+- [x] 4.2 — historically recorded complete; detailed scope needs Git-history confirmation if required.
+- [x] 4.3 — historically recorded complete; detailed scope needs Git-history confirmation if required.
+- [x] 4.4 — execution-aware market validation and optional local execution-cost profile.
+- [x] 4.5 — quantitative M5 market-regime analysis and regime-conditioned gates.
+- [x] 4.6 — integration, stress and fail-closed audit.
+- [x] 4.7 — Forex Factory calendar reliability, bounded retry and freshness.
+- [x] 4.8 — live market integrity, anomaly diagnostics and fail-closed signal protection.
+- [x] 4.9 — spot-vs-completed-M5 validation and version/build identity.
+- [ ] 4.10 — no separate entry found; verify Git history before marking complete.
+- [x] 4.11 — news refresh diagnostics.
+- [x] 4.12 — calendar serialization and bounded response parsing.
+- [x] 4.13 — replay and dashboard performance optimization.
+- [x] 4.14 — manual paper-journal integrity.
+- [x] 4.15 — portable journal backup and restore.
+- [x] 4.16 — per-feed circuit breakers and recovery.
+- [x] 4.17 — deterministic signal decision trace.
+- [x] 4.18.1 — inspectable candle anomaly evidence.
+- [x] 4.18.1.1 — explicit anomaly empty state.
+- [x] 4.18.2 — session-aware feed recovery.
+- [x] 4.18.3 — replay input-quality and DATA_GAP exclusion.
+- [x] 4.18.4 — H1 source-anomaly protection for H4.
+- [x] 4.19.1 — canonical point-in-time live/replay evaluator.
+- [x] 4.19.2 — completed-candle freshness.
+- [x] 4.19.3 — actionable MTF bias and fail-closed WAIT.
+- [x] 4.19.4 — independent risk-plan validation.
+- [x] 4.19.5 — runtime live-signal integrity monitor.
+- [x] 4.20.1 — lifecycle-aware foreground polling.
+- [x] 4.20.2 — urgent six-feed polling and circuit-aware recovery.
+- [x] 4.20.3 — feed-recovery dashboard, referenced by 4.20.4.
+- [x] 4.20.4 — source/configuration and recovery-label audit.
+- [x] 4.21 — validated OHLC reuse and performance stability.
+- [x] 4.22 — recent gaps and conflicting duplicate-OHLC integrity.
+- [x] 4.23 — five-timeframe MTF validation; Build 48 performance follow-up recorded separately in progress history.
+- [x] 4.24 — premium six-screen UI refinement.
+- [x] 4.25 — live spot/OHLC timestamp and consistency safeguards.
+- [x] 4.26 — signal audit; separate original 28-feature source/specification remains missing.
+- [x] 4.27 — interactive professional Live Chart.
+- [x] 4.28 — opt-in Android background monitor; real-device scheduling acceptance remains open.
+- [x] 4.29 — persistent qualified M5 signal/outcome tracking; physical device and post-sync chart rerun remain open.
+
+## Upcoming stages — planned, not completed
+
+- [ ] 4.30 — Signal accuracy and live-feed quality follow-up: spot/OHLC timestamp alignment, quote freshness, completed M5, MTF readiness, duplicate/gap/anomaly handling and WAIT fail-closed behaviour. Do not loosen thresholds to force signals.
+- [ ] 4.31 — Outcome tracker and historical replay cross-validation: 12-bar outcome horizon, pending/resolved states, DATA_GAP/AMBIGUOUS exclusions, retention, deduplication and truthful hit-rate disclosure.
+- [ ] 4.32 — Background monitor and notification device acceptance: permissions, scheduled execution, notification channels, offline/online recovery, reopen, reboot, Doze/OEM restrictions and duplicate prevention on the actual phone. Explain Android scheduling limits.
+- [ ] 4.33 — Android performance, lifecycle and storage audit: CPU, memory, battery, network, chart responsiveness, six-screen navigation, lifecycle, tracker retention and journal/backup stability.
+- [ ] Stage 5 — comprehensive regression, stress, extended monitoring and physical-device audit. Resolve critical/high defects and rerun tests.
+- [ ] Stage 6 — final integration and deployment: increment versionCode (next candidate at least 55), preserve package/signing identity, full CI, signed APK, install-over verification, source ZIP, All-in-One ZIP, checksums and complete handover. Final merge/release only with user approval.
+
+## Per-stage workflow — mandatory
+
+### Before starting
+- [ ] Read README, UPGRADE_PROGRESS, this checklist, GPT_HANDOVER and relevant stage audit.
+- [ ] Verify latest branch, PR state, commit SHA, working tree and CI.
+- [ ] Confirm stage is not already implemented or in progress elsewhere.
+- [ ] Confirm user-approved scope and non-negotiable constraints.
+- [ ] Mark this stage IN PROGRESS here before changing code.
+
+### Implementation and tests
+- [ ] Make the smallest safe change; preserve existing functionality and data.
+- [ ] Add deterministic tests for normal, boundary, missing, stale, malformed, duplicate, failure and recovery cases as relevant.
+- [ ] Run `gradle --no-daemon testDebugUnitTest`.
+- [ ] Run `gradle --no-daemon assembleDebug`.
+- [ ] Run `gradle --no-daemon assembleRelease` when signing secrets are available in CI.
+- [ ] Verify regression report has no test errors/failures.
+- [ ] Verify package ID, version/versionCode, release certificate continuity and zipalign.
+- [ ] Verify install-over update from prior signed APK without uninstalling.
+- [ ] Run relevant emulator suites; isolate and rerun emulator infrastructure failures.
+- [ ] Perform physical-device acceptance where the feature requires it.
+- [ ] Capture actual logs/screenshots and record exact evidence.
+
+### Documentation and handover — never skip
+- [ ] Update `docs/UPGRADE_PROGRESS.md` with scope, decisions, commit, version, CI, test totals, artifact hashes and unresolved items.
+- [ ] Update this file with status, evidence, completed checks, open issues and next stage.
+- [ ] Update `docs/GPT_HANDOVER.md` with current branch/commit/version, current stage, decisions, risks, artifacts and exact next steps.
+- [ ] Update README current-candidate section and links.
+- [ ] Update relevant stage audit/QA documents.
+- [ ] Keep the copy/paste new-GPT prompt accurate and complete.
+- [ ] Generate a fresh Word (.docx) checklist from the latest Markdown docs.
+- [ ] Generate full-source ZIP.
+- [ ] Generate All-in-One ZIP containing signed APK, debug APK if available, full-source ZIP, BUILD-INFO, SHA256SUMS, current Word checklist, current Markdown checklist, GPT handover and audit/release notes.
+- [ ] Verify ZIP integrity and every SHA-256 entry after packaging.
+- [ ] Commit all canonical Markdown documentation in the same feature branch/PR.
+- [ ] Provide actual APK, All-in-One ZIP and Word download links.
+- [ ] Mark stage COMPLETE only when the required evidence and documentation are complete. Otherwise mark PARTIAL/BLOCKED and state the exact blocker.
+
+## Final deployment acceptance
+
+- [ ] All approved stages complete or explicitly deferred with user approval.
+- [ ] No critical/high defects remain; complete regression passes.
+- [ ] All six screens and features accepted on the actual phone.
+- [ ] XAUUSD feed integrity, BUY/SELL/WAIT gates and risk checks accepted.
+- [ ] Manual journal, tracker and backup/restore accepted; user data preserved.
+- [ ] Live Chart interactions and overlays accepted.
+- [ ] Background monitor/notifications accepted within Android OS limitations.
+- [ ] Package ID and signing identity unchanged; versionCode incremented.
+- [ ] Signed release APK installs over prior release without uninstall.
+- [ ] CI, signature, zipalign, metadata and checksums pass.
+- [ ] Current Word checklist and handover included in All-in-One ZIP.
+- [ ] PR/merge/deployment state accurately documented.
+- [ ] Final source ZIP, All-in-One ZIP, APK, Word checklist, release notes and GPT prompt delivered.
+
+## Status vocabulary
+
+- **PENDING** — not started.
+- **IN PROGRESS** — implementation/testing underway.
+- **PARTIAL** — some work passed, but required checks/evidence remain.
+- **BLOCKED** — cannot proceed due to a concrete dependency or failure.
+- **COMPLETE** — implementation, tests, build/release checks, docs and required acceptance evidence passed.
+
+Never mark a stage complete based only on code being committed or an APK being built. Do not treat emulator results as actual-phone acceptance.
