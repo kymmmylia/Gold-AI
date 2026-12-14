@@ -198,8 +198,19 @@ class SpotOhlcConsistencyPolicyTest {
     }
 
     @Test fun postCloseSpotQuoteCanBeComparedWithTheCompletedM5Close() {
-        val olderClose = candles(lastTimestamp = now - 360L)
-        assertEquals(SpotOhlcConsistencyStatus.CONSISTENT, check(quote(), olderClose).status)
+        // The latest completed M5 bar opens on its five-minute boundary and closes at "now".
+        // A quote captured five seconds after that close is genuinely post-close and still fresh.
+        val postCloseTime = now + 5L
+        val postCloseQuote = quote().copy(
+            asOf = Instant.ofEpochSecond(postCloseTime).toString(),
+            fetchedAtEpochSeconds = postCloseTime
+        )
+        val latestCompleted = candles(lastTimestamp = now - MarketTimeframe.M5.intervalSeconds)
+        val result = check(postCloseQuote, latestCompleted, postCloseTime)
+
+        assertEquals(SpotOhlcConsistencyStatus.CONSISTENT, result.status)
+        assertEquals(now, result.closeEpochSeconds)
+        assertEquals(postCloseTime, result.spotEpochSeconds)
     }
 
     @Test fun offBoundaryLatestM5TimestampCannotBeCompared() {
