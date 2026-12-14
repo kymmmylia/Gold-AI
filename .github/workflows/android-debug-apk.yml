@@ -86,7 +86,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Gold-AI-Biquote-XAUUSD-probe
-          run-id: 49310468777
+          run-id: 49402875581
           github-token: ${{ github.token }}
           path: results
       - name: Check interval evidence from the pinned QA run
@@ -136,6 +136,7 @@ jobs:
           cp README.md delivery/
           cp results/biquote-provider-probe.json results/xaus-m5-series.json results/xaus-cross-endpoint.json results/interval-witnesses.json delivery/docs/
           cp docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md delivery/Gold-AI-v0.12.6-Build-55-Release-Notes.md
+          cp docs/FXCM_DEMO_TEST_SETUP.md docs/XAUS_PROVIDER_CLARIFICATION_REQUEST.md delivery/docs/
           cp docs/UPGRADE_PROGRESS.md docs/STAGE_CHECKLIST.md docs/GPT_HANDOVER.md delivery/docs/
           find docs -maxdepth 1 -type f -name 'STAGE_*.md' ! -name 'STAGE_CHECKLIST.md' -exec cp {} delivery/docs/ \;
           cat > delivery/BUILD-INFO.txt <<EOF
@@ -149,7 +150,7 @@ jobs:
           Physical-device UI acceptance: pending
           Branch: ${GITHUB_REF_NAME}
           Signed APK commit: 479bf4f06f6c4637dc12fd1fa5e9a7e7fe5e6040 (run 49396533564; Android sources unchanged since that verified candidate)
-          Feed evidence run: 49310468777 (raw M5, cross-endpoint, Biquote and interval witnesses)
+          Feed evidence run: 49402875581 (raw M5, cross-endpoint, Biquote and interval witnesses)
           Handover and source commit: ${GITHUB_SHA}
           Workflow run: ${GITHUB_RUN_ID} (attempt ${GITHUB_RUN_ATTEMPT})
           Included handover: README, UPGRADE_PROGRESS, STAGE_CHECKLIST, GPT_HANDOVER and stage audit Markdown files
@@ -354,6 +355,7 @@ jobs:
           cp Gold-AI-v0.12.6-Build-55-Master-Checklist-and-Handover.docx delivery/
           cp README.md delivery/
           cp docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md delivery/Gold-AI-v0.12.6-Build-55-Release-Notes.md
+          cp docs/FXCM_DEMO_TEST_SETUP.md docs/XAUS_PROVIDER_CLARIFICATION_REQUEST.md delivery/docs/
           cp docs/UPGRADE_PROGRESS.md docs/STAGE_CHECKLIST.md docs/GPT_HANDOVER.md delivery/docs/
           find docs -maxdepth 1 -type f -name 'STAGE_*.md' ! -name 'STAGE_CHECKLIST.md' -exec cp {} delivery/docs/ \;
           cat > delivery/BUILD-INFO.txt <<EOF

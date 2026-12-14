@@ -4,7 +4,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Last signed release baseline: `0.12.5` (versionCode 54) — Stage 4.29. Stage 4.30 signed QA candidate: `0.12.6` (versionCode 55). PR verification [49310485840](https://github.com/kymmmylia/Gold-AI/actions/runs/49310485840) passed 345 Kotlin tests and all three emulator suites after an isolated monitor retry. Feed QA [49310468777](https://github.com/kymmmylia/Gold-AI/actions/runs/49310468777) passed 42 Python tests but confirmed the XAUS M5 chart remains stale/off-grid. Actual-phone and live-feed acceptance remain pending. See the [Stage 4.30 audit](docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md).
+- Baseline v0.12.5 Build 54. Stage 4.30 PARTIAL • v0.12.6 / versionCode 55 / Build 55. [Signed candidate](https://github.com/kymmmylia/Gold-AI/actions/runs/49396533564/artifacts/16811027676) passed 360 Kotlin tests. [APK replay](https://github.com/kymmmylia/Gold-AI/actions/runs/49402886539) passed 49 Python tests and all three emulator suites. [Feed evidence](https://github.com/kymmmylia/Gold-AI/actions/runs/49402875581/artifacts/16815406744) still fails acceptance. Keep WAIT and hold Stage 4.31. [Audit](docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md)
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 

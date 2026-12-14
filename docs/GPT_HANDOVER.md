@@ -1,9 +1,9 @@
 # GOLD AI — MASTER GPT HANDOVER
 
-Last verified: 14 December 2026
-Status: Stage 4.30 PARTIAL — v0.12.6 / versionCode 55 / Build 55. PR CI run 49310485840 passed 345 Kotlin tests, signed build checks, Build 54 → 55 install-over and all three emulator suites after an isolated monitor retry. Latest PR run 49316176702 attempt 2 passed build, monitor and navigation; chart smoke is being retried after an emulator ADB disconnect during the offline-network probe. Feed QA run 49310468777 passed 42 Python tests but three XAUS M5 tails remained 615.78–683.06 seconds old and 110/177/235 seconds off-grid; all reported fresh/age 0 with no usable updated_at. SignalR is approved for architecture investigation only; it cannot correct stale upstream data. Production chart semantics and live-feed acceptance remain unverified; keep WAIT and do not switch providers.
+Last verified: 15 December 2026 MYT
+Status: Stage 4.30 PARTIAL • v0.12.6 / versionCode 55 / Build 55. [Signed candidate](https://github.com/kymmmylia/Gold-AI/actions/runs/49396533564/artifacts/16811027676) passed 360 Kotlin tests. [APK replay](https://github.com/kymmmylia/Gold-AI/actions/runs/49402886539) passed 49 Python tests and all three emulator suites. [Feed evidence](https://github.com/kymmmylia/Gold-AI/actions/runs/49402875581/artifacts/16815406744) still fails acceptance. Keep WAIT and hold Stage 4.31.
 Repository: https://github.com/kymmmylia/Gold-AI
-Current feature branch: `stage-4.30-m5-feed-timestamp-integrity` (latest Android source reviewed before this docs-only SignalR feasibility update: `bf90a49603924b176e2a0a8c92cb835f4d7f4f11`; always recheck live branch head; stacked on Stage 4.29)
+Current feature branch: `stage-4.30-m5-feed-timestamp-integrity` • Android `479bf4f06f6c4637dc12fd1fa5e9a7e7fe5e6040` • tested QA `abfcb479b8d317debaabbf60ced8f71f5c5208cc`. Recheck GitHub for the current docs head.
 Stage 4.29 PR #32: https://github.com/kymmmylia/Gold-AI/pull/32 (open/draft at last check)
 Stage 4.30 PR #33: https://github.com/kymmmylia/Gold-AI/pull/33 (open/draft)
 Stage 4.30 base branch: `stage-4.29-persistent-signal-outcome-tracking`
@@ -139,7 +139,7 @@ The repository is the canonical source of truth; the Word file and All-in-One ZI
 
 You are continuing my existing **Gold AI Android application**. First read `README.md`, `docs/UPGRADE_PROGRESS.md`, `docs/STAGE_CHECKLIST.md`, and `docs/GPT_HANDOVER.md` from the GitHub repository, then verify live branch, PR, commits and GitHub Actions. Work only in https://github.com/kymmmylia/Gold-AI and package `com.goldai.mobile`. Never touch or combine with Gold Quant AI or any other project.
 
-Continue Stage 4.30 PARTIAL on `stage-4.30-m5-feed-timestamp-integrity` in draft PR #33 stacked on draft #32. Build 55 v0.12.6 (55) follows Build 54 v0.12.5 (54). Read docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md and verify the current head. Read the latest XAUS timestamp persistence entry. Signed Android run 49285889107 at c1b587010d315760b883b719f742d07a4a66d50c passed after an isolated monitor rerun. Read the latest HTTP timing entry and evidence run 49291159679 at b5e9d1de0c01dbf3eaeeeb9fec6d9f2377a7650c (35 QA tests). All nine XAUS M1/M5/M15 final points were off-grid and 613–710 seconds old despite HTTP Age of 7–59 seconds. Never normalize or discard the final bar. Biquote uses ScoreCM.com. Investigate interval gaps and session transitions, H1-derived H4 and synchronized Market4You evidence. Do not change providers without explicit user approval. Build 54 and 55 phone checks remain pending. Require documented candle-open semantics, fresh metadata and aligned live bars. Never floor, shift or weaken the 30 s or 90 s gates. Keep WAIT on unverified data and hold Stage 4.31.
+Continue Stage 4.30 PARTIAL on `stage-4.30-m5-feed-timestamp-integrity` in kymmmylia/Gold-AI, draft PR #33 stacked on draft #32. Verify live refs and read the latest Stage 4.30 audit and FXCM setup. Build 55 v0.12.6 (55) Android 479bf4f06f6c4637dc12fd1fa5e9a7e7fe5e6040 run 49396533564 passed build checks. QA abfcb479b8d317debaabbf60ced8f71f5c5208cc replay 49402886539 passed all emulator suites. Evidence 49402875581 shows off-grid XAUS tails and failed Biquote rollover. Preserve WAIT, 30 s and 90 s gates and every raw timestamp. Hold 4.31. Obtain XAUS candle-open, finality and session documentation and repeated fresh aligned samples. Capture post-break recovery, investigate the 4 December D1 gap with H4 evidence and compare synchronized Markets4you bid/ask if available. Verify Builds 54 and 55 separately on a physical phone. FXCM remains a free read-only demo experiment pending official ForexConnect SDK, private demo setup and EULA. Never commit credentials or switch providers without approval.
 
 Keep the app analysis/paper-research only; broker order execution stays disabled. The original separate 28-feature model specification/source is missing from this repository: do not claim parity or import Gold Quant AI code. Preserve all six screens, premium UI, BUY/SELL/WAIT safeguards, score weights/thresholds, live feed integrity, MTF/risk/news gates, journal data and backup schema, package ID, release signing identity and update-in-place compatibility.
 
@@ -465,3 +465,32 @@ Official FXCM documentation reviewed: Java and ForexConnect APIs are listed as f
 Added `app/src/main/java/com/goldai/mobile/FxcmDemoFeedPolicy.kt` and unit tests. This SDK-independent safety boundary pins `Demo`, `https://www.fxcorporate.com/Hosts.jsp`, and `XAU/USD`; validates bid/ask, raw provider time and local receipt time; rejects missing/future/stale timestamps and quotes older than 90 seconds; derives midpoint only from a valid bid/ask pair; and blocks place/modify/cancel/close operations. It is a tested policy layer, not a live FXCM SDK adapter or feed connection.
 
 Next blocker: user must open a free FXCM demo account, complete the EULA applicable to the assigned FXCM branch, and provide the official ForexConnect SDK archive (not credentials) so the Android native/JAR libraries can be integrated and compiled. The app must collect credentials locally; never ask the user to paste passwords into chat or GitHub. See `docs/FXCM_DEMO_TEST_SETUP.md`. No SDK binaries, secrets, paid services, production feed changes, engine scoring changes or APK release changes were made.
+
+
+## 15 December 2026 MYT • Build 55 verification
+
+Stage 4.30 PARTIAL • v0.12.6 / versionCode 55 / Build 55. [Signed candidate](https://github.com/kymmmylia/Gold-AI/actions/runs/49396533564/artifacts/16811027676) passed 360 Kotlin tests. [APK replay](https://github.com/kymmmylia/Gold-AI/actions/runs/49402886539) passed 49 Python tests and all three emulator suites. [Feed evidence](https://github.com/kymmmylia/Gold-AI/actions/runs/49402875581/artifacts/16815406744) still fails acceptance. Keep WAIT and hold Stage 4.31.
+
+Android `479bf4f06f6c4637dc12fd1fa5e9a7e7fe5e6040` adds strict FXCM demo symbol checks and session isolation. Five new tests cover stale callbacks, disconnect/reconnect, duplicate or reversed ticks, clock rollback and 90-second expiry. No live SDK connection. The QA probe now includes M30, H1 and D1. H4 remains derived from complete H1 buckets.
+
+[Build job](https://github.com/kymmmylia/Gold-AI/actions/runs/49396533564/job/152034541247) passed debug and signed builds, package, version, certificate and zipalign checks with zero Kotlin skips, errors or failures and 43 Python passes. SHA-256 values for com.goldai.mobile follow.
+
+- Release `8d21a9fa001f47b2bb60eb20f64d59df1aae9147957ebf0f405ccb89653e7f84`
+- Debug `d09b038ec7576374d51e2cd2566983cc22ddb531deb910eaf5bf63e7cc1b3777`
+- Certificate `66405300e8ec94efef82718087d2f2534affb79e8bccbb2521710ee49863099f`
+
+Runs [49396533564](https://github.com/kymmmylia/Gold-AI/actions/runs/49396533564) and [49396550513](https://github.com/kymmmylia/Gold-AI/actions/runs/49396550513) failed the chart assertion during a possible daily break. The app correctly showed NOT COMPARABLE and N/A. QA `abfcb479b8d317debaabbf60ced8f71f5c5208cc` permits that status only during a visible pause and still requires N/A. Replaying the verified APK passed 54 → 55 install-over, monitor persistence (ON • 30 MIN), navigation and Live Chart. Spot 22:06:01 UTC versus M5 close 22:00:04 UTC produced UNVERIFIED and WAIT.
+
+### Reference break observations on 14 December UTC
+
+XAUS marked all three responses fresh. The prior tails disappeared in later histories. Receipt times straddle the [ScoreCM reference break](https://www.scorecm.com/en/insights/news/forex/updated-trading-hours-due-to-us-daylight-saving-time), but all tail timestamps precede it. No XAUS calendar follows from this observation.
+
+| Receipt UTC | Raw M5 tail UTC | Offset seconds | Age seconds |
+|---|---|---:|---:|
+|21:57:02|21:45:54|54|668.46|
+|21:59:48|21:48:57|237|651.95|
+|22:02:35|21:50:56|56|699.47|
+
+Each M1, M15 and M30 response had one off-grid point, H1 had five. D1 ended at 05:00 UTC. Do not assume midnight alignment. Biquote reported open at 22:00:15 with a 136.45-second-old tick from 21:57:59. The latest completed close remained 21:55 and the forming bar did not advance between 21:57:05 and 22:00:16. Freshness and rollover failed despite 21 matching complete H4 buckets. No production calendar or feed changes.
+
+Obtain XAUS candle-open, finality and session documentation and repeated fresh aligned samples. Capture post-break recovery, investigate the 4 December D1 gap with H4 evidence and compare synchronized Markets4you bid/ask if available. Verify Builds 54 and 55 separately on a physical phone. FXCM remains a free read-only demo experiment pending official ForexConnect SDK, private demo setup and EULA. Never commit credentials or switch providers without approval.

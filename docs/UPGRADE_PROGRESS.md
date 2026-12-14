@@ -356,3 +356,32 @@ User approved a separate FXCM demo source for testing only, with no paid subscri
 Implemented `FxcmDemoFeedPolicy.kt` and unit tests. The SDK-independent boundary pins Demo connection, HTTPS Hosts.jsp and XAU/USD; validates bid/ask and separate provider/receipt timestamps; rejects future/missing/stale quotes; keeps the existing 90-second freshness limit; derives midpoint only from a valid bid/ask pair; and blocks all order-related operations. This is a safety/normalization layer only, not a live connector.
 
 Added `docs/FXCM_DEMO_TEST_SETUP.md` with the user setup and live test sequence. Next blockers are the user's free FXCM demo account, applicable EULA completion, and official ForexConnect SDK archive. No credentials should be pasted into chat or committed. No SDK binaries, paid services, source-provider switch, production engine wiring or APK release changes were made.
+
+
+## 15 December 2026 MYT • Build 55 verification
+
+Stage 4.30 PARTIAL • v0.12.6 / versionCode 55 / Build 55. [Signed candidate](https://github.com/kymmmylia/Gold-AI/actions/runs/49396533564/artifacts/16811027676) passed 360 Kotlin tests. [APK replay](https://github.com/kymmmylia/Gold-AI/actions/runs/49402886539) passed 49 Python tests and all three emulator suites. [Feed evidence](https://github.com/kymmmylia/Gold-AI/actions/runs/49402875581/artifacts/16815406744) still fails acceptance. Keep WAIT and hold Stage 4.31.
+
+Android `479bf4f06f6c4637dc12fd1fa5e9a7e7fe5e6040` adds strict FXCM demo symbol checks and session isolation. Five new tests cover stale callbacks, disconnect/reconnect, duplicate or reversed ticks, clock rollback and 90-second expiry. No live SDK connection. The QA probe now includes M30, H1 and D1. H4 remains derived from complete H1 buckets.
+
+[Build job](https://github.com/kymmmylia/Gold-AI/actions/runs/49396533564/job/152034541247) passed debug and signed builds, package, version, certificate and zipalign checks with zero Kotlin skips, errors or failures and 43 Python passes. SHA-256 values for com.goldai.mobile follow.
+
+- Release `8d21a9fa001f47b2bb60eb20f64d59df1aae9147957ebf0f405ccb89653e7f84`
+- Debug `d09b038ec7576374d51e2cd2566983cc22ddb531deb910eaf5bf63e7cc1b3777`
+- Certificate `66405300e8ec94efef82718087d2f2534affb79e8bccbb2521710ee49863099f`
+
+Runs [49396533564](https://github.com/kymmmylia/Gold-AI/actions/runs/49396533564) and [49396550513](https://github.com/kymmmylia/Gold-AI/actions/runs/49396550513) failed the chart assertion during a possible daily break. The app correctly showed NOT COMPARABLE and N/A. QA `abfcb479b8d317debaabbf60ced8f71f5c5208cc` permits that status only during a visible pause and still requires N/A. Replaying the verified APK passed 54 → 55 install-over, monitor persistence (ON • 30 MIN), navigation and Live Chart. Spot 22:06:01 UTC versus M5 close 22:00:04 UTC produced UNVERIFIED and WAIT.
+
+### Reference break observations on 14 December UTC
+
+XAUS marked all three responses fresh. The prior tails disappeared in later histories. Receipt times straddle the [ScoreCM reference break](https://www.scorecm.com/en/insights/news/forex/updated-trading-hours-due-to-us-daylight-saving-time), but all tail timestamps precede it. No XAUS calendar follows from this observation.
+
+| Receipt UTC | Raw M5 tail UTC | Offset seconds | Age seconds |
+|---|---|---:|---:|
+|21:57:02|21:45:54|54|668.46|
+|21:59:48|21:48:57|237|651.95|
+|22:02:35|21:50:56|56|699.47|
+
+Each M1, M15 and M30 response had one off-grid point, H1 had five. D1 ended at 05:00 UTC. Do not assume midnight alignment. Biquote reported open at 22:00:15 with a 136.45-second-old tick from 21:57:59. The latest completed close remained 21:55 and the forming bar did not advance between 21:57:05 and 22:00:16. Freshness and rollover failed despite 21 matching complete H4 buckets. No production calendar or feed changes.
+
+Obtain XAUS candle-open, finality and session documentation and repeated fresh aligned samples. Capture post-break recovery, investigate the 4 December D1 gap with H4 evidence and compare synchronized Markets4you bid/ask if available. Verify Builds 54 and 55 separately on a physical phone. FXCM remains a free read-only demo experiment pending official ForexConnect SDK, private demo setup and EULA. Never commit credentials or switch providers without approval.

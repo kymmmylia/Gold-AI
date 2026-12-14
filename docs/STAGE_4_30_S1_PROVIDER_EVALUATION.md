@@ -143,3 +143,18 @@ The user explicitly approved testing FXCM Java/ForexConnect as a separate read-o
 The FXCM demo test setup and gates are in [`docs/FXCM_DEMO_TEST_SETUP.md`](FXCM_DEMO_TEST_SETUP.md). An SDK-independent policy and unit tests were added in `FxcmDemoFeedPolicy.kt`. It pins the Demo environment and XAU/USD, preserves provider and local receipt timestamps separately, rejects invalid/crossed/future/missing/stale quotes, and blocks order operations. It is not a live SDK connection.
 
 The next required user-side inputs are: a free FXCM demo account, the EULA applicable to the assigned branch, and the official ForexConnect SDK archive. Do not request credentials in chat or commit them. Only after the SDK archive is supplied can the Android native/JAR integration be compiled and the actual demo XAU/USD symbol/feed be tested. XAUS remains unchanged and FXCM stays test-only.
+
+
+### Reference break observations on 14 December UTC
+
+XAUS marked all three responses fresh. The prior tails disappeared in later histories. Receipt times straddle the [ScoreCM reference break](https://www.scorecm.com/en/insights/news/forex/updated-trading-hours-due-to-us-daylight-saving-time), but all tail timestamps precede it. No XAUS calendar follows from this observation.
+
+| Receipt UTC | Raw M5 tail UTC | Offset seconds | Age seconds |
+|---|---|---:|---:|
+|21:57:02|21:45:54|54|668.46|
+|21:59:48|21:48:57|237|651.95|
+|22:02:35|21:50:56|56|699.47|
+
+Each M1, M15 and M30 response had one off-grid point, H1 had five. D1 ended at 05:00 UTC. Do not assume midnight alignment. Biquote reported open at 22:00:15 with a 136.45-second-old tick from 21:57:59. The latest completed close remained 21:55 and the forming bar did not advance between 21:57:05 and 22:00:16. Freshness and rollover failed despite 21 matching complete H4 buckets. No production calendar or feed changes.
+
+Obtain XAUS candle-open, finality and session documentation and repeated fresh aligned samples. Capture post-break recovery, investigate the 4 December D1 gap with H4 evidence and compare synchronized Markets4you bid/ask if available. Verify Builds 54 and 55 separately on a physical phone. FXCM remains a free read-only demo experiment pending official ForexConnect SDK, private demo setup and EULA. Never commit credentials or switch providers without approval.

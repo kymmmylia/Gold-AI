@@ -393,7 +393,15 @@ S1 status: desk research complete; provider selection and live test pending. No 
 **S1.1 status:** policy and unit-test boundary implemented; live FXCM connection not yet possible without the SDK archive, EULA and demo login. No APK release is declared from this substage.
 
 
-### Stage 4.30-S1.1 demo callback handling • IN PROGRESS
+### Stage 4.30-S1.1 demo callback handling • PARTIAL
 
-- [ ] Verify exact symbol aliases, session isolation, old callbacks, duplicate receipt protection, clock rollback and expiry in CI.
+- [x] Verify exact symbol aliases, session isolation, old callbacks, duplicate receipt protection, clock rollback and expiry in CI.
 - [ ] SDK integration, account/EULA, actual quotes and reconnect on a phone remain pending. The isolated policy cannot establish a live connection.
+
+
+### 15 December 2026 MYT • Regression and release checks
+
+Stage 4.30 PARTIAL • v0.12.6 / versionCode 55 / Build 55. [Signed candidate](https://github.com/kymmmylia/Gold-AI/actions/runs/49396533564/artifacts/16811027676) passed 360 Kotlin tests. [APK replay](https://github.com/kymmmylia/Gold-AI/actions/runs/49402886539) passed 49 Python tests and all three emulator suites. [Feed evidence](https://github.com/kymmmylia/Gold-AI/actions/runs/49402875581/artifacts/16815406744) still fails acceptance. Keep WAIT and hold Stage 4.31.
+
+- [x] Build 54 → 55 emulator update, monitor persistence, navigation and chart replay
+- [ ] Obtain XAUS candle-open, finality and session documentation and repeated fresh aligned samples. Capture post-break recovery, investigate the 4 December D1 gap with H4 evidence and compare synchronized Markets4you bid/ask if available. Verify Builds 54 and 55 separately on a physical phone. FXCM remains a free read-only demo experiment pending official ForexConnect SDK, private demo setup and EULA. Never commit credentials or switch providers without approval.
