@@ -1279,11 +1279,11 @@ private fun SignalsScreen(
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         QualifiedSignalCard(qualifiedSignal, quote, confluence, confluenceLoading)
+        SignalOutcomeTrackerCard(trackedSignalEntries)
         val signalDiagnostics = remember(qualifiedSignal, confluence) {
             SignalDiagnosticsEngine.build(qualifiedSignal, confluence)
         }
         SignalDecisionTraceCard(signalDiagnostics)
-        SignalOutcomeTrackerCard(trackedSignalEntries)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Timeframes.forEach { TabPill(it, timeframe == it) { onTimeframe(it) } }
         }
