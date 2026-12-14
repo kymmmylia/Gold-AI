@@ -145,6 +145,11 @@ jobs:
 
   smoke:
     needs: build
+    if: needs.build.result == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(contains(github.event.head_commit.message, '[monitor-only]') && '["monitor"]' || '["monitor","navigation","chart"]') }}
     permissions:
       actions: read
       contents: read
@@ -163,20 +168,25 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Gold-AI-v0.12.5-Build-54-release-apk
+          run-id: ${{ github.run_id }}
+          github-token: ${{ github.token }}
           path: install
       - run: |
           echo "d5669da5156d3c0cb8aa7e1f2f5887da19f6a5da11e14d82e65eb0bbf580324c  $(find baseline -name '*.apk')" | sha256sum -c -
           sudo setfacl -m u:$USER:rw /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.suite == 'monitor' && 33 || 34 }}
           arch: x86_64
           profile: pixel_5
           disable-animations: true
-          script: python3 qa/smoke.py
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -feature -Vulkan
+          ram-size: 3072M
+          heap-size: 512M
+          script: python3 qa/smoke.py ${{ matrix.suite }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ui54
+          name: ui54-${{ matrix.suite }}
           path: results
           retention-days: 2
