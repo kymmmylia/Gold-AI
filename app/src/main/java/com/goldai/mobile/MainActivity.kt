@@ -753,14 +753,8 @@ private fun GoldAiApp() {
                 quoteFresh = quoteFresh,
                 marketSession = marketSession
             )
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 7.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                MainTabs.forEach { tab ->
-                    MainNavItem(tab, selectedTab == tab, Modifier.weight(1f)) { selectedTab = tab }
-                }
-            }
+            // The GPT Astra layout uses one persistent bottom navigation dock.
+            // Keep the header divider, but do not render a second tab row here.
             HorizontalDivider(color = Border.copy(alpha = 0.65f))
             Column(
                 modifier = Modifier
@@ -883,12 +877,12 @@ private fun GoldHeader(
                     listOf(Color(0xFF06141B), Color(0xFF0A2028), Color(0xFF050B10))
                 )
             )
-            .padding(horizontal = 15.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Surface(
-                modifier = Modifier.size(54.dp),
+                modifier = Modifier.size(60.dp),
                 color = GoldPanel,
                 shape = RoundedCornerShape(17.dp),
                 border = androidx.compose.foundation.BorderStroke(1.4.dp, GoldBright)
@@ -904,8 +898,8 @@ private fun GoldHeader(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Text("GOLD AI", color = GoldBright, fontSize = 23.sp, fontWeight = FontWeight.Black, letterSpacing = 1.15.sp)
-                Text("GOLD TRADING INTELLIGENCE", color = Muted, fontSize = 7.sp, letterSpacing = 1.35.sp)
+                Text("GOLD AI", color = GoldBright, fontSize = 24.sp, fontWeight = FontWeight.Black, letterSpacing = 1.15.sp)
+                Text("GOLD TRADING INTELLIGENCE", color = Muted, fontSize = 8.sp, letterSpacing = 1.2.sp)
                 Text(
                     "v${BuildConfig.VERSION_NAME}  •  BUILD ${BuildConfig.VERSION_CODE}",
                     color = Gold,
@@ -919,7 +913,7 @@ private fun GoldHeader(
                 Text(
                     quote?.let { "$" + price(it.priceUsdPerTroyOunce) } ?: "—",
                     color = White,
-                    fontSize = 17.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1
                 )
@@ -2423,7 +2417,7 @@ private fun ToolsScreen(
     onOpenNews: () -> Unit
 ) {
     var activeTool by remember { mutableStateOf<String?>(null) }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SectionHeading("Gold AI Toolkit", "Calculators  •  journal  •  feed diagnostics  •  paper research")
         if (activeTool == null) {
             AppVersionCard()
@@ -2554,11 +2548,15 @@ private fun FeedDiagnosticsDashboard(
                 color = Muted,
                 fontSize = 7.sp
             )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                MiniMetric("RECENT", "$recentCount/${feedKeys.size}", Modifier.weight(1f))
-                MiniMetric("NEEDS REVIEW", attentionCount.toString(), Modifier.weight(1f))
-                MiniMetric("CIRCUITS OPEN", openCircuitCount.toString(), Modifier.weight(1f))
-                MiniMetric("PROVIDER FAILURES", providerFailureCount.toString(), Modifier.weight(1f))
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    DiagnosticMetric("RECENT", "$recentCount/${feedKeys.size}", Modifier.weight(1f))
+                    DiagnosticMetric("NEEDS REVIEW", attentionCount.toString(), Modifier.weight(1f))
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    DiagnosticMetric("CIRCUITS OPEN", openCircuitCount.toString(), Modifier.weight(1f))
+                    DiagnosticMetric("PROVIDER FAILURES", providerFailureCount.toString(), Modifier.weight(1f))
+                }
             }
             HorizontalDivider(color = Border)
             Text("FEED STATUS • SPOT + SIX TIMEFRAMES", color = GoldBright, fontSize = 8.sp, fontWeight = FontWeight.Bold)
@@ -2706,6 +2704,23 @@ private fun FeedDiagnosticsDashboard(
     }
 }
 
+@Composable
+private fun DiagnosticMetric(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        color = PanelAlt,
+        shape = RoundedCornerShape(12.dp),
+        border = androidx.compose.foundation.BorderStroke(0.8.dp, Border.copy(alpha = 0.8f))
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(label, color = Muted, fontSize = 7.sp, letterSpacing = 0.35.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value, color = White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
 @Composable
 private fun FeedDiagnosticTag(label: String, tint: Color) {
     Surface(
