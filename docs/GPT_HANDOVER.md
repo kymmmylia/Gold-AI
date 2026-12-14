@@ -26,7 +26,7 @@ Do not rely on old chat memory as the source of truth. Recheck the current repos
 - Repository: `kymmmylia/Gold-AI`.
 - Package: `com.goldai.mobile`.
 - Stack: Kotlin, Jetpack Compose, Gradle, GitHub Actions; Android API 26+.
-- Current candidate: **v0.12.5, versionCode 54, Build 54, Stage 4.29**.
+- Last signed release baseline: **v0.12.5, versionCode 54, Build 54, Stage 4.29**. Stage 4.30 candidate: **v0.12.6, versionCode 55, Build 55**, pending corrected CI verification.
 - Current PR/branch: see the live GitHub state above; never assume those refs remain current. Latest documentation changes trigger CI; inspect the newest run before proceeding.
 - **Never edit, merge, import code from, or combine with Gold Quant AI or any other project.**
 - **The original separate 28-feature model specification/source is not present in this repository.** Never claim 28-feature parity, full 28-feature integrity verification, or equivalence. Never import the Gold Quant AI engine to fill this gap. If the user wants that requirement audited, first ask for the exact Gold AI-owned specification/source.
@@ -167,3 +167,11 @@ Run 49228303397 generated the Word handover from 22 Markdown files and uploaded 
 - Root cause was an off-boundary test fixture (`now - 360` M5 open), not a production policy defect. The test now uses an aligned M5 open (`now - 300`) and a quote five seconds after the close. Test-only correction commit: `6eadc7e98a310de1458d548c3dca16dd5ad75da5`.
 - Rerun full CI before treating Stage 4.30 as passing. Do not weaken the 30-second skew rule, existing 90-second freshness rule or any scoring thresholds.
 - Stage 4.29 physical-device acceptance remains pending and separate. Neither PR #32 nor PR #33 may be merged without explicit user approval.
+
+### Stage 4.30 Build 55 verification status
+
+- Full regression passed: 330 tests, zero skipped/errors/failures in run [49240177738](https://github.com/kymmmylia/Gold-AI/actions/runs/49240177738). Debug and signed release builds passed. The existing Gold AI signing certificate SHA-256 and zipalign verification passed.
+- Release verification failed only at a stale workflow package assertion: it still expected versionCode 54 / versionName 0.12.5 although Gradle correctly declares 55 / 0.12.6.
+- Corrected in commits `8eb308d` (Stage 4.30 release label), `4f24615` (workflow package assertion and verified Build 54 baseline hash), and `c84138f` (smoke test expects BUILD 55).
+- The verified baseline Build 54 APK from run 49229673054 has SHA-256 `bb1dd5786533b1aa3328dd84ddedb1f5a5935d90e38a18bd7cdc08b0dda24a9d`.
+- Verify the latest CI run before delivering Build 55. No signal logic or thresholds changed. PR #33 remains open/draft; do not merge without explicit approval.
