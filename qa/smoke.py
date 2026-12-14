@@ -53,7 +53,7 @@ def swipe():
  for attempt in range(3):
   try:
    ensure_device()
-   sh('input','swipe',550,1450,550,1050,470)
+   sh('input','swipe',360,1300,360,700,470)
    return
   except Exception as error:
    last_error=error
@@ -167,18 +167,25 @@ try:
   assert any(x=='Enable monitoring' for x,b in fields)
   # Scroll through the read-only feed diagnostics so provider-freshness failures
   # are visible in CI logs instead of being mistaken for a generic NO DATA state.
-  for attempt in range(18):
-   diagnostic_text=[x for x,b in fields if 'Last provider issue:' in x or 'Last issue (recovered):' in x]
-   if diagnostic_text: break
+  diagnostics_seen=False
+  diagnostic_issues=[]
+  diagnostic_summary=[]
+  for attempt in range(8):
+   diagnostics_seen=diagnostics_seen or any('LIVE FEED DIAGNOSTICS' in x for x,b in fields)
+   diagnostic_issues.extend([x for x,b in fields if 'Last provider issue:' in x or 'Last issue (recovered):' in x])
+   diagnostic_summary.extend([x for x,b in fields if 'LIVE FEED DIAGNOSTICS' in x or 'RECOVERY HISTORY' in x or 'PROVIDER FAILURES' in x or 'M5' in x])
    swipe()
    fields=capture('feedDiagnostics'+str(attempt))
-  diagnostic_text=[x for x,b in fields if 'Last provider issue:' in x or 'Last issue (recovered):' in x]
-  print('Feed diagnostic issue details',diagnostic_text,flush=True)
-  print('Feed diagnostic summary',[x for x,b in fields if 'LIVE FEED DIAGNOSTICS' in x or 'RECOVERY HISTORY' in x or 'PROVIDER FAILURES' in x or 'M5' in x],flush=True)
+  diagnostics_seen=diagnostics_seen or any('LIVE FEED DIAGNOSTICS' in x for x,b in fields)
+  diagnostic_issues.extend([x for x,b in fields if 'Last provider issue:' in x or 'Last issue (recovered):' in x])
+  diagnostic_summary.extend([x for x,b in fields if 'LIVE FEED DIAGNOSTICS' in x or 'RECOVERY HISTORY' in x or 'PROVIDER FAILURES' in x or 'M5' in x])
+  print('Feed diagnostic issue details',list(dict.fromkeys(diagnostic_issues)),flush=True)
+  print('Feed diagnostic summary',list(dict.fromkeys(diagnostic_summary)),flush=True)
+  assert diagnostics_seen, 'Feed diagnostics dashboard was not reachable by scrolling the Tools screen.'
   for attempt in range(18):
    if any(x=='Enable monitoring' for x,b in fields): break
    ensure_device()
-   sh('input','swipe',340,670,340,1450,650)
+   sh('input','swipe',360,700,360,1300,650)
    fields=capture('feedDiagnosticsTop'+str(attempt))
   assert any(x=='Enable monitoring' for x,b in fields), 'Could not return to the background-monitor controls after feed diagnostics.'
   time.sleep(3)
