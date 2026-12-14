@@ -18,7 +18,7 @@ The canonical living project records are maintained in this repository and must 
 
 At every stage, update all three documents plus this README and the relevant stage audit before marking work complete. For every new signed APK, regenerate the Word checklist, full-source ZIP and All-in-One ZIP with the latest handover documents, build information and verified SHA-256 checksums.
 
-## Current candidate — Stage 4.29 Persistent Signal & Outcome Tracking (v0.12.5, Build 54)
+## Current candidate — Stage 4.30 M5 Feed Timestamp Integrity (v0.12.6, Build 55)
 
 - Automatically records only fresh, qualified BUY/SELL decisions from Gold AI's existing M5 signal engine. WAIT, stale, conflicting or structurally invalid decisions are not captured.
 - Each M5 decision candle can create at most one record, preventing repeated refreshes or a same-candle direction flip from inflating the history.
@@ -467,3 +467,11 @@ For each update, verify the latest GitHub Actions run. Install the `Gold-AI-rele
 ### Latest Stage 4.29 verification note
 
 The post-sync chart smoke attempt exposed a QA harness scroll-limit issue: the script stopped before reaching the existing Signal Outcome Tracker card below the long Qualified Signal card. No app crash was recorded. The test was expanded from 12 to 18 scrolls in commit `3dc04f4`; a fresh CI rerun is pending. The corrected full CI run [49228303397](https://github.com/kymmmylia/Gold-AI/actions/runs/49228303397) passed 324 tests, signed build checks and all three emulator suites. The updated Word handover and All-in-One ZIP packaging also passed. Physical-device acceptance remains pending.
+
+## Stage 4.30 — M5 feed timestamp integrity
+
+- Adds a strict 30-second maximum pre-close skew between the public spot quote timestamp and the latest completed M5 close. The existing 90-second quote freshness gate remains unchanged.
+- Rejects a latest M5 candle timestamp that is not aligned to its expected five-minute boundary.
+- Revalidates completed-candle timestamp alignment for H4/H1/M30/M15/M5 before a directional live signal can remain visible.
+- Misaligned or temporally stale evidence fails closed to WAIT. BUY/SELL scoring weights, thresholds, risk rules and broker-execution restrictions are unchanged.
+- Stage 4.30 is under implementation and must pass the full regression, signed build and three emulator suites before release.

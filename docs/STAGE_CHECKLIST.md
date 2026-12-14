@@ -1,8 +1,8 @@
 # GOLD AI — LIVING STAGE CHECKLIST
 
 Last updated: 14 December 2026
-Current candidate: v0.12.5 / versionCode 54 / Build 54
-Current stage: 4.29 — Persistent Signal & Outcome Tracking
+Current candidate: v0.12.6 / versionCode 55 / Build 55 (candidate; not yet verified)
+Current stage: 4.30 — M5 Feed Timestamp Integrity (IN PROGRESS)
 Package: `com.goldai.mobile`
 Repository: https://github.com/kymmmylia/Gold-AI
 
@@ -70,7 +70,7 @@ Stage 4.29 code candidate before continuity-doc commits: `2261fdd72434b3858f3c36
 
 ## Upcoming stages — planned, not completed
 
-- [ ] 4.30 — Signal accuracy and live-feed quality follow-up: spot/OHLC timestamp alignment, quote freshness, completed M5, MTF readiness, duplicate/gap/anomaly handling and WAIT fail-closed behaviour. Do not loosen thresholds to force signals.
+- [ ] 4.30 — IN PROGRESS: M5 quote-to-close timestamp skew (30-second maximum), M5 candle boundary alignment, and H4/H1/M30/M15/M5 completed-candle alignment. Tests and CI pending.
 - [ ] 4.31 — Outcome tracker and historical replay cross-validation: 12-bar outcome horizon, pending/resolved states, DATA_GAP/AMBIGUOUS exclusions, retention, deduplication and truthful hit-rate disclosure.
 - [ ] 4.32 — Background monitor and notification device acceptance: permissions, scheduled execution, notification channels, offline/online recovery, reopen, reboot, Doze/OEM restrictions and duplicate prevention on the actual phone. Explain Android scheduling limits.
 - [ ] 4.33 — Android performance, lifecycle and storage audit: CPU, memory, battery, network, chart responsiveness, six-screen navigation, lifecycle, tracker retention and journal/backup stability.
@@ -158,3 +158,13 @@ The Android CI workflow now generates a fresh Word handover from README, UPGRADE
 - [x] Source ZIP, All-in-One ZIP and SHA256SUMS created; ZIP integrity and every checksum verified.
 - [ ] Actual physical-device acceptance remains pending.
 - [ ] PR #32 review/merge decision remains pending user approval.
+
+## Stage 4.30 — implementation checklist
+
+- [ ] Add a 30-second maximum pre-close skew check without changing the existing 90-second spot freshness rule.
+- [ ] Reject an off-boundary latest M5 candle timestamp from spot/OHLC comparison.
+- [ ] Block directional live signals when any required H4/H1/M30/M15/M5 completed-candle timestamp is off its timeframe boundary.
+- [ ] Add deterministic tests for 30-second boundary, greater-than-30-second skew, post-close quote, off-boundary M5, and off-boundary higher timeframe.
+- [ ] Verify fail-closed WAIT behavior; do not modify signal score weights or thresholds.
+- [ ] Run full regression, debug/release builds, package/signature/zipalign, in-place upgrade and all three emulator suites.
+- [ ] Generate the fresh Word handover, source ZIP and All-in-One ZIP with current docs and checksums after successful Build 55.

@@ -1,11 +1,12 @@
 # GOLD AI — MASTER GPT HANDOVER
 
 Last verified: 14 December 2026
-Status: Build 54 / v0.12.5 / versionCode 54 — Stage 4.29 candidate
+Status: Stage 4.30 IN PROGRESS — v0.12.6 / versionCode 55 / Build 55 candidate
 Repository: https://github.com/kymmmylia/Gold-AI
-Current feature branch: `stage-4.29-persistent-signal-outcome-tracking`
-Current PR: https://github.com/kymmmylia/Gold-AI/pull/32 (open, draft at last check)
-PR base branch: `gold-ai-upgrades`
+Current feature branch: `stage-4.30-m5-feed-timestamp-integrity` (stacked on Stage 4.29)
+Stage 4.29 PR #32: https://github.com/kymmmylia/Gold-AI/pull/32 (open/draft at last check)
+Stage 4.30 PR: pending creation after initial implementation commit
+Stage 4.30 base branch: `stage-4.29-persistent-signal-outcome-tracking`
 Stage 4.29 code candidate before continuity-doc commits: `2261fdd72434b3858f3c36ee99e885ad7089188c`. Subsequent commits added the handover/checklist/progress and README links. Always query the live branch tip and PR head; do not treat this historical SHA as current.
 Android application ID: `com.goldai.mobile`
 
@@ -151,3 +152,11 @@ The Android CI workflow now generates a fresh `Gold-AI-Master-Stage-Checklist-an
 ## Latest portable delivery verification
 
 Run 49228303397 generated the Word handover from 22 Markdown files and uploaded the signed APK, debug APK, source ZIP, Word document and All-in-One ZIP. The All-in-One ZIP includes README, current UPGRADE_PROGRESS, STAGE_CHECKLIST, GPT_HANDOVER, all stage audit Markdown files, BUILD-INFO and SHA256SUMS. The internal checksum manifest and ZIP integrity were verified. Physical-device acceptance is still pending.
+
+## Stage 4.30 active scope
+
+- Maximum pre-close skew between the public spot quote timestamp and latest completed M5 close: 30 seconds. The existing 90-second quote freshness rule is not relaxed.
+- Latest completed M5 candle open timestamp must align to the five-minute epoch boundary before spot/OHLC comparison can be trusted.
+- H4/H1/M30/M15/M5 completed-candle timestamps must align to their expected intraday timeframe boundaries before a directional live signal remains valid.
+- Invalid timestamp alignment or excessive spot-to-close skew blocks the directional signal to WAIT. No score weights, signal thresholds, risk rules, journal/tracker schemas or broker-execution behavior are changed.
+- Candidate release version: v0.12.6 / versionCode 55 / Build 55. CI and physical-device acceptance are pending.

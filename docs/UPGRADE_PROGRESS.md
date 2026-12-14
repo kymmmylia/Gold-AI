@@ -68,3 +68,12 @@ Current PR at last check: [#32](https://github.com/kymmmylia/Gold-AI/pull/32), d
 - The QA harness scroll limit correction (12 to 18 scrolls) resolved the false-negative tracker assertion; no app logic or scoring thresholds were changed.
 - The workflow generated a current Word handover from 22 Markdown files and packaged it with the APKs, full-source ZIP, README, current continuity Markdown and stage audits. The internal SHA256SUMS manifest and ZIP integrity were verified locally.
 - Actual physical-device acceptance remains pending. PR #32 remains open/draft; no merge or public release was performed.
+
+## Stage 4.30 — M5 feed timestamp integrity (IN PROGRESS)
+
+- Branch: `stage-4.30-m5-feed-timestamp-integrity`, stacked on the Stage 4.29 candidate branch.
+- Candidate release version: v0.12.6 / versionCode 55 / Build 55.
+- Scope: enforce maximum 30-second pre-close skew between the public spot quote and latest completed M5 close; reject off-boundary M5 candle timestamps; validate completed-candle timestamp alignment across H4/H1/M30/M15/M5 in live signal integrity.
+- Preserve the existing 90-second spot freshness gate, BUY/SELL/WAIT scoring weights and thresholds, MTF hierarchy, risk/news/anomaly/gap checks, journal/tracker storage, package ID and release signing identity.
+- Tests and full CI verification are pending. Do not mark Stage 4.30 complete or deliver Build 55 until regression, signed build, signature/zipalign and all emulator suites pass.
+- Stage 4.29 latest fully green CI: [49229673054](https://github.com/kymmmylia/Gold-AI/actions/runs/49229673054). Its physical-device acceptance remains pending.
