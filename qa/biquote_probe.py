@@ -107,7 +107,9 @@ def describe_gap(previous, following, interval):
             if missing_end is not None else None
         ),
         "overlaps_scorecm_daily_break_utc_context_only": (
-            overlaps_scorecm_daily_break(missing_start, missing_end)
+            interval <= 3_600
+            and delta <= 3_600 + interval
+            and overlaps_scorecm_daily_break(missing_start, missing_end)
             if missing_start is not None else False
         ),
     }
@@ -443,6 +445,61 @@ def aggregate_h1_to_h4(hourly_bars, now_epoch):
     return aggregated
 
 
+def compare_h4_buckets(app_style, direct_h4):
+    """Compare only the timestamps covered by the H1-derived H4 sample."""
+    app_by_time = {row["open_epoch"]: row for row in app_style}
+    direct_by_time = {row["open_epoch"]: row for row in direct_h4}
+    if not app_by_time:
+        return {
+            "status": "INCONCLUSIVE_NO_COMPLETE_H1_DERIVED_H4_BUCKETS",
+            "app_style_h4_buckets": 0,
+            "direct_h4_outside_h1_window_count": len(direct_by_time),
+        }
+
+    window_start = min(app_by_time)
+    window_end = max(app_by_time)
+    direct_in_window = {
+        stamp: row for stamp, row in direct_by_time.items()
+        if window_start <= stamp <= window_end
+    }
+    direct_outside_count = len(direct_by_time) - len(direct_in_window)
+    shared = sorted(set(app_by_time) & set(direct_in_window))
+    exact_matches, mismatches = [], []
+    for stamp in shared:
+        left, right = app_by_time[stamp], direct_in_window[stamp]
+        exact = all(left[key] == right[key] for key in ("open", "high", "low", "close"))
+        sample = {
+            "open_utc": datetime.fromtimestamp(stamp, timezone.utc).isoformat(),
+            "h1_aggregated": {key: left[key] for key in ("open", "high", "low", "close")},
+            "direct_h4": {key: right[key] for key in ("open", "high", "low", "close")},
+            "exact_ohlc_match": exact,
+        }
+        (exact_matches if exact else mismatches).append(sample)
+
+    direct_only = sorted(set(direct_in_window) - set(app_by_time))
+    app_only = sorted(set(app_by_time) - set(direct_in_window))
+    return {
+        "status": "OBSERVED",
+        "h1_window_start_utc": datetime.fromtimestamp(window_start, timezone.utc).isoformat(),
+        "h1_window_end_utc": datetime.fromtimestamp(window_end, timezone.utc).isoformat(),
+        "app_style_h4_buckets": len(app_by_time),
+        "direct_h4_buckets_in_h1_window": len(direct_in_window),
+        "direct_h4_outside_h1_window_count": direct_outside_count,
+        "shared_bucket_count": len(shared),
+        "direct_h4_only_bucket_count": len(direct_only),
+        "app_style_h4_only_bucket_count": len(app_only),
+        "direct_h4_only_buckets_utc": [
+            datetime.fromtimestamp(stamp, timezone.utc).isoformat() for stamp in direct_only[-20:]
+        ],
+        "app_style_h4_only_buckets_utc": [
+            datetime.fromtimestamp(stamp, timezone.utc).isoformat() for stamp in app_only[-20:]
+        ],
+        "shared_bucket_exact_ohlc_matches": len(exact_matches),
+        "shared_bucket_ohlc_mismatches": len(mismatches),
+        "shared_bucket_mismatch_examples": mismatches[-10:],
+    }
+
+
 def compare_h1_h4_aggregation():
     """Compare Biquote's direct H4 sample with Gold AI's strict H1-bucket rule."""
     try:
@@ -474,44 +531,14 @@ def compare_h1_h4_aggregation():
                 continue
 
         app_style = aggregate_h1_to_h4(h1_payload["bars"], now_epoch)
-        app_by_time = {row["open_epoch"]: row for row in app_style}
-        direct_by_time = {row["open_epoch"]: row for row in h4_closed}
-        shared = sorted(set(app_by_time) & set(direct_by_time))
-        exact_matches = []
-        mismatches = []
-        for stamp in shared:
-            left, right = app_by_time[stamp], direct_by_time[stamp]
-            exact = all(left[key] == right[key] for key in ("open", "high", "low", "close"))
-            sample = {
-                "open_utc": datetime.fromtimestamp(stamp, timezone.utc).isoformat(),
-                "h1_aggregated": {key: left[key] for key in ("open", "high", "low", "close")},
-                "direct_h4": {key: right[key] for key in ("open", "high", "low", "close")},
-                "exact_ohlc_match": exact,
-            }
-            (exact_matches if exact else mismatches).append(sample)
-
-        direct_only = sorted(set(direct_by_time) - set(app_by_time))
-        app_only = sorted(set(app_by_time) - set(direct_by_time))
-        return {
-            "status": "OBSERVED",
-            "source_scope": "Biquote reference snapshots only; not the Gold AI runtime feed or Market4You broker data.",
+        comparison = compare_h4_buckets(app_style, h4_closed)
+        comparison.update({
             "h1_closed_bars": len(h1_closed),
             "direct_h4_closed_bars": len(h4_closed),
-            "app_style_h4_buckets": len(app_style),
-            "shared_bucket_count": len(shared),
-            "direct_h4_only_bucket_count": len(direct_only),
-            "app_style_h4_only_bucket_count": len(app_only),
-            "direct_h4_only_buckets_utc": [
-                datetime.fromtimestamp(stamp, timezone.utc).isoformat() for stamp in direct_only[-20:]
-            ],
-            "app_style_h4_only_buckets_utc": [
-                datetime.fromtimestamp(stamp, timezone.utc).isoformat() for stamp in app_only[-20:]
-            ],
-            "shared_bucket_exact_ohlc_matches": len(exact_matches),
-            "shared_bucket_ohlc_mismatches": len(mismatches),
-            "shared_bucket_mismatch_examples": mismatches[-10:],
-            "note": "Direct H4 and H1-derived H4 may use different upstream construction. Differences are diagnostic, not an automatic failure or price-parity threshold.",
-        }
+            "source_scope": "Biquote reference snapshots only; not the Gold AI runtime feed or Market4You broker data.",
+            "note": "Comparison is restricted to the shared H1 history window. Direct H4 and H1-derived H4 may use different upstream construction; differences are diagnostic, not an automatic failure or price-parity threshold.",
+        })
+        return comparison
     except Exception as exc:
         return {"status": "UNAVAILABLE", "error": repr(exc)}
 

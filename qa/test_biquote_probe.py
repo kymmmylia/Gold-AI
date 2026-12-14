@@ -3,7 +3,7 @@ from unittest.mock import patch
 from biquote_probe import compare_quotes, coverage_snapshot, fetch_xaus_quote
 from datetime import datetime, timezone
 
-from biquote_probe import parse_utc, parse_bar, summarize_bars, aggregate_h1_to_h4
+from biquote_probe import parse_utc, parse_bar, summarize_bars, aggregate_h1_to_h4, compare_h4_buckets
 
 
 def stamp(epoch):
@@ -154,6 +154,31 @@ class BiquoteProbeTests(unittest.TestCase):
         self.assertEqual(result[0]["high"], 106)
         self.assertEqual(result[0]["low"], 98)
         self.assertEqual(result[0]["close"], 103)
+
+
+    def test_multiday_weekend_gap_is_not_misclassified_as_daily_scorecm_break(self):
+        start = int(datetime(2026, 12, 11, 21, 45, tzinfo=timezone.utc).timestamp())
+        end = int(datetime(2026, 12, 13, 23, 0, tzinfo=timezone.utc).timestamp())
+        result = summarize_bars([bar(start), bar(end)], end + 900, 900)
+        self.assertFalse(result["gap_observations"][0]["overlaps_scorecm_daily_break_utc_context_only"])
+
+    def test_h1_h4_comparison_uses_only_common_history_window(self):
+        app = [
+            dict(open_epoch=14_400, open=1, high=2, low=0.5, close=1.5),
+            dict(open_epoch=28_800, open=1.5, high=2.5, low=1, close=2),
+        ]
+        direct = [
+            dict(open_epoch=0, open=9, high=10, low=8, close=9),
+            dict(open_epoch=14_400, open=1, high=2, low=0.5, close=1.5),
+            dict(open_epoch=21_600, open=3, high=4, low=2, close=3.5),
+            dict(open_epoch=28_800, open=1.5, high=2.5, low=1, close=2),
+            dict(open_epoch=43_200, open=7, high=8, low=6, close=7.5),
+        ]
+        result = compare_h4_buckets(app, direct)
+        self.assertEqual(result["shared_bucket_count"], 2)
+        self.assertEqual(result["direct_h4_only_bucket_count"], 1)
+        self.assertEqual(result["direct_h4_outside_h1_window_count"], 2)
+        self.assertEqual(result["shared_bucket_exact_ohlc_matches"], 2)
 
 
 if __name__ == "__main__":
