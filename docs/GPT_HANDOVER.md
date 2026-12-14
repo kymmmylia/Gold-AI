@@ -61,7 +61,7 @@ Never invent a win rate or describe the descriptive outcome hit rate as win prob
 
 ## 5. Verification snapshot — recheck live before release
 
-- Last fully green CI run: https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047 — 324 unit tests, debug and signed release builds, package/version/certificate/zipalign checks, source and All-in-One ZIP checksum checks, Build 53 → Build 54 in-place emulator update, and all three emulator suites passed.
+- Latest fully green CI run: https://github.com/kymmmylia/Gold-AI/actions/runs/49228303397 — 324 unit tests (zero skipped/errors/failures), debug and signed release builds, package/version/certificate/zipalign checks, Word handover generation from 22 Markdown files, source and All-in-One ZIP packaging, and all three emulator suites passed (navigation, monitor and Live Chart controls).
 - Post-sync run 49221538920 completed with build, background-monitor and navigation suites passing, but the chart smoke suite failed during an ADB screenshot capture timeout / emulator connection closure. The failure was treated as an emulator transport issue because the captured UI showed the Live Chart before the timeout; nevertheless, an isolated chart rerun is required. Do not call that run fully green.
 - Physical-device acceptance on the user's actual phone remains pending. Emulator success is not phone acceptance.
 - PR #32 was open and draft at the last check. Never claim it is merged until GitHub confirms it.
@@ -136,7 +136,7 @@ The repository is the canonical source of truth; the Word file and All-in-One ZI
 
 You are continuing my existing **Gold AI Android application**. First read `README.md`, `docs/UPGRADE_PROGRESS.md`, `docs/STAGE_CHECKLIST.md`, and `docs/GPT_HANDOVER.md` from the GitHub repository, then verify live branch, PR, commits and GitHub Actions. Work only in https://github.com/kymmmylia/Gold-AI and package `com.goldai.mobile`. Never touch or combine with Gold Quant AI or any other project.
 
-Current baseline in this handover: v0.12.5 / versionCode 54 / Build 54 / Stage 4.29. The last fully green CI run is 49220148047. Post-sync run 49221538920 had build, monitor and navigation pass but chart smoke fail on an ADB screenshot timeout; isolated chart rerun is pending. Physical-device acceptance is pending. PR #32 was open/draft at last check; verify its current status and head SHA.
+Current baseline in this handover: v0.12.5 / versionCode 54 / Build 54 / Stage 4.29. The latest fully green CI run is 49228303397: 324 tests, signed build, packaging and all three emulator suites passed. The earlier tracker visibility false-negative was fixed by QA harness commit 3dc04f4. Physical-device acceptance is still pending. PR #32 was open/draft at last check; verify its current status and head SHA.
 
 Keep the app analysis/paper-research only; broker order execution stays disabled. The original separate 28-feature model specification/source is missing from this repository: do not claim parity or import Gold Quant AI code. Preserve all six screens, premium UI, BUY/SELL/WAIT safeguards, score weights/thresholds, live feed integrity, MTF/risk/news gates, journal data and backup schema, package ID, release signing identity and update-in-place compatibility.
 
@@ -147,3 +147,7 @@ After each new signed APK, generate a fresh Word checklist, full-source ZIP and 
 ## Permanent Word / ZIP packaging implementation
 
 The Android CI workflow now generates a fresh `Gold-AI-Master-Stage-Checklist-and-GPT-Handover.docx` from the current README, progress log, stage checklist, GPT handover and stage audit Markdown files. Every signed All-in-One ZIP includes the current Word checklist, README, all current continuity Markdown files, stage audits, APKs, source ZIP, BUILD-INFO and SHA256SUMS covering every included file. Verify the workflow run and artifacts; do not claim the package exists until CI uploads it successfully.
+
+## Latest portable delivery verification
+
+Run 49228303397 generated the Word handover from 22 Markdown files and uploaded the signed APK, debug APK, source ZIP, Word document and All-in-One ZIP. The All-in-One ZIP includes README, current UPGRADE_PROGRESS, STAGE_CHECKLIST, GPT_HANDOVER, all stage audit Markdown files, BUILD-INFO and SHA256SUMS. The internal checksum manifest and ZIP integrity were verified. Physical-device acceptance is still pending.

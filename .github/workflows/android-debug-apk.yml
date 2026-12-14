@@ -139,7 +139,7 @@ jobs:
           cp README.md delivery/
           cp docs/UPGRADE_PROGRESS.md docs/STAGE_CHECKLIST.md docs/GPT_HANDOVER.md delivery/docs/
           find docs -maxdepth 1 -type f -name 'STAGE_*.md' ! -name 'STAGE_CHECKLIST.md' -exec cp {} delivery/docs/ \;
-          cat > delivery/BUILD-INFO.txt <<'EOF'
+          cat > delivery/BUILD-INFO.txt <<EOF
           App: Gold AI
           Version: 0.12.5
           Version code: 54

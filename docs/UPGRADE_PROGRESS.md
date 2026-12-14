@@ -58,3 +58,13 @@ Current PR at last check: [#32](https://github.com/kymmmylia/Gold-AI/pull/32), d
 - Corrected `qa/smoke.py` in commit `3dc04f4ecd7b975f888f47a89387b84a55458aac` to allow 18 scrolls and include visible UI labels in a failure message. This is a test-harness correction only; no app logic, scoring, thresholds or signal rules changed.
 - Fresh CI rerun after this correction is pending. The last fully green matrix remains [49220148047](https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047). Physical-device acceptance is still pending.
 - The Android workflow now generates a fresh Word handover and includes the current Markdown continuity records and stage audits in every signed All-in-One delivery ZIP, with checksums covering all included files.
+
+## 2026-12-14 — Stage 4.29 verification passed and portable delivery pipeline validated
+
+- Workflow run [49228303397](https://github.com/kymmmylia/Gold-AI/actions/runs/49228303397) completed successfully on commit `f33a1afe28d5faf1ae1eae1ae3c5adc9d4a7a854`.
+- Regression: 324 tests, zero skipped, zero errors and zero failures.
+- Debug and signed release builds passed. Package `com.goldai.mobile`, version `0.12.5`, versionCode `54`, release certificate SHA-256 and zipalign checks passed.
+- Emulator smoke suites all passed: six-screen navigation, background monitor/recovery, and Signals tracker plus Live Chart controls.
+- The QA harness scroll limit correction (12 to 18 scrolls) resolved the false-negative tracker assertion; no app logic or scoring thresholds were changed.
+- The workflow generated a current Word handover from 22 Markdown files and packaged it with the APKs, full-source ZIP, README, current continuity Markdown and stage audits. The internal SHA256SUMS manifest and ZIP integrity were verified locally.
+- Actual physical-device acceptance remains pending. PR #32 remains open/draft; no merge or public release was performed.
