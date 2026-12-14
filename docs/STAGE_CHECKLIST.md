@@ -1,7 +1,7 @@
 # GOLD AI — LIVING STAGE CHECKLIST
 
 Last updated: 14 December 2026
-Current candidate: v0.12.6 / versionCode 55 / Build 55 (Android CI 49269483466 green; evidence-only QA 49278281583 passed; XAUS live-feed acceptance still failed)
+Current candidate: v0.12.6 / versionCode 55 / Build 55 (PR CI 49302158216 passed 345 Kotlin tests, 42 Python tests and all three emulator suites; actual-phone and XAUS live-feed acceptance remain pending)
 Current stage: 4.30 — M5 Feed Timestamp Integrity (PARTIAL)
 Package: `com.goldai.mobile`
 Repository: https://github.com/kymmmylia/Gold-AI
@@ -17,8 +17,9 @@ Repository: https://github.com/kymmmylia/Gold-AI
 - [ ] PR #32 final review and merge decision; it was open/draft at last check. Do not merge without user approval.
 - [ ] Stage 4.29 closeout after remaining evidence is reviewed.
 
-Latest Stage 4.30 signed Android CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49269483466
-Latest Stage 4.30 evidence-only feed QA: https://github.com/kymmmylia/Gold-AI/actions/runs/49278281583
+Latest Stage 4.30 signed Android CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49302158216
+Latest Stage 4.30 cross-endpoint feed QA: https://github.com/kymmmylia/Gold-AI/actions/runs/49293935091
+Latest raw XAUS M5 probe: https://github.com/kymmmylia/Gold-AI/actions/runs/49302146499
 Latest Stage 4.29 fully green CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49229673054
 Previous fully green CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047
 Previous post-sync CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49221538920
@@ -73,7 +74,7 @@ Stage 4.29 code candidate before continuity-doc commits: `2261fdd72434b3858f3c36
 
 ## Upcoming stages — planned, not completed
 
-- [ ] 4.30 — IN PROGRESS: M5 quote-to-close timestamp skew (30-second maximum), M5 candle boundary alignment, and H4/H1/M30/M15/M5 completed-candle alignment. Tests and CI pending.
+- [ ] 4.30 — PARTIAL: timestamp/skew gates and signed Build 55 CI/emulator verification passed in run 49302158216. Live XAUS acceptance remains blocked: latest M5 tail was 672.61 s old and 112 s off-grid, with four non-300-second steps; published chart timestamp semantics are undefined. Keep WAIT; no provider switch; hold Stage 4.31.
 - [ ] 4.31 — Outcome tracker and historical replay cross-validation: 12-bar outcome horizon, pending/resolved states, DATA_GAP/AMBIGUOUS exclusions, retention, deduplication and truthful hit-rate disclosure.
 - [ ] 4.32 — Background monitor and notification device acceptance: permissions, scheduled execution, notification channels, offline/online recovery, reopen, reboot, Doze/OEM restrictions and duplicate prevention on the actual phone. Explain Android scheduling limits.
 - [ ] 4.33 — Android performance, lifecycle and storage audit: CPU, memory, battery, network, chart responsiveness, six-screen navigation, lifecycle, tracker retention and journal/backup stability.
@@ -297,3 +298,15 @@ The Android CI workflow now generates a fresh Word handover from README, UPGRADE
 - [x] Reproduced the age discrepancy on M1, M5 and M15 and another Biquote rollover.
 - [ ] All nine XAUS final points failed grid alignment. Confirm documented semantics and repeat across a relevant transition.
 - [ ] Verify D1 provenance, synchronized broker evidence and separate phone checks. Keep WAIT and hold Stage 4.31.
+
+
+## Latest Stage 4.30 verification and remaining acceptance gates • 14 December 2026
+
+- [x] [PR CI run 49302158216](https://github.com/kymmmylia/Gold-AI/actions/runs/49302158216): 345 Kotlin tests and 42 Python tests passed; signed Build 55, package/version/certificate/zipalign checks passed; Build 54 → 55 emulator install-over passed; monitor, navigation and Live Chart emulator suites passed.
+- [x] The Live Chart emulator displayed UNVERIFIED and the Signals screen retained WAIT when the M5 timestamp was off-grid.
+- [x] [Raw XAUS probe 49302146499](https://github.com/kymmmylia/Gold-AI/actions/runs/49302146499) captured 934 rows, one off-grid final point (112-second offset), four non-300-second steps and a 672.61-second-old tail despite a recent HTTP response.
+- [ ] Obtain written XAUS documentation/confirmation for chart `t` semantics, final-point completion state, interval alignment, chart-specific `updated_at`, `data_state` scope and session/gap calendar.
+- [ ] Repeat M1/M5/M15 and higher-timeframe observations across a documented provider session transition. Do not normalize, drop or synthesize candles.
+- [ ] Obtain synchronized Market4You bid/ask midpoint evidence if available. Biquote's ScoreCM.com feed is not proof of Market4You parity.
+- [ ] Complete actual-phone acceptance separately for Build 54 and Build 55. Emulator success is not physical-device acceptance.
+- [ ] Keep the 30-second pre-close and 90-second spot freshness gates unchanged. No provider switch without explicit user approval. Do not start Stage 4.31 until Stage 4.30 live-feed acceptance is resolved.

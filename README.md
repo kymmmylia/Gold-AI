@@ -4,7 +4,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Last signed release baseline: `0.12.5` (versionCode 54) — Stage 4.29. Stage 4.30 signed candidate: `0.12.6` (versionCode 55); 345 tests and all emulator suites passed (run 49269483466). Evidence-only feed QA 49278281583 passed 18 Python tests and Biquote rollover checks, but XAUS live acceptance still failed. See the [Stage 4.30 audit](docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md).
+- Last signed release baseline: `0.12.5` (versionCode 54) — Stage 4.29. Stage 4.30 signed QA candidate: `0.12.6` (versionCode 55). PR verification [49302158216](https://github.com/kymmmylia/Gold-AI/actions/runs/49302158216) passed 345 Kotlin tests, 42 Python tests and all three emulator suites. Actual-phone acceptance and XAUS live-feed acceptance remain pending. See the [Stage 4.30 audit](docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md).
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 
@@ -28,7 +28,7 @@ At every stage, update all three documents plus this README and the relevant sta
 - A descriptive hit rate is withheld until at least 30 resolved WIN/LOSS records exist. This is historical reference-candle analysis, not a win probability, broker fill, executed trade or forecast.
 - The optional Stage 4.28 background monitor also updates pending outcomes when the user has opted in and fresh, consistent market evidence is available. Android may defer scheduled checks; continuous monitoring is not guaranteed.
 - Retains analysis/paper-research only. No broker order execution, no changes to signal scoring thresholds, no Gold Quant AI imports, and no claim of equivalence to the missing separate 28-feature model.
-- Last signed release baseline remains Build 54 / v0.12.5. Stage 4.30 Build 55 candidate is v0.12.6 / versionCode 55. CI run [49265128744](https://github.com/kymmmylia/Gold-AI/actions/runs/49265128744) passed 344 tests, signed APK verification, Build 54-to-55 install-over and all three emulator suites. Live XAUS M5 acceptance still fails: the app correctly shows UNVERIFIED and WAIT. Build 55 is a QA candidate, not a production-approved feed release; physical-device acceptance remains pending.
+- Stage 4.30 Build 55 remains v0.12.6 / versionCode 55. PR CI [49302158216](https://github.com/kymmmylia/Gold-AI/actions/runs/49302158216) passed 345 Kotlin tests, 42 Python tests, signed package/certificate/zipalign checks, Build 54-to-55 install-over and all three emulator suites (monitor, navigation and Live Chart). The emulator showed an off-grid M5 timestamp, correctly displayed UNVERIFIED and retained WAIT. Build 55 remains a QA candidate, not a production-approved feed release; actual-phone acceptance remains pending.
 
 ## Historical baseline — Stage 4.23 Advanced Multi-Timeframe Signal Validation (v0.11.8, Build 47)
 
@@ -525,3 +525,8 @@ Build 55 now rejects fractional chart timestamps before conversion. Run 49262096
 ### Stage 4.30 • HTTP timing evidence • 14 December 2026
 
 [QA run 49291159679](https://github.com/kymmmylia/Gold-AI/actions/runs/49291159679) passed 35 tests. All nine XAUS M1/M5/M15 chart responses ended off-grid, with final points 613–710 seconds old despite HTTP Age of 7–59 seconds. [Stage 4.30 remains PARTIAL](docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md). Build 55 remains a signed QA candidate. No Android provider change.
+
+
+## Latest Stage 4.30 provider-contract finding • 14 December 2026
+
+The live [XAUS API documentation](https://xaus.com/api/) defines chart `t` only as Unix seconds and does not specify candle-open/close semantics, interval-boundary guarantees or whether the final point is complete. Its `data_state` describes the core gold price at response generation, not a documented per-candle age. The first-party `/intraday` endpoint contains five-minute `t,p` samples, not OHLC, so it cannot replace the chart feed. Latest raw probe [49302146499](https://github.com/kymmmylia/Gold-AI/actions/runs/49302146499) observed a 672.6-second-old M5 tail, 112 seconds off-grid, despite a recent HTTP response and `data_state.status=fresh`. Keep WAIT fail-closed and do not switch providers without explicit approval. Stage 4.30 remains PARTIAL; see the [full audit](docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md).

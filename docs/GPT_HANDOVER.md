@@ -1,9 +1,9 @@
 # GOLD AI — MASTER GPT HANDOVER
 
 Last verified: 14 December 2026
-Status: Stage 4.30 PARTIAL — signed baseline v0.12.6 / versionCode 55 / Build 55; latest cross-endpoint QA run 49293935091 passed 42 Python tests. Latest comparison observed spot 44s old, first-party intraday 327s old and chart M5 639s old. XAUS M5 timestamp semantics remain unverified; no provider switch.
+Status: Stage 4.30 PARTIAL — v0.12.6 / versionCode 55 / Build 55. PR CI run 49302158216 passed 345 Kotlin tests, 42 Python tests, signed build checks and all three emulator suites. Raw XAUS M5 probe run 49302146499 observed a 672.61-second-old final point, 112 seconds off-grid and four non-300-second steps; data_state was fresh/age 0 while as_of was 672.61 seconds old and updated_at was absent. Production chart timestamp semantics remain unverified; keep WAIT and do not switch providers.
 Repository: https://github.com/kymmmylia/Gold-AI
-Current feature branch: `stage-4.30-m5-feed-timestamp-integrity` (latest evidence-only QA commit `10386a07ff760d2bcbc66a0216e23c21271852f2`; always recheck live branch head; stacked on Stage 4.29)
+Current feature branch: `stage-4.30-m5-feed-timestamp-integrity` (latest branch-sync commit before this evidence/documentation update: `20f0866b253484bc04d251908202bfe6cdbed398`; always recheck live branch head; stacked on Stage 4.29)
 Stage 4.29 PR #32: https://github.com/kymmmylia/Gold-AI/pull/32 (open/draft at last check)
 Stage 4.30 PR #33: https://github.com/kymmmylia/Gold-AI/pull/33 (open/draft)
 Stage 4.30 base branch: `stage-4.29-persistent-signal-outcome-tracking`
@@ -338,3 +338,14 @@ Biquote passed the 13:00 UTC M5 rollover. The two absolute differences against X
 ## 14 December 2026 • Cross-endpoint market-feed comparison • Stage 4.30 PARTIAL
 
 Evidence-only run [49293935091](https://github.com/kymmmylia/Gold-AI/actions/runs/49293935091) passed 42 Python QA tests. One observed comparison recorded live spot quote age of 44 seconds, XAUS first-party intraday age of 327 seconds, and Yahoo-proxy chart M5 tail age of 639 seconds. The chart M5 point was approximately 312 seconds older than the first-party intraday point. This is one observation, not a documented provider SLA or proof of root cause. No production provider, parser, signal threshold, session policy, or signing change was made. Preserve raw timestamps and fail-closed WAIT. Build 55 remains the last verified signed Android candidate; physical-device acceptance for Builds 54 and 55 remains pending. PR #33 remains open/draft; no PR merge or public release.
+
+
+## 14 December 2026 • Latest Stage 4.30 CI and XAUS contract review • PARTIAL
+
+- [PR CI run 49302158216](https://github.com/kymmmylia/Gold-AI/actions/runs/49302158216) passed 345 Kotlin tests, 42 Python tests, signed Build 55 package/version/signing-certificate/zipalign checks, Build 54 → 55 emulator install-over, and all three emulator suites. The monitor, navigation and Live Chart smoke jobs passed. This is v0.12.6 / versionCode 55 / Build 55, not a new version increment.
+- [Signed APK artifact](https://github.com/kymmmylia/Gold-AI/actions/runs/49302158216/artifacts/16757874333) · [All-in-One ZIP](https://github.com/kymmmylia/Gold-AI/actions/runs/49302158216/artifacts/16757489681) · [Full source ZIP](https://github.com/kymmmylia/Gold-AI/actions/runs/49302158216/artifacts/16760465035) · [Word checklist](https://github.com/kymmmylia/Gold-AI/actions/runs/49302158216/artifacts/16758188868).
+- The emulator correctly displayed WAIT and UNVERIFIED for the off-grid M5 close. Build 55 actual-phone acceptance remains pending; Build 54 actual-phone acceptance also remains a separate open item.
+- Latest independent XAUS raw M5 probe [49302146499](https://github.com/kymmmylia/Gold-AI/actions/runs/49302146499): 934 rows; one off-grid tail at 13:51:52Z (112-second offset), four non-300-second steps; tail age 672.61 s at receipt 14:03:04.610Z. data_state reported fresh and age_seconds=0, but as_of was 672.61 s old and updated_at was absent. HTTP Age was 27 s and HTTP Date was close to receipt, proving transport recency does not establish candle recency.
+- The live [XAUS API page](https://xaus.com/api/) says chart `t` is Unix seconds but does not define open/close semantics or a completed-bar guarantee. It defines `data_state` as the core gold-price state, not per-candle freshness. Its `/intraday` endpoint is five-minute `t,p` samples, not OHLC. The checked-in [OpenAPI YAML](https://github.com/misix-git/xaus-api/blob/main/openapi.yaml) is version 1.5 while the live docs changelog lists v1.7; the published contract needs clarification.
+- Do not round, floor, shift or discard the final chart point; do not synthesize OHLC from intraday samples. Keep the production provider unchanged pending explicit approval. Biquote's ScoreCM.com tick source does not establish Market4You parity.
+- Next: obtain written XAUS timestamp/session/metadata semantics; repeat raw interval samples across a documented transition; compare synchronized Market4You bid/ask midpoints if available; complete separate physical-phone acceptance for Builds 54 and 55. Keep the 30-second pre-close and 90-second spot gates unchanged. Stage 4.30 remains PARTIAL; hold Stage 4.31.

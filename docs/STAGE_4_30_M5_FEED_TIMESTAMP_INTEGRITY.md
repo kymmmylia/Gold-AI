@@ -196,3 +196,31 @@ Each interval used its own receipt time. Earlier M5 final timestamps disappeared
 Biquote passed the 13:00 UTC M5 rollover. The two absolute differences against XAUS were 0.122305% and 0.107904% at 55 and 76 seconds of quote skew. No synchronized Market4You reference or approved price threshold was available. All 21 shared H4 buckets matched the strict H1 aggregation. The 4 December H4 observation inside the D1 gap remains unresolved.
 
 **Next checks.** Obtain the production provider's documented final-point meaning and session calendar, verify fresh aligned samples across a documented transition, and check synchronized Market4You observations if available. Do not infer acceptance from additional midday samples. Keep XAUS until explicit approval for any provider change. Physical Builds 54 and 55 remain separate pending checks. Hold Stage 4.31.
+
+## 14 December 2026 • XAUS public API contract review and latest Build 55 verification • PARTIAL
+
+### Published provider contract review
+
+Reviewed the live [XAUS API documentation](https://xaus.com/api/) and the linked [machine-readable OpenAPI source](https://github.com/misix-git/xaus-api/blob/main/openapi.yaml).
+
+- The live `/api/v1/chart` documentation describes OHLCV points `{t,o,h,l,c,v}`, with `t` in Unix seconds, and identifies the chart endpoint as outside-source chart data. It does **not** define whether `t` is candle-open time, candle-close time or another observation time; it does not promise that every point is aligned to the requested interval or that the final point is complete.
+- The chart example includes `data_state` but does not show `updated_at`. The general documentation says `updated_at` is response-generation time and instructs automated clients to compare it with current time when a caching layer may return an old response. Recent live chart probes recorded `updated_at` absent/null.
+- The documentation says `data_state` describes the core gold price and its freshness at response-generation time. It is not a documented per-candle age guarantee. A recent HTTP response and `data_state.status=fresh` therefore cannot by themselves prove that the last OHLC point is current.
+- The live API changelog lists v1.7, while the checked-in OpenAPI YAML identifies itself as v1.5. The live API page documents `/intraday` as a five-minute first-party sample (`interval_seconds=300`, points contain only `t,p`); the older OpenAPI summary describes a two-minute cadence. Treat these as documentation inconsistencies requiring provider clarification.
+- The first-party intraday endpoint is a sampled price series, not OHLC. It cannot replace the OHLC chart feed without inventing candle highs/lows. Keep it as independent freshness evidence only.
+
+### Latest live evidence
+
+- Cross-endpoint evidence run [49293935091](https://github.com/kymmmylia/Gold-AI/actions/runs/49293935091) passed 42 Python QA tests. One observed sample recorded spot quote age 44 s, first-party intraday tail age 327 s and Yahoo-proxy chart M5 tail age 639 s; the chart tail was 312 s older than the intraday tail. This is an observation, not a root-cause determination or provider SLA.
+- Independent raw M5 probe in [Build 55 run 49302146499](https://github.com/kymmmylia/Gold-AI/actions/runs/49302146499): 934 rows; zero malformed, duplicate or out-of-order timestamps; one off-grid final point at `2026-12-14T13:51:52Z`, 112 s off the 300-second grid; four non-300-second adjacent steps. It was received at `14:03:04.610Z`, so the tail was 672.61 s old. The response reported `data_state.status=fresh`, `age_seconds=0`, `as_of=13:51:52Z` (672.61 s old), and no usable `updated_at`. HTTP Date was 0.61 s from receipt and HTTP Age was 27 s; neither made the OHLC tail current.
+- Full PR verification [49302158216](https://github.com/kymmmylia/Gold-AI/actions/runs/49302158216) passed 345 Kotlin tests and 42 Python tests, signed Build 55 package/certificate/zipalign checks, Build 54 → 55 emulator install-over, and all three emulator suites. Live Chart showed the M5 comparison as UNVERIFIED; the Signals screen remained WAIT. The emulator observed a non-aligned M5 close timestamp (`14:03:32Z`) against a spot observation at `14:08:31Z`. This is correct fail-closed behaviour, not live-feed acceptance.
+
+### Required next evidence
+
+1. Obtain written XAUS confirmation of the chart `points[].t` meaning for each interval, whether the final point is forming or completed, boundary-alignment guarantees, chart-specific `updated_at` semantics, the scope of `data_state`, and the applicable session/gap calendar.
+2. Repeat raw M1/M5/M15 and higher-timeframe samples across a provider-documented session transition. Preserve every raw timestamp; do not round, floor, shift, discard or synthesize bars.
+3. Obtain synchronized Market4You bid/ask midpoint observations if available. Biquote's ScoreCM.com tick source does not establish Market4You parity.
+4. Keep the 30-second pre-close and 90-second spot freshness safeguards unchanged. No provider switch, scoring change, session-policy change, PR merge or Stage 4.31 until the live-feed acceptance gate is resolved and the user explicitly approves any provider change.
+5. Physical-device acceptance for Builds 54 and 55 remains separate and pending.
+
+Stage 4.30 remains **PARTIAL**. The automated implementation/build/emulator checks pass; the production XAUS candle contract and live-feed acceptance do not.
