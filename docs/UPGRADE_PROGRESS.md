@@ -45,9 +45,9 @@ For every new signed APK, regenerate a fresh Word (.docx) checklist from the lat
 
 New GPT accounts must read README, UPGRADE_PROGRESS, STAGE_CHECKLIST and GPT_HANDOVER first, then verify live branch/PR/CI. Never rely only on ChatGPT Memory or this account's conversation history.
 
-## Latest post-sync CI note
+## Historical chart smoke failures — superseded by successful reruns
 
-Run [49221538920](https://github.com/kymmmylia/Gold-AI/actions/runs/49221538920) completed with build, background-monitor and navigation checks passing, but chart smoke failed during ADB screenshot capture / emulator connection closure. Treat as an emulator transport failure pending isolated chart rerun; do not call this run fully green. The prior full green run [49220148047](https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047) passed all three emulator suites. Physical-device acceptance remains pending.
+Run [49221538920](https://github.com/kymmmylia/Gold-AI/actions/runs/49221538920) and isolated attempt [49224870321](https://github.com/kymmmylia/Gold-AI/actions/runs/49224870321) did not complete the chart suite. Investigation showed the latter failure was a QA harness scroll-limit false negative: the tracker card was below the long Qualified Signal card and the test stopped after 12 swipes. The harness was corrected to 18 swipes in commit `3dc04f4`. The corrected full run [49228303397](https://github.com/kymmmylia/Gold-AI/actions/runs/49228303397) passed all emulator suites. Do not treat the historical failures as current blockers. Physical-device acceptance remains pending.
 
 Current PR at last check: [#32](https://github.com/kymmmylia/Gold-AI/pull/32), draft/open. Verify current state before any merge or release.
 
@@ -56,7 +56,7 @@ Current PR at last check: [#32](https://github.com/kymmmylia/Gold-AI/pull/32), d
 - Confirmed the post-sync chart smoke failure was not the previously suspected screenshot timeout. Workflow run [49224870321, attempt 2](https://github.com/kymmmylia/Gold-AI/actions/runs/49224870321) passed build/signing, monitor and navigation; the chart job failed at the tracker visibility assertion after 12 scrolls.
 - Reviewed the uploaded `ui54-chart` artifact and `MainActivity.kt`: the tracker card is in `SignalsScreen` directly after the long Qualified Signal card. Screenshot evidence at the final failed iteration showed the bottom of the Qualified Signal card; the test had not scrolled far enough to reach the tracker. No app crash was recorded.
 - Corrected `qa/smoke.py` in commit `3dc04f4ecd7b975f888f47a89387b84a55458aac` to allow 18 scrolls and include visible UI labels in a failure message. This is a test-harness correction only; no app logic, scoring, thresholds or signal rules changed.
-- Fresh CI rerun after this correction is pending. The last fully green matrix remains [49220148047](https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047). Physical-device acceptance is still pending.
+- Corrected full CI run [49228303397](https://github.com/kymmmylia/Gold-AI/actions/runs/49228303397) passed all emulator suites. A follow-up documentation/package run [49229673054](https://github.com/kymmmylia/Gold-AI/actions/runs/49229673054) also passed all four jobs. Physical-device acceptance is still pending.
 - The Android workflow now generates a fresh Word handover and includes the current Markdown continuity records and stage audits in every signed All-in-One delivery ZIP, with checksums covering all included files.
 
 ## 2026-12-14 — Stage 4.29 verification passed and portable delivery pipeline validated
@@ -68,3 +68,11 @@ Current PR at last check: [#32](https://github.com/kymmmylia/Gold-AI/pull/32), d
 - The QA harness scroll limit correction (12 to 18 scrolls) resolved the false-negative tracker assertion; no app logic or scoring thresholds were changed.
 - The workflow generated a current Word handover from 22 Markdown files and packaged it with the APKs, full-source ZIP, README, current continuity Markdown and stage audits. The internal SHA256SUMS manifest and ZIP integrity were verified locally.
 - Actual physical-device acceptance remains pending. PR #32 remains open/draft; no merge or public release was performed.
+
+## 2026-12-14 — Latest handover and delivery verification
+
+- Current branch commit `1d26897a2d04322073db96dad05c48e58030fb75` was verified by CI run [49229673054](https://github.com/kymmmylia/Gold-AI/actions/runs/49229673054); build, navigation, background-monitor and chart jobs all passed.
+- The signed release remains Gold AI v0.12.5 / versionCode 54 / Build 54 / package `com.goldai.mobile`; analysis-only mode and broker execution disabled.
+- The All-in-One ZIP includes the signed APK, debug APK, full-source ZIP, Word master checklist, README, current continuity documents, stage audit notes, BUILD-INFO and SHA256SUMS. ZIP integrity and every manifest checksum were verified.
+- PR #32 remains open/draft and has not been merged. No public release was performed.
+- Actual-phone acceptance remains pending. Stage 4.29 is not closed until the user verifies installation/update-over, six-screen navigation, Signal Outcome Tracker persistence, Live Chart interactions and the opt-in background monitor on the physical Android phone.

@@ -66,7 +66,7 @@ Stage 4.29 code candidate before continuity-doc commits: `2261fdd72434b3858f3c36
 - [x] 4.26 — signal audit; separate original 28-feature source/specification remains missing.
 - [x] 4.27 — interactive professional Live Chart.
 - [x] 4.28 — opt-in Android background monitor; real-device scheduling acceptance remains open.
-- [x] 4.29 — persistent qualified M5 signal/outcome tracking implementation and CI/emulator verification complete; physical-device acceptance remains open.
+- [ ] 4.29 — persistent qualified M5 signal/outcome tracking implementation and CI/emulator verification passed; actual-phone acceptance remains pending, so the stage is not yet closed.
 
 ## Upcoming stages — planned, not completed
 
@@ -140,9 +140,13 @@ Stage 4.29 code candidate before continuity-doc commits: `2261fdd72434b3858f3c36
 
 Never mark a stage complete based only on code being committed or an APK being built. Do not treat emulator results as actual-phone acceptance.
 
-## Latest Stage 4.29 QA note
+## Latest Stage 4.29 QA and device-acceptance status
 
-The second chart smoke attempt did not reach the tracker card because the test stopped scrolling too early. The app source contains the tracker directly after the long Qualified Signal card; screenshot evidence showed the test at the bottom of that card. The test harness now allows 18 scrolls and emits better diagnostics. Wait for the fresh CI run before closing Stage 4.29. Do not classify this as an ADB transport timeout or an app crash.
+The earlier chart smoke failure was a QA scroll-limit false negative, not an app crash or ADB screenshot timeout. The smoke harness was corrected from 12 to 18 scrolls in commit `3dc04f4`. Full run [49228303397](https://github.com/kymmmylia/Gold-AI/actions/runs/49228303397) passed 324 unit tests, signed build checks and all three emulator suites. Follow-up run [49229673054](https://github.com/kymmmylia/Gold-AI/actions/runs/49229673054), which verifies the latest documentation and packaging commit, also passed all four jobs.
+
+**Still required before Stage 4.29 can be marked COMPLETE:** install the signed v0.12.5 Build 54 APK over the existing Gold AI installation on the actual Android phone; verify app opens and all six screens navigate; inspect the Signals screen and outcome tracker; check Live Chart interactions; test tracker persistence after closing/reopening; and verify the opt-in background monitor and notifications with Android permission/scheduling limitations recorded. Capture actual phone screenshots/results. Do not treat emulator success as physical-device acceptance.
+
+After physical-device acceptance, update this checklist and the handover with evidence, close Stage 4.29, then proceed to Stage 4.30.
 
 ## Automatic portable handover packaging
 
@@ -154,7 +158,8 @@ The Android CI workflow now generates a fresh Word handover from README, UPGRADE
 - [x] Debug and signed release builds passed.
 - [x] Package/version/signing certificate/zipalign checks passed.
 - [x] Navigation, background-monitor and Live Chart emulator suites passed in run 49228303397.
+- [x] Latest documentation/package CI run 49229673054 passed all four jobs.
 - [x] Current Word handover generated from 22 Markdown files and included in the All-in-One ZIP.
 - [x] Source ZIP, All-in-One ZIP and SHA256SUMS created; ZIP integrity and every checksum verified.
-- [ ] Actual physical-device acceptance remains pending.
+- [ ] Actual physical-device acceptance remains pending; Stage 4.29 is not closed until this is completed.
 - [ ] PR #32 review/merge decision remains pending user approval.

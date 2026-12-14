@@ -6,7 +6,7 @@ Repository: https://github.com/kymmmylia/Gold-AI
 Current feature branch: `stage-4.29-persistent-signal-outcome-tracking`
 Current PR: https://github.com/kymmmylia/Gold-AI/pull/32 (open, draft at last check)
 PR base branch: `gold-ai-upgrades`
-Stage 4.29 code candidate before continuity-doc commits: `2261fdd72434b3858f3c36ee99e885ad7089188c`. Subsequent commits added the handover/checklist/progress and README links. Always query the live branch tip and PR head; do not treat this historical SHA as current.
+Latest verified branch commit: `1d26897a2d04322073db96dad05c48e58030fb75` (continuity-doc and packaging metadata update). Latest CI: [49229673054](https://github.com/kymmmylia/Gold-AI/actions/runs/49229673054), all four jobs passed. Always query the live branch tip and PR head before proceeding.
 Android application ID: `com.goldai.mobile`
 
 ## 1. Read these files first on every new GPT account
@@ -61,11 +61,12 @@ Never invent a win rate or describe the descriptive outcome hit rate as win prob
 
 ## 5. Verification snapshot — recheck live before release
 
-- Latest fully green CI run: https://github.com/kymmmylia/Gold-AI/actions/runs/49228303397 — 324 unit tests (zero skipped/errors/failures), debug and signed release builds, package/version/certificate/zipalign checks, Word handover generation from 22 Markdown files, source and All-in-One ZIP packaging, and all three emulator suites passed (navigation, monitor and Live Chart controls).
-- Post-sync run 49221538920 completed with build, background-monitor and navigation suites passing, but the chart smoke suite failed during an ADB screenshot capture timeout / emulator connection closure. The failure was treated as an emulator transport issue because the captured UI showed the Live Chart before the timeout; nevertheless, an isolated chart rerun is required. Do not call that run fully green.
-- Physical-device acceptance on the user's actual phone remains pending. Emulator success is not phone acceptance.
-- PR #32 was open and draft at the last check. Never claim it is merged until GitHub confirms it.
-- Confirm current PR head, branch, latest commit and all CI runs before making a release decision.
+- Latest CI run for the current documentation/package commit: [49229673054](https://github.com/kymmmylia/Gold-AI/actions/runs/49229673054) — build, navigation, background-monitor and chart emulator jobs all passed.
+- Latest full functional matrix: [49228303397](https://github.com/kymmmylia/Gold-AI/actions/runs/49228303397) — 324 unit tests (zero skipped/errors/failures), debug and signed release builds, package/version/certificate/zipalign checks, Word generation from 22 Markdown files, full-source and All-in-One packaging, and all three emulator suites passed.
+- The earlier chart smoke failure in run 49224870321 was a test scroll-limit false negative. The tracker was below the long Qualified Signal card; expanding the test from 12 to 18 scrolls fixed the harness. No app signal logic or thresholds changed.
+- Physical-device acceptance on the user's actual Android phone remains pending. Emulator success is not phone acceptance. Stage 4.29 must remain open until the signed Build 54 APK is installed over the existing app and the tracker, six-screen navigation, Live Chart and opt-in monitor are checked on the phone.
+- PR #32 remains open and draft at the latest check. Never merge or publish without explicit user approval.
+- Verify the current branch tip, PR head and latest CI before every further stage.
 
 ## 6. Roadmap
 
@@ -136,7 +137,7 @@ The repository is the canonical source of truth; the Word file and All-in-One ZI
 
 You are continuing my existing **Gold AI Android application**. First read `README.md`, `docs/UPGRADE_PROGRESS.md`, `docs/STAGE_CHECKLIST.md`, and `docs/GPT_HANDOVER.md` from the GitHub repository, then verify live branch, PR, commits and GitHub Actions. Work only in https://github.com/kymmmylia/Gold-AI and package `com.goldai.mobile`. Never touch or combine with Gold Quant AI or any other project.
 
-Current baseline in this handover: v0.12.5 / versionCode 54 / Build 54 / Stage 4.29. The latest fully green CI run is 49228303397: 324 tests, signed build, packaging and all three emulator suites passed. The earlier tracker visibility false-negative was fixed by QA harness commit 3dc04f4. Physical-device acceptance is still pending. PR #32 was open/draft at last check; verify its current status and head SHA.
+Current baseline: v0.12.5 / versionCode 54 / Build 54 / Stage 4.29. Latest full functional CI run 49228303397 and latest documentation/package CI run 49229673054 both passed; all emulator suites are green. The tracker smoke-test false negative was fixed in QA harness commit 3dc04f4. Actual-phone acceptance remains pending, so Stage 4.29 is not yet closed. PR #32 was open/draft at last check; verify its current status and head SHA.
 
 Keep the app analysis/paper-research only; broker order execution stays disabled. The original separate 28-feature model specification/source is missing from this repository: do not claim parity or import Gold Quant AI code. Preserve all six screens, premium UI, BUY/SELL/WAIT safeguards, score weights/thresholds, live feed integrity, MTF/risk/news gates, journal data and backup schema, package ID, release signing identity and update-in-place compatibility.
 
@@ -150,4 +151,4 @@ The Android CI workflow now generates a fresh `Gold-AI-Master-Stage-Checklist-an
 
 ## Latest portable delivery verification
 
-Run 49228303397 generated the Word handover from 22 Markdown files and uploaded the signed APK, debug APK, source ZIP, Word document and All-in-One ZIP. The All-in-One ZIP includes README, current UPGRADE_PROGRESS, STAGE_CHECKLIST, GPT_HANDOVER, all stage audit Markdown files, BUILD-INFO and SHA256SUMS. The internal checksum manifest and ZIP integrity were verified. Physical-device acceptance is still pending.
+Run 49229673054 generated the latest Word handover and uploaded the signed APK, debug APK, source ZIP, Word document and All-in-One ZIP for commit 1d26897a2d04322073db96dad05c48e58030fb75. The All-in-One ZIP includes README, current UPGRADE_PROGRESS, STAGE_CHECKLIST, GPT_HANDOVER, all stage audit Markdown files, BUILD-INFO and SHA256SUMS. The internal checksum manifest and ZIP integrity were verified. Actual-phone acceptance remains pending; do not close Stage 4.29 yet.
