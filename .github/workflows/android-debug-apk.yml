@@ -108,7 +108,7 @@ jobs:
       - name: Upload full source ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: Gold-AI-v0.12.3-Build-52-full-source
+          name: Gold-AI-v0.12.4-Build-53-full-source
           path: Gold-AI-full-source.zip
           if-no-files-found: error
           retention-days: 30
@@ -118,13 +118,13 @@ jobs:
         shell: bash
         run: |
           mkdir -p delivery
-          cp app/build/outputs/apk/release/app-release.apk delivery/Gold-AI-v0.12.3-Build-52.apk
-          cp app/build/outputs/apk/debug/app-debug.apk delivery/Gold-AI-v0.12.3-Build-52-debug.apk
-          cp Gold-AI-full-source.zip delivery/Gold-AI-v0.12.3-Build-52-Full-Source.zip
+          cp app/build/outputs/apk/release/app-release.apk delivery/Gold-AI-v0.12.4-Build-53.apk
+          cp app/build/outputs/apk/debug/app-debug.apk delivery/Gold-AI-v0.12.4-Build-53-debug.apk
+          cp Gold-AI-full-source.zip delivery/Gold-AI-v0.12.4-Build-53-Full-Source.zip
           cat > delivery/BUILD-INFO.txt <<'EOF'
           App: Gold AI
-          Version: 0.12.3
-          Version code: 52
+          Version: 0.12.4
+          Version code: 53
           Stage: Stage 4.28 Market Intelligence — unified session, feed, regime and MTF context
           Package: com.goldai.mobile
           Mode: analysis / paper research only
@@ -132,13 +132,13 @@ jobs:
           Physical-device UI acceptance: pending
           EOF
           (cd delivery && sha256sum *.apk *.zip BUILD-INFO.txt > SHA256SUMS.txt)
-          (cd delivery && zip -9 -r "$GITHUB_WORKSPACE/Gold-AI-v0.12.3-Build-52-ALL-IN-ONE.zip" .)
+          (cd delivery && zip -9 -r "$GITHUB_WORKSPACE/Gold-AI-v0.12.4-Build-53-ALL-IN-ONE.zip" .)
 
       - name: Upload all-in-one delivery ZIP
         if: ${{ env.GOLD_AI_KEYSTORE_BASE64 != '' && env.GOLD_AI_KEYSTORE_PASSWORD != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: Gold-AI-v0.12.3-Build-52-all-in-one
+          name: Gold-AI-v0.12.4-Build-53-all-in-one
           path: Gold-AI-v0.12.3-Build-52-ALL-IN-ONE.zip
           if-no-files-found: error
           retention-days: 30
@@ -162,7 +162,7 @@ jobs:
           path: baseline
       - uses: actions/download-artifact@v4
         with:
-          name: Gold-AI-v0.12.3-Build-52-release-apk
+          name: Gold-AI-v0.12.4-Build-53-release-apk
           path: install
       - run: |
           BASELINE_APK="$(find baseline -name '*.apk' -print -quit)"
