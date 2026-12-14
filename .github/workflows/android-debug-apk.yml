@@ -1,8 +1,8 @@
-name: Gold AI Android APK — Premium UI Visual Rebuild
+name: Gold AI Android APK — Stage 4.23 Stability
 
 on:
   push:
-    branches: [ "main", "stage-4.13-performance-optimization", "stage-4.14-journal-integrity", "stage-4.15-journal-backup-restore", "stage-4.16-feed-circuit-breaker", "stage-4.17-signal-diagnostics", "stage-4.18.1-ohlc-anomaly-investigation", "stage-4.18.1.1-anomaly-empty-state", "stage-4.18.2-session-aware-feed-recovery", "stage-4.18.3-replay-data-integrity", "stage-4.18.4-source-anomaly-signal-protection", "stage-4.19.1-live-replay-evaluation-parity", "stage-4.19.2-completed-candle-stale-protection", "stage-4.19.3-buy-sell-wait-consistency", "stage-4.19.4-risk-plan-validation", "stage-4.19.5-live-signal-data-integrity", "stage-4.20.1-foreground-refresh-lifecycle", "stage-4.20.2-feed-recovery-signal-resilience", "stage-4.20.3-feed-recovery-diagnostics-dashboard", "stage-4.20.4-android-device-stability-audit", "stage-4.21-signal-engine-performance-stability", "stage-4.22-market-data-reliability", "stage-ui-premium-redesign", "gold-ai-ui-reference-47" ]
+    branches: [ "main", "stage-4.13-performance-optimization", "stage-4.14-journal-integrity", "stage-4.15-journal-backup-restore", "stage-4.16-feed-circuit-breaker", "stage-4.17-signal-diagnostics", "stage-4.18.1-ohlc-anomaly-investigation", "stage-4.18.1.1-anomaly-empty-state", "stage-4.18.2-session-aware-feed-recovery", "stage-4.18.3-replay-data-integrity", "stage-4.18.4-source-anomaly-signal-protection", "stage-4.19.1-live-replay-evaluation-parity", "stage-4.19.2-completed-candle-stale-protection", "stage-4.19.3-buy-sell-wait-consistency", "stage-4.19.4-risk-plan-validation", "stage-4.19.5-live-signal-data-integrity", "stage-4.20.1-foreground-refresh-lifecycle", "stage-4.20.2-feed-recovery-signal-resilience", "stage-4.20.3-feed-recovery-diagnostics-dashboard", "stage-4.20.4-android-device-stability-audit", "stage-4.21-signal-engine-performance-stability", "stage-4.22-market-data-reliability", "stage-ui-premium-redesign", "gold-ai-upgrades" ]
   pull_request:
     branches: [ "main", "stage-4.15-journal-backup-restore", "stage-4.16-feed-circuit-breaker" ]
   workflow_dispatch:
@@ -50,7 +50,7 @@ jobs:
           test -s "$KEY_PATH"
           echo "GOLD_AI_KEYSTORE_PATH=$KEY_PATH" >> "$GITHUB_ENV"
 
-      - name: Run full Gold AI regression suite after six-screen premium UI rebuild
+      - name: Run full Gold AI regression suite for Stage 4.23
         run: gradle --no-daemon testDebugUnitTest
 
       - name: Build debug APK
@@ -68,7 +68,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          printf '%s\n' "$BADGING" | grep -F "package: name='com.goldai.mobile' versionCode='47' versionName='0.11.8'"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.goldai.mobile' versionCode='48' versionName='0.11.9'"
 
       - name: Upload debug APK (testing only)
         uses: actions/upload-artifact@v4
@@ -82,7 +82,7 @@ jobs:
         if: ${{ env.GOLD_AI_KEYSTORE_BASE64 != '' && env.GOLD_AI_KEYSTORE_PASSWORD != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: Gold-AI-v0.11.8-Build-47-release-apk
+          name: Gold-AI-v0.11.9-Build-48-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
@@ -95,7 +95,7 @@ jobs:
       - name: Upload full source ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: Gold-AI-v0.11.8-Build-47-full-source
+          name: Gold-AI-v0.11.9-Build-48-full-source
           path: Gold-AI-full-source.zip
           if-no-files-found: error
           retention-days: 30
@@ -105,27 +105,65 @@ jobs:
         shell: bash
         run: |
           mkdir -p delivery
-          cp app/build/outputs/apk/release/app-release.apk delivery/Gold-AI-v0.11.8-Build-47.apk
-          cp app/build/outputs/apk/debug/app-debug.apk delivery/Gold-AI-v0.11.8-Build-47-debug.apk
-          cp Gold-AI-full-source.zip delivery/Gold-AI-v0.11.8-Build-47-Full-Source.zip
+          cp app/build/outputs/apk/release/app-release.apk delivery/Gold-AI-v0.11.9-Build-48.apk
+          cp app/build/outputs/apk/debug/app-debug.apk delivery/Gold-AI-v0.11.9-Build-48-debug.apk
+          cp Gold-AI-full-source.zip delivery/Gold-AI-v0.11.9-Build-48-Full-Source.zip
           cat > delivery/BUILD-INFO.txt <<'EOF'
           App: Gold AI
-          Version: 0.11.8
-          Version code: 47
-          Stage: Premium UI Visual Rebuild — six redesigned Android screens
+          Version: 0.11.9
+          Version code: 48
+          Stage: Stage 4.23 Stability — navigation and refresh stability
           Package: com.goldai.mobile
           Mode: analysis / paper research only
           Broker execution: disabled
           Physical-device UI acceptance: pending
           EOF
           (cd delivery && sha256sum *.apk *.zip BUILD-INFO.txt > SHA256SUMS.txt)
-          (cd delivery && zip -9 -r "$GITHUB_WORKSPACE/Gold-AI-v0.11.8-Build-47-ALL-IN-ONE.zip" .)
+          (cd delivery && zip -9 -r "$GITHUB_WORKSPACE/Gold-AI-v0.11.9-Build-48-ALL-IN-ONE.zip" .)
 
       - name: Upload all-in-one delivery ZIP
         if: ${{ env.GOLD_AI_KEYSTORE_BASE64 != '' && env.GOLD_AI_KEYSTORE_PASSWORD != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: Gold-AI-v0.11.8-Build-47-all-in-one
-          path: Gold-AI-v0.11.8-Build-47-ALL-IN-ONE.zip
+          name: Gold-AI-v0.11.9-Build-48-all-in-one
+          path: Gold-AI-v0.11.9-Build-48-ALL-IN-ONE.zip
           if-no-files-found: error
           retention-days: 30
+
+  smoke:
+    needs: build
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Gold-AI-v0.11.8-Build-47-release-apk
+          run-id: 49180790030
+          github-token: ${{ github.token }}
+          path: baseline
+      - uses: actions/download-artifact@v4
+        with:
+          name: Gold-AI-v0.11.9-Build-48-release-apk
+          path: install
+      - run: |
+          echo "f8e24e4a025b31ed541157000a4a8ba0b29dacf03df46b6eb62688ccd629ca5a  $(find baseline -name '*.apk')" | sha256sum -c -
+          sudo setfacl -m u:$USER:rw /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          script: python3 qa/smoke.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui48
+          path: results
+          retention-days: 2

@@ -234,7 +234,18 @@ private fun GoldAiApp() {
         mutableStateOf(SignalQualificationEngine.replayHistorical(emptyMap()))
     }
     var historicalReplayLoading by remember { mutableStateOf(false) }
+    fun selectInterval(code: String) {
+        if (code == selectedTimeframe) return
+        selectedTimeframe = code
+        // Never label a previous interval's candles as the new interval.
+        chartCandles = multiTimeframeCandles[code].orEmpty()
+        chartQuality = qualityByTimeframe[code]
+        chartError = null
+        chartLoading = chartCandles.isEmpty() && (multiTimeframeLoading || code == "D1")
+        if (!chartLoading && chartCandles.isEmpty()) chartError = "No validated $code candles. Refresh to retry."
+    }
     suspend fun refreshQuote() {
+        if (quoteLoading) return
         val generation = refreshCoordinator.begin("spot")
         quoteLoading = true
         try {
@@ -337,6 +348,7 @@ private fun GoldAiApp() {
         }
     }
     suspend fun refreshMultiTimeframe() {
+        if (multiTimeframeLoading) return
         val groupGeneration = refreshCoordinator.begin("multi-timeframe")
         multiTimeframeLoading = true
         val codes = MarketFeedRecoveryPolicy.MULTI_TIMEFRAME_FEED_CODES
@@ -476,7 +488,7 @@ private fun GoldAiApp() {
     suspend fun refreshNews() {
         // Manual and scheduled refreshes share one serialized lane. This prevents
         // an older request from racing a newer result or clearing its loading state.
-        newsRefreshMutex.lock()
+        if (!newsRefreshMutex.tryLock()) return
         try {
             newsLoading = true
             try {
@@ -631,6 +643,7 @@ private fun GoldAiApp() {
     }
     LaunchedEffect(marketPollingEnabled) {
         if (marketPollingEnabled) {
+            androidx.compose.runtime.withFrameNanos { }
             coroutineScope {
                 launch { refreshQuote() }
                 launch { refreshMultiTimeframe() }
@@ -653,8 +666,10 @@ private fun GoldAiApp() {
             }
         }
     }
-    LaunchedEffect(selectedTimeframe, marketPollingEnabled, multiTimeframeLoading) {
-        if (marketPollingEnabled) refreshChart(selectedTimeframe)
+    // The group refresh applies the currently selected interval when it finishes.
+    // Keep D1 independent so group state transitions cannot restart its request.
+    LaunchedEffect(selectedTimeframe, marketPollingEnabled) {
+        if (marketPollingEnabled && selectedTimeframe == "D1") refreshChart("D1")
     }
     LaunchedEffect(selectedTab, marketPollingEnabled) {
         if (marketPollingEnabled &&
@@ -727,7 +742,7 @@ private fun GoldAiApp() {
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(androidx.compose.runtime.key(selectedTab) { rememberScrollState() })
                     .padding(horizontal = 10.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -751,7 +766,7 @@ private fun GoldAiApp() {
                         timeframe = selectedTimeframe,
                         dataQuality = chartQuality,
                         marketSession = marketSession,
-                        onTimeframe = { selectedTimeframe = it },
+                        onTimeframe = ::selectInterval,
                         journalEntries = journalEntries,
                         confluence = confluence,
                         confluenceLoading = multiTimeframeLoading,
@@ -773,7 +788,7 @@ private fun GoldAiApp() {
                         priceConsistency = m5PriceConsistency,
                         isLoading = chartLoading,
                         error = chartError,
-                        onTimeframe = { selectedTimeframe = it },
+                        onTimeframe = ::selectInterval,
                         onRefresh = { scope.launch { refreshQuote(); refreshMultiTimeframe(); if (selectedTimeframe == "D1") refreshChart("D1", force = true) } },
                         confluence = confluence,
                         confluenceLoading = multiTimeframeLoading,
@@ -1145,7 +1160,7 @@ private fun SignalsScreen(
     historicalReplayLoading: Boolean,
     onRefreshConfluence: () -> Unit
 ) {
-    val context = PriceActionContextEngine.summarize(candles)
+    val context = remember(candles) { PriceActionContextEngine.summarize(candles) }
     val structure = remember(candles, timeframe) {
         MarketStructureEngine.analyze(candles, timeframe)
     }
@@ -2183,6 +2198,7 @@ private fun SpotOhlcConsistencyCard(
 
 @Composable
 private fun CandleChart(candles: List<PriceCandle>, zones: List<PriceZone>) {
+    val chartWindow = remember(candles) { candles.takeLast(75) }
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
@@ -2190,7 +2206,7 @@ private fun CandleChart(candles: List<PriceCandle>, zones: List<PriceZone>) {
             .background(Color(0xFF06131A), RoundedCornerShape(14.dp))
             .padding(start=5.dp, top=12.dp, end=49.dp, bottom=22.dp)
     ) {
-        val visible = candles.takeLast(75)
+        val visible = chartWindow
         if (visible.isEmpty()) return@Canvas
         val minPrice = visible.minOf { it.low }
         val maxPrice = visible.maxOf { it.high }
@@ -3065,7 +3081,7 @@ private fun TradeRow(trade: PaperTrade, onOutcome: ((Long, Boolean) -> Unit)?) {
 private fun StatsScreen(entries: List<PaperTrade>) {
     var period by remember { mutableStateOf("30D") }
     val today = LocalDate.now()
-    val filtered = entries.filter { trade ->
+    val filtered = remember(entries, period, today) { entries.filter { trade ->
         val date = Instant.ofEpochMilli(trade.createdAt).atZone(ZoneId.systemDefault()).toLocalDate()
         when (period) {
             "Today" -> date == today
@@ -3076,6 +3092,7 @@ private fun StatsScreen(entries: List<PaperTrade>) {
             "30D" -> !date.isBefore(today.minusDays(29))
             else -> true
         }
+    }
     }
     val closed = filtered.filter { it.isClosed }
     val wins = closed.filter { it.outcome == "WIN" }
