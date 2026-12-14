@@ -48,9 +48,17 @@ def tap(name,last=False):
  rows=[b for x,b in fields if x==name]
  x,y,r,s=rows[-1 if last else 0]
  sh('input','tap',(x+r)//2,(y+s)//2)
+def safe_swipe(x1,y1,x2,y2):
+ for attempt in range(3):
+  try:
+   ensure_device()
+   sh('input','swipe',x1,y1,x2,y2,470)
+   return
+  except Exception:
+   time.sleep(2)
+ raise RuntimeError('ADB swipe failed after reconnect attempts')
 def swipe():
- ensure_device()
- sh('input','swipe',550,1450,550,1050,470)
+ safe_swipe(550,1450,550,1050)
 try:
  sh('wm','size','720x1600' if suite=='monitor' else '1080x2340')
  sh('wm','density','290' if suite=='monitor' else '440')
@@ -75,12 +83,12 @@ try:
     assert any(x in ('BUY','SELL','WAIT') for x,b in fields)
     for attempt in range(12):
      if any('SIGNAL OUTCOME TRACKER' in x for x,b in fields): break
-     sh('input','swipe',550,1450,550,1050,470)
+     safe_swipe(550,1450,550,1050)
      fields=capture('signalsTracker'+str(attempt))
     assert any('SIGNAL OUTCOME TRACKER' in x for x,b in fields)
     for attempt in range(12):
      if any('CURRENT SIGNAL' in x for x,b in fields): break
-     sh('input','swipe',550,1050,550,1450,470)
+     safe_swipe(550,1050,550,1450)
      fields=capture('signalsTop'+str(attempt))
    if name=='Stats':
     assert any('AUTO SIGNAL TRACKING' in x for x,b in fields)
