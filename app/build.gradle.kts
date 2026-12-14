@@ -18,7 +18,7 @@ android {
         targetSdk = 35
         versionCode = 55
         versionName = "0.12.6"
-        buildConfigField("String", "RELEASE_STAGE", "\"Stage 4.29\"")
+        buildConfigField("String", "RELEASE_STAGE", "\"Stage 4.30\"")
     }
 
     signingConfigs {
