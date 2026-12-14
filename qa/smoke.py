@@ -30,14 +30,15 @@ def capture(tag):
  ensure_device()
  time.sleep(1.1)
  if suite != 'monitor': (d/(tag+'.png')).write_bytes(sp.check_output(['adb','exec-out','screencap','-p'],timeout=20))
- for i in range(3):
+ for i in range(5):
   try:
+   ensure_device()
    sh('uiautomator','dump','/sdcard/view.xml')
    data=sh('cat','/sdcard/view.xml')
    root=ET.fromstring(data)
    break
   except Exception:
-   time.sleep(1)
+   time.sleep(2)
  else: raise RuntimeError('UI tree unavailable')
  (d/(tag+'.xml')).write_text(data)
  fields=[(n.get('text') or n.get('content-desc'),list(map(int,re.findall(r'\d+',n.get('bounds'))))) for n in root.iter('node')]
