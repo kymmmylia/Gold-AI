@@ -4,7 +4,8 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.request import urlopen
+from email.utils import parsedate_to_datetime
+from urllib.request import Request, urlopen
 
 URL = "https://xaus.com/api/v1/chart?symbol=xau&range=5d&interval=5m"
 
@@ -16,7 +17,7 @@ def utc(epoch):
 def timestamps(payload):
     points = payload["points"]
     if not isinstance(points, list) or not points:
-        raise ValueError("Missing M5 rows")
+        raise ValueError("Missing chart rows")
     raw = [p.get("t") if isinstance(p, dict) else None for p in points]
     if any(type(t) is not int or t <= 0 for t in raw):
         raise ValueError("Malformed timestamp; no substitute tail")
@@ -32,7 +33,7 @@ def metadata_age(value, observed):
         parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
         if parsed.tzinfo is None:
             return "TIMEZONE_MISSING"
-        return int(observed - parsed.timestamp())
+        return observed - parsed.timestamp()
     except (ValueError, OverflowError, OSError):
         return "INVALID"
 
@@ -85,25 +86,74 @@ def compare(first, second):
                     if len(a) > 1 and a[-2] in b[:-1] else None))
 
 
-def fetch():
-    with urlopen(URL, timeout=15) as response:
-        return json.load(response)
+def transport_evidence(headers, received, last):
+    """HTTP Date and Age describe the response, not the age of the quote."""
+    date = headers.get("Date")
+    age = headers.get("Age")
+    date_epoch = None
+    if date is not None:
+        try:
+            dt = parsedate_to_datetime(date)
+            if dt.tzinfo is not None:
+                date_epoch = dt.timestamp()
+        except (TypeError, ValueError, OverflowError, OSError):
+            pass
+    valid_age = (isinstance(age, str) and age.isascii() and age.isdigit()
+                 and len(age) <= 18)
+    return dict(http_date=date, http_date_age_s=received-date_epoch if date_epoch is not None else None,
+                http_age_s=int(age) if valid_age else None,
+                invalid_age=age is not None and not valid_age,
+                date_minus_tail_s=date_epoch-last if date_epoch is not None else None)
 
 
-def observe(count=3):
+def fetch(url=URL):
+    request = Request(url, headers={"Accept": "application/json", "Cache-Control": "no-cache"})
+    with urlopen(request, timeout=15) as response:
+        payload = json.load(response)
+        received = time.time()
+        raw = timestamps(payload)
+        return payload, received, transport_evidence(response.headers, received, raw[-1])
+
+
+def adjacent_intervals():
+    """Observe each endpoint separately, with its own actual receive time."""
+    observations = {}
+    for interval, span, seconds in (("1m", "1d", 60), ("15m", "5d", 900)):
+        try:
+            url = f"https://xaus.com/api/v1/chart?symbol=xau&range={span}&interval={interval}"
+            payload, observed, transport = fetch(url)
+            raw = timestamps(payload)
+            state = payload.get("data_state")
+            state = state if isinstance(state, dict) else {}
+            observations[interval] = dict(
+                observed_utc=utc(observed), status=state.get("status"),
+                as_of_age_s=metadata_age(state.get("as_of"), observed),
+                reported_age_s=state.get("age_seconds"), tail_utc=utc(raw[-1]),
+                tail_age_s=observed-raw[-1], offset_s=raw[-1] % seconds,
+                off_grid=sum(t % seconds != 0 for t in raw),
+                duplicates=len(raw)-len(set(raw)), transport=transport)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError) as exc:
+            observations[interval] = {"error": type(exc).__name__}
+    return observations
+
+
+def observe(count=3, include_adjacent=False):
     samples, comparisons, history = [], [], []
     for index in range(count):
         if index:
             time.sleep(165)
         try:
-            payload = fetch()
-            sample = summarize(payload, int(time.time()))
+            payload, received, transport = fetch()
+            sample = summarize(payload, received)
+            sample["transport"] = transport
             for earlier_index, earlier in history:
                 comparisons.append(dict(before=earlier_index, after=index,
                                         **compare(earlier, payload)))
             history.append((index, payload))
         except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError) as error:
             sample = dict(error=type(error).__name__, observed_utc=utc(time.time()))
+        if include_adjacent:
+            sample["adjacent"] = adjacent_intervals()
         samples.append(sample)
         print("Independent XAUS M5 sample", index, json.dumps(sample), flush=True)
     return dict(samples=samples, comparisons=comparisons,
@@ -112,7 +162,7 @@ def observe(count=3):
 
 if __name__ == "__main__":
     if "--series" in sys.argv:
-        report = observe()
+        report = observe(include_adjacent=True)
         path = Path("results/xaus-m5-series.json")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

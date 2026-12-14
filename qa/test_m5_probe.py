@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timezone
 from unittest.mock import patch
-from m5_probe import compare, summarize, observe
+from m5_probe import compare, summarize, observe, transport_evidence, adjacent_intervals, fetch, metadata_age
 
 
 def data(*times, state="fresh"):
@@ -69,10 +69,55 @@ class XausProbeTests(unittest.TestCase):
             self.assertEqual(compare(data(300, 427), later)["observation"], "INCONCLUSIVE")
 
     def test_recovery_keeps_failed_sample_index(self):
-        with patch("m5_probe.fetch", side_effect=[data(300, 427), TimeoutError(), data(300, 600)]), \
+        with patch("m5_probe.fetch", side_effect=[(data(300, 427), 700, {}), TimeoutError(), (data(300, 600), 1100, {})]), \
                 patch("m5_probe.time.sleep") as wait, patch("builtins.print"):
             result = observe()
         self.assertEqual(wait.call_count, 2)
         self.assertTrue(all(call.args[0] >= 60 for call in wait.call_args_list))
         self.assertEqual(result["samples"][1]["error"], "TimeoutError")
         self.assertEqual([(x["before"], x["after"]) for x in result["comparisons"]], [(0, 2)])
+
+    def test_recent_http_date_does_not_hide_older_tail(self):
+        result = transport_evidence({"Date": "Thu, 01 Jan 1970 00:20:00 GMT",
+                                     "Age": "0"}, 1200.5, 600)
+        self.assertEqual(result["http_date_age_s"], 0.5)
+        self.assertEqual(result["http_age_s"], 0)
+        self.assertEqual(result["date_minus_tail_s"], 600)
+
+    def test_unknown_age_is_not_zero(self):
+        for headers in [{}, {"Date": "not a time", "Age": "-2"},
+                        {"Date": "01 Jan 1970 00:20:00", "Age": "1.2"}]:
+            result = transport_evidence(headers, 1200, 600)
+            self.assertIsNone(result["http_date_age_s"])
+            self.assertIsNone(result["date_minus_tail_s"])
+            self.assertIsNone(result["http_age_s"])
+            self.assertEqual(result["invalid_age"], "Age" in headers)
+
+    def test_clock_skew_and_fractional_seconds_remain_visible(self):
+        self.assertEqual(metadata_age("1970-01-01T00:20:00.500Z", 1200), -0.5)
+        result = transport_evidence({"Date": "Thu, 01 Jan 1970 00:20:00 GMT"}, 1199, 1201)
+        self.assertEqual(result["http_date_age_s"], -1)
+        self.assertEqual(result["date_minus_tail_s"], -1)
+
+    def test_fetch_preserves_timestamp_and_only_selected_headers(self):
+        with patch("m5_probe.urlopen") as op, patch("m5_probe.time.time", return_value=1200):
+            res = op.return_value.__enter__.return_value
+            res.read.return_value = b'{"points":[{"t":605}]}'
+            res.headers = {"Age": "60", "Set-Cookie": "ignored"}
+            payload, received, info = fetch()
+        self.assertEqual(payload["points"][0]["t"], 605)
+        self.assertEqual(info["http_age_s"], 60)
+        self.assertNotIn("Set-Cookie", info)
+
+    def test_independent_timeframes_use_their_own_grid(self):
+        with patch("m5_probe.fetch", return_value=(data(900, 960), 1200, {})):
+            obs = adjacent_intervals()
+        self.assertEqual(obs["1m"]["offset_s"], 0)
+        self.assertEqual(obs["15m"]["offset_s"], 60)
+        self.assertEqual(obs["15m"]["off_grid"], 1)
+
+    def test_interval_failure_does_not_mask_following_valid_response(self):
+        with patch("m5_probe.fetch", side_effect=[TimeoutError(), (data(900, 1800), 1900, {})]):
+            obs = adjacent_intervals()
+        self.assertEqual(obs["1m"]["error"], "TimeoutError")
+        self.assertEqual(obs["15m"]["tail_age_s"], 100)
