@@ -62,7 +62,8 @@ class SignalOutcomeTrackerTest {
 
     @Test
     fun capturesOnlyFreshQualifiedSignalsWithValidatedRiskPlans() {
-        assertEquals("M5:${decisionTime}:BUY", record().id)
+        assertEquals("M5:${decisionTime}", record().id)
+        assertEquals(record().id, SignalOutcomePolicy.capture(signal(QualifiedSignalSide.SELL), decisionTime)?.id)
         assertNull(SignalOutcomePolicy.capture(signal(QualifiedSignalSide.WAIT), decisionTime))
         assertNull(SignalOutcomePolicy.capture(signal(asOf = decisionTime - 601L), decisionTime))
         assertNull(SignalOutcomePolicy.capture(signal(asOf = decisionTime + 1L), decisionTime))
