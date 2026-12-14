@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: gold-ai-premium-ui-build-${{ github.ref }}
+  group: ${{ github.event_name == 'push' && github.ref_name == 'stage-4.30-m5-feed-timestamp-integrity' && startsWith(github.event.head_commit.message, '[feed-qa]') && 'gold-ai-feed-qa' || 'gold-ai-premium-ui-build' }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -28,7 +28,7 @@ jobs:
           fetch-depth: 2
       - name: Require evidence-only changes
         run: |
-          git diff --exit-code HEAD^ HEAD -- . ':!qa/biquote_probe.py' ':!qa/test_biquote_probe.py' ':!qa/m5_probe.py' ':!qa/test_m5_probe.py' ':!.github/workflows/android-debug-apk.yml' ':!docs/*' ':!README.md'
+          git diff --exit-code HEAD^ HEAD -- . ':!qa/biquote_probe.py' ':!qa/test_biquote_probe.py' ':!qa/gap_evidence.py' ':!qa/test_gap_probe.py' ':!qa/m5_probe.py' ':!qa/test_m5_probe.py' ':!.github/workflows/android-debug-apk.yml' ':!docs/*' ':!README.md'
       - run: python3 -m unittest discover -s qa -p 'test_*probe.py'
       - name: Observe both chart feeds independently
         shell: bash
@@ -39,12 +39,14 @@ jobs:
           wait "$chart_pid"
           test -s results/xaus-m5-series.json
           test -s results/biquote-provider-probe.json
+          python3 qa/gap_evidence.py
       - uses: actions/upload-artifact@v4
         with:
           name: Gold-AI-Biquote-XAUUSD-probe
           path: |
             results/biquote-provider-probe.json
             results/xaus-m5-series.json
+            results/interval-witnesses.json
           if-no-files-found: error
           retention-days: 30
 
@@ -81,6 +83,10 @@ jobs:
           run-id: 49278281583
           github-token: ${{ github.token }}
           path: results
+      - name: Check interval evidence from the pinned QA run
+        run: |
+          python3 -m unittest discover -s qa -p 'test_*probe.py'
+          python3 qa/gap_evidence.py
       - name: Check exact previously verified APK bytes
         run: |
           echo '60e055b0fde9f98f3e2dfaf7993d9c292ef46f0416b215175bf262f7207c5677  app/build/outputs/apk/release/app-release.apk' | sha256sum -c -
@@ -122,7 +128,7 @@ jobs:
           cp Gold-AI-v0.12.6-Build-55-Full-Source.zip delivery/Gold-AI-v0.12.6-Build-55-Full-Source.zip
           cp Gold-AI-v0.12.6-Build-55-Master-Checklist-and-Handover.docx delivery/
           cp README.md delivery/
-          cp results/biquote-provider-probe.json delivery/docs/
+          cp results/biquote-provider-probe.json results/interval-witnesses.json delivery/docs/
           cp docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md delivery/Gold-AI-v0.12.6-Build-55-Release-Notes.md
           cp docs/UPGRADE_PROGRESS.md docs/STAGE_CHECKLIST.md docs/GPT_HANDOVER.md delivery/docs/
           find docs -maxdepth 1 -type f -name 'STAGE_*.md' ! -name 'STAGE_CHECKLIST.md' -exec cp {} delivery/docs/ \;
