@@ -42,6 +42,7 @@ internal object SignalOutcomePolicy {
     ): TrackedSignalRecord? {
         if (!signal.isQualified || signal.side == QualifiedSignalSide.WAIT) return null
         if (signal.candidateSide != signal.side) return null
+        if (signal.scorePercent < SignalQualificationEngine.QUALIFICATION_THRESHOLD) return null
         val decisionTime = signal.asOfEpochSeconds ?: return null
         if (decisionTime <= 0L || decisionTime > nowEpochSeconds) return null
         if (nowEpochSeconds - decisionTime > MAX_CAPTURE_AGE_SECONDS) return null
@@ -54,7 +55,7 @@ internal object SignalOutcomePolicy {
         if (!validation.isValid || !signal.riskPlanValidation.isValid) return null
 
         return TrackedSignalRecord(
-            id = "M5:${decisionTime}:${signal.side.name}",
+            id = "M5:${decisionTime}",
             side = signal.side,
             timeframe = "M5",
             decisionTimeEpochSeconds = decisionTime,
@@ -81,6 +82,13 @@ internal object SignalOutcomePolicy {
             feed.lastCompletedCandleTimestampSeconds == null ||
             feed.lastCompletedCandleTimestampSeconds < record.decisionTimeEpochSeconds
         ) return record
+        if (feed.recentConflictingDuplicateCandles > 0) {
+            return record.copy(
+                outcome = TrackedSignalOutcome.DATA_GAP,
+                resolvedAtEpochSeconds = nowEpochSeconds,
+                detail = "Outcome excluded because recent M5 source data contains conflicting duplicate candles."
+            )
+        }
 
         val interval = MarketTimeframe.M5.intervalSeconds
         val future = m5Candles
@@ -97,7 +105,7 @@ internal object SignalOutcomePolicy {
         val futureTimes = future.mapTo(mutableSetOf()) { it.timestampSeconds }
         val hasAnomaly = feed.anomalies.any { it.timestampSeconds in futureTimes } ||
             feed.sourceAnomalies.any { it.timestampSeconds in futureTimes }
-        if (feed.recentConflictingDuplicateCandles > 0 || hasAnomaly) {
+        if (hasAnomaly) {
             return record.copy(
                 outcome = TrackedSignalOutcome.DATA_GAP,
                 barsHeld = 0,
