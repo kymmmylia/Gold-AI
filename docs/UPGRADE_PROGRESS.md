@@ -319,3 +319,18 @@ PR CI [49310485840](https://github.com/kymmmylia/Gold-AI/actions/runs/4931048584
 Artifacts: [signed APK](https://github.com/kymmmylia/Gold-AI/actions/runs/49310485840/artifacts/16762384771), [All-in-One ZIP snapshot](https://github.com/kymmmylia/Gold-AI/actions/runs/49310485840/artifacts/16764376335), [source ZIP](https://github.com/kymmmylia/Gold-AI/actions/runs/49310485840/artifacts/16763133892), [Word checklist snapshot](https://github.com/kymmmylia/Gold-AI/actions/runs/49310485840/artifacts/16764031643).
 
 PR #33 remains open/draft and unmerged. Stage 4.30 remains PARTIAL; actual-phone acceptance for Builds 54/55 and written XAUS timestamp/session semantics remain pending. Hold Stage 4.31, preserve raw timestamps and all existing guards, keep WAIT fail-closed.
+
+
+## 2026-12-14 — Stage 4.30 SignalR transport feasibility and XAUS clarification preparation • DESIGN ONLY
+
+Audited the active Gold AI code at `bf90a49603924b176e2a0a8c92cb835f4d7f4f11`. Android currently calls XAUS REST directly through `MarketDataRepository.kt` / `HttpURLConnection`; `MainActivity.kt` owns foreground spot and timeframe refresh loops. There is no backend project, SignalR Hub, or SignalR client dependency. The Android app has minSdk 26 and INTERNET permission.
+
+Reviewed the published [XAUS API documentation](https://xaus.com/api/): spot is edge-cached 60 s, the first-party intraday endpoint samples every five minutes and is not OHLC, chart returns OHLCV with Unix-second timestamps and has a 20 requests/minute/IP limit. The public guide reviewed does not document a WebSocket/tick-stream endpoint. SignalR layered over this REST source would only rebroadcast the same cached cadence; it cannot create tick-level data or repair stale/off-grid candles.
+
+Recorded the architecture decision in `docs/STAGE_4_30_SIGNALR_TRANSPORT_DECISION.md`: use ASP.NET Core SignalR only as downstream transport from a validated upstream provider through a hosted backend worker. Keep provider timestamps separate from server receipt timestamps, require monotonic sequence and explicit candle completion state, resynchronize from a snapshot after reconnect, and pass accepted events through the existing pipeline and integrity gates. The official Microsoft Java client supports Android API 16+, but its documented limitations include no SSE or transport fallback. Implement explicit reconnection and REST fallback.
+
+Prepared `docs/XAUS_PROVIDER_CLARIFICATION_REQUEST.md` with questions about candle timestamp meaning, forming/final bars, `data_state` scope, `updated_at`, cache cadence, session calendar, upstream attribution and streaming availability. Draft only; not sent.
+
+No SignalR dependency, backend, provider switch, paid service, APK change or trading execution was introduced. Keep current 30-second pre-close and 90-second spot freshness gates and WAIT fail-closed behaviour. Stage 4.30 remains PARTIAL; Stage 4.31 stays on hold.
+
+Latest PR run [49316176702](https://github.com/kymmmylia/Gold-AI/actions/runs/49316176702) attempt 2: build, monitor and navigation passed; chart retry was still running after attempt 1 lost its emulator during the offline-network probe. Recheck the final chart attempt.

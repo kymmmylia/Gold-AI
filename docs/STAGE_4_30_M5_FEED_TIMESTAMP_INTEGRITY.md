@@ -339,3 +339,36 @@ Required before Stage 4.30 can close:
 4. Separate actual-phone acceptance of Build 54 and Build 55. Emulator results do not close the physical-device gate.
 
 Keep the live directional signal fail-closed to `WAIT` whenever quote/candle alignment or required timeframe integrity cannot be verified.
+
+
+## 14 December 2026 • SignalR feasibility audit • DESIGN ONLY
+
+### Current Android data path
+
+Reviewed source at `bf90a49603924b176e2a0a8c92cb835f4d7f4f11`:
+
+- `MarketDataRepository.kt` calls `https://xaus.com` directly using `HttpURLConnection`.
+- `MainActivity.kt` refreshes spot and candle snapshots on IO coroutines under existing foreground polling policies.
+- No SignalR dependency, Hub client, backend/server project or Hub URL exists in the repository.
+- App minSdk is 26 and INTERNET / ACCESS_NETWORK_STATE permissions already exist.
+
+### Provider contract implications
+
+The live [XAUS API guide](https://xaus.com/api/) documents spot as edge-cached for 60 seconds, first-party intraday as one sampled price point every five minutes (not OHLC), chart points as OHLCV with Unix-second `t`, and chart rate limit 20 requests/minute/IP. It describes published prices as indicative mid-market reference rates, not tradable quotes. The public guide reviewed does not document a WebSocket/tick-stream endpoint.
+
+Therefore, SignalR over the current XAUS REST API would only push cached REST results to the phone. It cannot fix the measured M5 stale/off-grid issue, supply broker bid/ask, prove candle finality, or turn a five-minute sample into tick data. Provider confirmation is still required.
+
+### Decision
+
+SignalR is approved for architecture investigation as a downstream transport only. The intended topology is a permitted provider/broker read-only feed → ASP.NET Core hosted collector and validator → SignalR Hub → Android SignalR client → existing Gold AI market-data and analysis pipeline.
+
+Microsoft's [Java client documentation](https://learn.microsoft.com/en-us/aspnet/core/signalr/java-client) confirms Android support from API 16, but documents no Server-Sent Events or transport fallback. The client must therefore include explicit connection recovery, snapshot resynchronization, sequence-gap detection and a REST fallback. Microsoft documents publishing from hosted background services using `IHubContext` in its [SignalR background services guide](https://learn.microsoft.com/en-us/aspnet/core/signalr/background-services).
+
+Do not add a SignalR Android dependency or deploy a backend until the upstream streaming contract, redistribution rights, authentication, hosting and ongoing cost are established. A persistent backend collector is distinct from a 24/7 Android socket; background alerts when the app is closed require a separate server-side monitoring and push-notification design.
+
+### Living design/request documents
+
+- `docs/STAGE_4_30_SIGNALR_TRANSPORT_DECISION.md`
+- `docs/XAUS_PROVIDER_CLARIFICATION_REQUEST.md` (draft only; not sent)
+
+No provider switch, production endpoint, paid hosting, APK dependency, signal threshold change or broker execution was introduced. Preserve all current gates and WAIT fail-closed behaviour. Stage 4.30 remains PARTIAL; Stage 4.31 remains on hold.

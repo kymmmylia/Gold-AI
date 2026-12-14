@@ -15,6 +15,8 @@ The canonical living project records are maintained in this repository and must 
 - [Upgrade progress](docs/UPGRADE_PROGRESS.md) — chronological implementation and verification history.
 - [Living stage checklist](docs/STAGE_CHECKLIST.md) — current stage status, roadmap, QA and deployment checklist.
 - [Master GPT handover](docs/GPT_HANDOVER.md) — project boundaries, architecture decisions, known gaps and copy/paste continuation prompt.
+- [SignalR transport decision](docs/STAGE_4_30_SIGNALR_TRANSPORT_DECISION.md) — feasibility and proposed downstream push architecture; no backend or provider switch is implemented.
+- [XAUS provider clarification request](docs/XAUS_PROVIDER_CLARIFICATION_REQUEST.md) — draft questions about candle timestamps, freshness, session calendar and streaming availability.
 
 At every stage, update all three documents plus this README and the relevant stage audit before marking work complete. For every new signed APK, regenerate the Word checklist, full-source ZIP and All-in-One ZIP with the latest handover documents, build information and verified SHA-256 checksums.
 
@@ -542,3 +544,10 @@ Evidence-only run [49306797342](https://github.com/kymmmylia/Gold-AI/actions/run
 [Feed QA 49310468777](https://github.com/kymmmylia/Gold-AI/actions/runs/49310468777) passed 42 Python tests, but three XAUS M5 tails were 615.78–683.06 seconds old and 110/177/235 seconds off-grid. The chart response said fresh/age zero while its final point was old and `updated_at` was absent. The chart tail was 439 seconds older than the first-party intraday tail. Biquote passed limited M5 rollover checks but uses ScoreCM.com pricing and does not establish Market4You parity. No provider switch.
 
 [Build 55 CI 49310485840](https://github.com/kymmmylia/Gold-AI/actions/runs/49310485840) passed 345 Kotlin tests, signed package/certificate/zipalign checks, Build 54 → 55 emulator install-over, monitor/navigation/chart smoke and archive checksum verification after an isolated monitor retry. Live Chart displayed UNVERIFIED at +331 s spot/M5 time skew and Signals remained WAIT. This is correct fail-closed behaviour, not feed acceptance. Physical Build 54/55 acceptance remains pending. Keep Stage 4.30 PARTIAL and hold Stage 4.31.
+
+
+## Stage 4.30 — SignalR transport feasibility
+
+SignalR is approved for architecture investigation as a downstream push transport, not as a market-data source. The current Android app calls XAUS REST directly; the repository has no backend Hub or SignalR client dependency. XAUS's public documentation states spot is edge-cached for 60 seconds and the first-party intraday series is sampled every five minutes. SignalR over that REST feed would only rebroadcast the same cadence and would not create tick-level data.
+
+Read the [SignalR transport decision](docs/STAGE_4_30_SIGNALR_TRANSPORT_DECISION.md) and [XAUS provider clarification request](docs/XAUS_PROVIDER_CLARIFICATION_REQUEST.md). No server, paid hosting, SignalR Android dependency, provider change or production endpoint is enabled until the upstream feed contract and hosting decision are approved. Keep all current signal-integrity gates and WAIT fail-closed behaviour.

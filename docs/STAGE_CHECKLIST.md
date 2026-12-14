@@ -1,6 +1,6 @@
 # GOLD AI — LIVING STAGE CHECKLIST
 
-Last updated: 14 December 2026 • latest evidence run 49310468777 and CI run 49310485840
+Last updated: 14 December 2026 • latest feed evidence 49310468777; PR CI 49316176702 attempt 2 in progress
 Current candidate: v0.12.6 / versionCode 55 / Build 55 (PR CI 49310485840 passed 345 Kotlin tests and all three emulator suites after isolated monitor retry; feed QA 49310468777 passed 42 Python tests but XAUS M5 live-feed acceptance failed; actual-phone acceptance pending)
 Current stage: 4.30 — M5 Feed Timestamp Integrity (PARTIAL)
 Package: `com.goldai.mobile`
@@ -334,3 +334,24 @@ The Android CI workflow now generates a fresh Word handover from README, UPGRADE
 - [ ] Actual-phone acceptance for Build 54 and Build 55. Emulator results do not close this gate.
 - [ ] Refresh the Word master checklist, full-source ZIP and All-in-One ZIP with the latest handover and evidence bundle.
 - [ ] Do not start Stage 4.31 or merge PR #33 until Stage 4.30 feed acceptance and physical-device gates are resolved and the user approves the merge.
+
+
+## Stage 4.30 — SignalR transport feasibility substage
+
+- [x] Audit current Android market-data path: direct XAUS REST via `HttpURLConnection`; foreground refresh in `MainActivity.kt`; no server project or SignalR dependency in current repository.
+- [x] Review published XAUS API contract: spot edge cache 60 s; first-party intraday point every 5 min and not OHLC; chart points use Unix-second `t`; chart limit 20 requests/min/IP; public docs reviewed do not document a WebSocket stream.
+- [x] Record decision: SignalR is suitable as a downstream push transport only after a validated upstream stream and backend exist; it cannot make stale REST data realtime.
+- [x] Add architecture and rollout design: `docs/STAGE_4_30_SIGNALR_TRANSPORT_DECISION.md`.
+- [x] Prepare provider clarification questions: `docs/XAUS_PROVIDER_CLARIFICATION_REQUEST.md`.
+- [ ] Obtain written XAUS answer for timestamp semantics, final-point completion, chart freshness metadata, cache cadence, session calendar and streaming endpoint availability.
+- [ ] Select a permitted upstream XAUUSD stream (prefer validated broker-authorized bid/ask or provider streaming feed); do not switch provider without explicit approval.
+- [ ] Confirm data redistribution terms, backend host, ongoing cost and authentication model before implementation/deployment.
+- [ ] Build isolated ASP.NET Core backend collector + typed SignalR Hub with deterministic fake-feed integration tests.
+- [ ] Add Android SignalR client behind disabled-by-default feature flag only after a real Hub endpoint exists; implement manual reconnect, sequence-gap detection, snapshot resync and REST fallback.
+- [ ] Keep existing 30-second pre-close and 90-second spot freshness thresholds, score/MTF/risk logic and WAIT fail-closed rules unchanged.
+- [ ] Real-device network loss/reconnect and live provider acceptance before enabling SignalR for production.
+- [ ] SignalR is not a 24/7 Android background guarantee. Closed-app alerts require a separate server-side evaluation and push-notification scope.
+
+Latest PR run [49316176702](https://github.com/kymmmylia/Gold-AI/actions/runs/49316176702): attempt 2 build, monitor and navigation jobs passed; chart smoke retry was in progress at this documentation update. Attempt 1 chart smoke failed only after the emulator became unavailable during the offline-network probe; earlier chart UI assertions had passed. Recheck the final attempt before closing the QA item.
+
+**Do not start Stage 4.31 or merge PR #33.** Stage 4.30 remains PARTIAL until the XAUS/provider data contract, feed acceptance and physical-device gates are resolved.

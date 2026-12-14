@@ -1,9 +1,9 @@
 # GOLD AI — MASTER GPT HANDOVER
 
 Last verified: 14 December 2026
-Status: Stage 4.30 PARTIAL — v0.12.6 / versionCode 55 / Build 55. Latest PR CI run 49310485840 passed 345 Kotlin tests, signed build checks, Build 54 → 55 install-over and all three emulator suites after an isolated monitor retry. Latest feed QA run 49310468777 passed 42 Python tests but three XAUS M5 tails remained 615.78–683.06 seconds old and 110/177/235 seconds off-grid; all reported fresh/age 0 with no usable updated_at. Production chart timestamp semantics remain unverified; keep WAIT and do not switch providers.
+Status: Stage 4.30 PARTIAL — v0.12.6 / versionCode 55 / Build 55. PR CI run 49310485840 passed 345 Kotlin tests, signed build checks, Build 54 → 55 install-over and all three emulator suites after an isolated monitor retry. Latest PR run 49316176702 attempt 2 passed build, monitor and navigation; chart smoke is being retried after an emulator ADB disconnect during the offline-network probe. Feed QA run 49310468777 passed 42 Python tests but three XAUS M5 tails remained 615.78–683.06 seconds old and 110/177/235 seconds off-grid; all reported fresh/age 0 with no usable updated_at. SignalR is approved for architecture investigation only; it cannot correct stale upstream data. Production chart semantics and live-feed acceptance remain unverified; keep WAIT and do not switch providers.
 Repository: https://github.com/kymmmylia/Gold-AI
-Current feature branch: `stage-4.30-m5-feed-timestamp-integrity` (latest reviewed commit before this documentation refresh: `15f8bc69d2da0522f59e66b6ab8a768a1b58b701`; always recheck live branch head; stacked on Stage 4.29)
+Current feature branch: `stage-4.30-m5-feed-timestamp-integrity` (latest Android source reviewed before this docs-only SignalR feasibility update: `bf90a49603924b176e2a0a8c92cb835f4d7f4f11`; always recheck live branch head; stacked on Stage 4.29)
 Stage 4.29 PR #32: https://github.com/kymmmylia/Gold-AI/pull/32 (open/draft at last check)
 Stage 4.30 PR #33: https://github.com/kymmmylia/Gold-AI/pull/33 (open/draft)
 Stage 4.30 base branch: `stage-4.29-persistent-signal-outcome-tracking`
@@ -17,6 +17,7 @@ Android application ID: `com.goldai.mobile`
 3. `docs/STAGE_CHECKLIST.md` — live stage status, pending work, test/release checklist.
 4. This file — complete handover, rules, known risks and copy/paste continuation prompt.
 5. Relevant `docs/STAGE_*.md` audits before changing the feature they describe.
+6. `docs/STAGE_4_30_SIGNALR_TRANSPORT_DECISION.md` and `docs/XAUS_PROVIDER_CLARIFICATION_REQUEST.md` before any real-time transport/provider work.
 
 Do not rely on old chat memory as the source of truth. Recheck the current repository branch, commits, pull requests and GitHub Actions before doing any work. If a new chat/account has different tool access, report what is inaccessible rather than guessing.
 
@@ -429,3 +430,16 @@ Required before Stage 4.30 can close:
 4. Separate actual-phone acceptance of Build 54 and Build 55. Emulator results do not close the physical-device gate.
 
 Keep the live directional signal fail-closed to `WAIT` whenever quote/candle alignment or required timeframe integrity cannot be verified.
+
+
+## 14. SignalR transport feasibility — 14 December 2026
+
+Read `docs/STAGE_4_30_SIGNALR_TRANSPORT_DECISION.md` and `docs/XAUS_PROVIDER_CLARIFICATION_REQUEST.md` before any implementation.
+
+Decision: SignalR is suitable as the downstream push transport only after a trustworthy upstream stream and hosted backend exist. It is not a source of market data. Current Gold AI is Android-only in this repository: `MarketDataRepository.kt` calls XAUS REST with `HttpURLConnection`; `MainActivity.kt` calls spot and candle fetches from foreground coroutine polling; there is no backend project, SignalR Hub, or SignalR Android dependency.
+
+Published XAUS documentation states spot is edge-cached 60 seconds, first-party intraday is sampled every five minutes and is not OHLC, and chart has a 20 requests/minute/IP limit. It documents chart `t` in Unix seconds but not the exact final-candle completion semantics needed by the engine. It does not document a public WebSocket stream in the guide reviewed. SignalR layered on those REST responses would only redistribute the same data cadence and would not create tick-level data or cure the observed stale/off-grid M5 tails.
+
+Recommended topology: authorized provider/broker read-only stream → ASP.NET Core LTS hosted collector/validator → SignalR Hub → Android client → existing MarketDataRepository adapter boundary and unchanged QuantDataPipeline / SpotOhlcConsistencyPolicy / LiveSignalIntegrityPolicy. Server background workers can publish using `IHubContext`; see Microsoft SignalR background-service documentation. The official Java client supports Android API 16+, so this app's API 26 baseline is compatible, but the documented Java client does not support SSE or transport fallback; build explicit reconnection, snapshot resynchronization and REST fallback.
+
+Do not add the client dependency, deploy a backend, choose a paid host/API, or switch the provider until the source contract, data redistribution terms, authentication and hosting cost are clear and approved. Keep all timestamps raw; preserve the 30-second pre-close and 90-second spot freshness gates, score/MTF/risk rules and WAIT fail-closed behaviour. SignalR on a phone is not a guarantee of 24/7 background operation; the server can collect independently, while closed-app alerts would require a separate server-side alert plus push-notification design. No broker execution.
