@@ -28,14 +28,15 @@ jobs:
           fetch-depth: 2
       - name: Require evidence-only changes
         run: |
-          git diff --exit-code HEAD^ HEAD -- . ':!qa/biquote_probe.py' ':!qa/test_biquote_probe.py' ':!qa/gap_evidence.py' ':!qa/test_gap_probe.py' ':!qa/m5_probe.py' ':!qa/test_m5_probe.py' ':!qa/xaus_cross_endpoint_probe.py' ':!qa/test_xaus_cross_endpoint_probe.py' ':!.github/workflows/android-debug-apk.yml' ':!docs/*' ':!README.md'
+          git diff --exit-code HEAD^ HEAD -- . ':!qa/smoke.py' ':!qa/chart_status.py' ':!qa/test_chart_status_probe.py' ':!qa/biquote_probe.py' ':!qa/test_biquote_probe.py' ':!qa/gap_evidence.py' ':!qa/test_gap_probe.py' ':!qa/m5_probe.py' ':!qa/test_m5_probe.py' ':!qa/xaus_cross_endpoint_probe.py' ':!qa/test_xaus_cross_endpoint_probe.py' ':!.github/workflows/android-debug-apk.yml' ':!docs/*' ':!README.md'
       - run: python3 -m unittest discover -s qa -p 'test_*probe.py'
       - name: Observe both chart feeds independently
         shell: bash
         run: |
           python3 qa/m5_probe.py --series &
           chart_pid=$!
-          python3 qa/xaus_cross_endpoint_probe.py &
+          # Keep the independent /chart check between successive series requests.
+          (sleep 80 && python3 qa/xaus_cross_endpoint_probe.py) &
           cross_pid=$!
           python3 qa/biquote_probe.py
           wait "$chart_pid"
@@ -69,17 +70,17 @@ jobs:
           fetch-depth: 0
       - name: Require signed Android sources to match the tested commit
         run: |
-          git diff --exit-code c1b587010d315760b883b719f742d07a4a66d50c HEAD -- . ':!docs/*' ':!README.md' ':!qa/*' ':!.github/workflows/android-debug-apk.yml'
+          git diff --exit-code 479bf4f06f6c4637dc12fd1fa5e9a7e7fe5e6040 HEAD -- . ':!docs/*' ':!README.md' ':!qa/*' ':!.github/workflows/android-debug-apk.yml'
       - uses: actions/download-artifact@v4
         with:
           name: Gold-AI-v0.12.6-Build-55-release-apk
-          run-id: 49285889107
+          run-id: 49396533564
           github-token: ${{ github.token }}
           path: app/build/outputs/apk/release
       - uses: actions/download-artifact@v4
         with:
           name: Gold-AI-debug-apk
-          run-id: 49285889107
+          run-id: 49396533564
           github-token: ${{ github.token }}
           path: app/build/outputs/apk/debug
       - uses: actions/download-artifact@v4
@@ -94,8 +95,8 @@ jobs:
           python3 qa/gap_evidence.py
       - name: Check exact previously verified APK bytes
         run: |
-          echo '6e615c520293e945fbd848b3e7de267ef5209d02fc5fa28e42780ebb5d57fe7e  app/build/outputs/apk/release/app-release.apk' | sha256sum -c -
-          echo '7c6c0f582a7863ffcfb4bec685d02e28cb5040a8784674dfda3392739de15f12  app/build/outputs/apk/debug/app-debug.apk' | sha256sum -c -
+          echo '8d21a9fa001f47b2bb60eb20f64d59df1aae9147957ebf0f405ccb89653e7f84  app/build/outputs/apk/release/app-release.apk' | sha256sum -c -
+          echo 'd09b038ec7576374d51e2cd2566983cc22ddb531deb910eaf5bf63e7cc1b3777  app/build/outputs/apk/debug/app-debug.apk' | sha256sum -c -
       - name: Generate current Word master checklist and GPT handover
         run: |
           python3 -m venv "$RUNNER_TEMP/gold-ai-docx-venv"
@@ -147,7 +148,7 @@ jobs:
           Broker execution: disabled
           Physical-device UI acceptance: pending
           Branch: ${GITHUB_REF_NAME}
-          Signed APK commit: c1b587010d315760b883b719f742d07a4a66d50c (run 49285889107; Android sources unchanged since that verified candidate)
+          Signed APK commit: 479bf4f06f6c4637dc12fd1fa5e9a7e7fe5e6040 (run 49396533564; Android sources unchanged since that verified candidate)
           Feed evidence run: 49310468777 (raw M5, cross-endpoint, Biquote and interval witnesses)
           Handover and source commit: ${GITHUB_SHA}
           Workflow run: ${GITHUB_RUN_ID} (attempt ${GITHUB_RUN_ATTEMPT})
@@ -169,8 +170,47 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # A QA-only push already runs the probes. On the parallel PR event, compare
+  # the actual merge tree with the verified Android tree before reusing its APK.
+  android-inputs:
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 33 && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      verified: ${{ steps.artifact.outcome == 'success' && steps.inputs.outputs.verified == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: inputs
+        env:
+          TIP: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ "$(git log -1 --format=%s "$TIP")" == "[feed-qa]"* ]] &&
+             git diff --quiet 479bf4f06f6c4637dc12fd1fa5e9a7e7fe5e6040 HEAD -- . ':!docs/*' ':!README.md' ':!qa/smoke.py' ':!qa/chart_status.py' ':!qa/test_chart_status_probe.py' ':!qa/biquote_probe.py' ':!qa/test_biquote_probe.py' ':!qa/gap_evidence.py' ':!qa/test_gap_probe.py' ':!qa/m5_probe.py' ':!qa/test_m5_probe.py' ':!qa/xaus_cross_endpoint_probe.py' ':!qa/test_xaus_cross_endpoint_probe.py' ':!.github/workflows/android-debug-apk.yml'
+          then
+            echo "verified=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.inputs.outputs.verified == 'true'
+        run: python3 -m unittest discover -s qa -p 'test_*probe.py'
+      - if: steps.inputs.outputs.verified == 'true'
+        id: artifact
+        continue-on-error: true  # An expired artifact requires a full build below.
+        uses: actions/download-artifact@v4
+        with:
+          name: Gold-AI-v0.12.6-Build-55-release-apk
+          run-id: 49396533564
+          github-token: ${{ github.token }}
+          path: verified
+      - if: steps.artifact.outcome == 'success'
+        run: echo '8d21a9fa001f47b2bb60eb20f64d59df1aae9147957ebf0f405ccb89653e7f84  verified/app-release.apk' | sha256sum -c -
+
   build:
-    if: ${{ !(github.event_name == 'push' && github.ref_name == 'stage-4.30-m5-feed-timestamp-integrity' && startsWith(github.event.head_commit.message, '[feed-qa]')) }}
+    needs: android-inputs
+    if: ${{ !cancelled() && !failure() && needs.android-inputs.outputs.verified != 'true' && !(github.event_name == 'push' && github.ref_name == 'stage-4.30-m5-feed-timestamp-integrity' && startsWith(github.event.head_commit.message, '[feed-qa]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -348,8 +388,8 @@ jobs:
           retention-days: 30
 
   smoke:
-    needs: build
-    if: needs.build.result == 'success'
+    needs: [build, android-inputs]
+    if: ${{ !cancelled() && (needs.build.result == 'success' || (needs.android-inputs.result == 'success' && needs.android-inputs.outputs.verified == 'true')) }}
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -373,7 +413,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Gold-AI-v0.12.6-Build-55-release-apk
-          run-id: ${{ github.run_id }}
+          run-id: ${{ needs.android-inputs.outputs.verified == 'true' && 49396533564 || github.run_id }}
           github-token: ${{ github.token }}
           path: install
       - run: |

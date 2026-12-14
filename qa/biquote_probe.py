@@ -234,6 +234,7 @@ def fetch_sample(report, label):
     market_state = "unknown"
     try:
         status, tick = get_json(BIQUOTE_BASE, "/api/XAUUSD?allowStale=false")
+        sample["tick_received_utc"] = datetime.now(timezone.utc).isoformat()
         tick_time = parse_utc(tick.get("timestamp") or tick.get("lastQuoteAt"))
         now = time.time()
         if isinstance(tick.get("mid"), bool) or isinstance(tick.get("quoteAgeSeconds"), bool):
@@ -274,6 +275,7 @@ def fetch_sample(report, label):
 
     try:
         status, payload = get_json(BIQUOTE_BASE, "/api/XAUUSD/ohlc?interval=5m&limit=100")
+        sample["ohlc_received_utc"] = datetime.now(timezone.utc).isoformat()
         bars = payload.get("bars") if isinstance(payload, dict) else None
         metadata = {
             "http_status": status,
@@ -542,6 +544,30 @@ def compare_h1_h4_aggregation():
     except Exception as exc:
         return {"status": "UNAVAILABLE", "error": repr(exc)}
 
+def transition_context(first, second):
+    """Classify only actual receipt coverage, never infer that a broker closed."""
+    result = {"scope": "ScoreCM winter schedule context only. No XAUS session inference."}
+    for key in ("tick_received_utc", "ohlc_received_utc"):
+        try:
+            start, end = (parse_iso_utc(s.get(key)) for s in (first, second or {}))
+        except (TypeError, ValueError, OverflowError, OSError):
+            result[key] = "MISSING"
+            continue
+        if end <= start or end - start > 2 * INTERVAL:
+            result[key] = "INCONCLUSIVE"
+            continue
+        day = datetime.fromtimestamp(start, timezone.utc)
+        if day.date().isoformat() < "2026-11-01" or day.weekday() >= 5:
+            result[key] = "OUTSIDE_WEEKDAY_REFERENCE"
+            continue
+        result[key] = "NO_REFERENCE_BOUNDARY"
+        for hour, label in ((22, "BREAK_START"), (23, "BREAK_END")):
+            boundary = day.replace(hour=hour, minute=0, second=0, microsecond=0).timestamp()
+            if start < boundary <= end:
+                result[key] = label
+    return result
+
+
 def main():
     report = {
         "provider": "Biquote public XAUUSD reference feed",
@@ -569,7 +595,11 @@ def main():
     first = fetch_sample(report, "before_rollover")
     report["samples"] = [first]
     second = None
-    if first.get("checks_passed") and first.get("market_state") == "open":
+    # During the last M5 window before a reference boundary, retain the second
+    # observation even if the first tick is unavailable. Never relax the checks.
+    reference = datetime.now(timezone.utc)
+    near_boundary = reference.hour in (21, 22) and reference.minute >= 55
+    if near_boundary or (first.get("checks_passed") and first.get("market_state") == "open"):
         wait_seconds = INTERVAL - (time.time() % INTERVAL) + 15
         report["rollover_wait_seconds"] = round(wait_seconds, 2)
         time.sleep(wait_seconds)
@@ -612,6 +642,7 @@ def main():
         report["status"] = "REJECTED"
     else:
         report["status"] = "PASS_CANDIDATE"
+    report["reference_transition"] = transition_context(first, second)
     report["failed_checks"] = failed
     report["comparable_pairs"] = sum(
         item["cross_source_comparison"]["status"] == "COMPARABLE" for item in report["samples"]

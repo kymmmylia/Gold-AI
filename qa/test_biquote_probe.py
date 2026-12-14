@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import patch
-from biquote_probe import compare_quotes, coverage_snapshot, fetch_xaus_quote
+from biquote_probe import transition_context, compare_quotes, coverage_snapshot, fetch_xaus_quote
 from datetime import datetime, timezone
 
 from biquote_probe import parse_utc, parse_bar, summarize_bars, aggregate_h1_to_h4, compare_h4_buckets
@@ -179,6 +179,23 @@ class BiquoteProbeTests(unittest.TestCase):
         self.assertEqual(result["direct_h4_only_bucket_count"], 1)
         self.assertEqual(result["direct_h4_outside_h1_window_count"], 2)
         self.assertEqual(result["shared_bucket_exact_ohlc_matches"], 2)
+
+
+    def test_transition_uses_independent_receipt_times_and_exact_boundary(self):
+        first = dict(tick_received_utc="2026-12-14T21:59:59Z", ohlc_received_utc="2026-12-14T22:00:00Z")
+        second = dict(tick_received_utc="2026-12-14T22:00:00Z", ohlc_received_utc="2026-12-14T22:00:01Z")
+        result = transition_context(first, second)
+        self.assertEqual(result["tick_received_utc"], "BREAK_START")
+        self.assertEqual(result["ohlc_received_utc"], "NO_REFERENCE_BOUNDARY")
+
+    def test_transition_missing_and_backwards_receipt_times_are_inconclusive(self):
+        first = dict(tick_received_utc="2026-12-14T22:58:00Z")
+        self.assertEqual(transition_context(first, None)["tick_received_utc"], "MISSING")
+        for time, expected in [("22:57:00", "INCONCLUSIVE"), ("23:20:00", "INCONCLUSIVE"),
+                               ("23:00:15", "BREAK_END")]:
+            result = transition_context(first, dict(tick_received_utc="2026-12-14T"+time+"Z"))
+            self.assertEqual(result["tick_received_utc"], expected)
+            self.assertEqual(result["ohlc_received_utc"], "MISSING")
 
 
 if __name__ == "__main__":

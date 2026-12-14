@@ -2,6 +2,7 @@ import sys
 suite = sys.argv[1] if len(sys.argv)>1 else "all"
 import subprocess as sp, pathlib, time, re, xml.etree.ElementTree as ET
 from datetime import datetime
+from chart_status import require_blocked_comparison
 d=pathlib.Path("results")
 d.mkdir(exist_ok=True)
 def adb(*args):
@@ -177,7 +178,8 @@ try:
     close_text=next(x.split('M5 close UTC',1)[1].strip() for x,b in fields if 'M5 close UTC' in x)
     close_epoch=int(datetime.fromisoformat(close_text.replace('Z','+00:00')).timestamp())
     if close_epoch % 300 != 0:
-     assert any('UNVERIFIED' in x for x,b in fields), 'Off-boundary M5 close must remain UNVERIFIED; directional acceptance is unsafe.'
+     status=require_blocked_comparison([x for x,b in fields if x])
+     print('Off-grid M5 comparison blocked:',status,flush=True)
  if suite in ('all','navigation'):
   swipe()
   fields=capture('scrolled')
