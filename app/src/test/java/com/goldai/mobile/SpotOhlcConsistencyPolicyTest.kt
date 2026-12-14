@@ -179,6 +179,36 @@ class SpotOhlcConsistencyPolicyTest {
         MarketDataRepository.parseSpotQuote(response, Instant.ofEpochSecond(now))
     }
 
+    @Test fun spotQuoteMoreThanThirtySecondsBeforeM5CloseIsUnverified() {
+        val older = quote().copy(
+            asOf = Instant.ofEpochSecond(now - 31L).toString(),
+            ageSeconds = 31L
+        )
+        val result = check(older)
+        assertEquals(SpotOhlcConsistencyStatus.UNVERIFIED, result.status)
+        assertTrue(result.message.contains("predates the latest completed M5 close"))
+    }
+
+    @Test fun thirtySecondPreCloseSkewBoundaryRemainsComparable() {
+        val boundary = quote().copy(
+            asOf = Instant.ofEpochSecond(now - 30L).toString(),
+            ageSeconds = 30L
+        )
+        assertEquals(SpotOhlcConsistencyStatus.CONSISTENT, check(boundary).status)
+    }
+
+    @Test fun postCloseSpotQuoteCanBeComparedWithTheCompletedM5Close() {
+        val olderClose = candles(lastTimestamp = now - 360L)
+        assertEquals(SpotOhlcConsistencyStatus.CONSISTENT, check(quote(), olderClose).status)
+    }
+
+    @Test fun offBoundaryLatestM5TimestampCannotBeCompared() {
+        val misaligned = candles(lastTimestamp = now - 301L)
+        val result = check(quote(), misaligned)
+        assertEquals(SpotOhlcConsistencyStatus.UNVERIFIED, result.status)
+        assertTrue(result.message.contains("not aligned to its five-minute boundary"))
+    }
+
     @Test fun staleProviderAgeOverridesRecentPriceTime() {
         val response = org.json.JSONObject().put("spot_usd_oz", 2000.0)
             .put("price_as_of", Instant.ofEpochSecond(now).toString())
