@@ -1,13 +1,13 @@
 # GOLD AI — MASTER GPT HANDOVER
 
 Last verified: 14 December 2026
-Status: Stage 4.30 PARTIAL — v0.12.6 / versionCode 55 / Build 55; Android CI 49269483466 passed 344 tests and all emulator suites; evidence-only run 49278281583 passed 18 Python QA tests and Biquote M5 rollover, but XAUS M5 timestamp acceptance still failed
+Status: Stage 4.30 PARTIAL — signed baseline v0.12.6 / versionCode 55 / Build 55; latest cross-endpoint QA run 49293935091 passed 42 Python tests. Latest comparison observed spot 44s old, first-party intraday 327s old and chart M5 639s old. XAUS M5 timestamp semantics remain unverified; no provider switch.
 Repository: https://github.com/kymmmylia/Gold-AI
-Current feature branch: `stage-4.30-m5-feed-timestamp-integrity` (latest QA/code commit `1b6601b56836017404590036ab5786c67a7aa47d`; docs/packaging refresh commit `10b5b317be13ccc6d32fbfe354177f70582bad94`; always recheck live branch head; stacked on Stage 4.29)
+Current feature branch: `stage-4.30-m5-feed-timestamp-integrity` (latest evidence-only QA commit `10386a07ff760d2bcbc66a0216e23c21271852f2`; always recheck live branch head; stacked on Stage 4.29)
 Stage 4.29 PR #32: https://github.com/kymmmylia/Gold-AI/pull/32 (open/draft at last check)
 Stage 4.30 PR #33: https://github.com/kymmmylia/Gold-AI/pull/33 (open/draft)
 Stage 4.30 base branch: `stage-4.29-persistent-signal-outcome-tracking`
-Stage 4.29 code candidate before continuity-doc commits: `2261fdd72434b3858f3c36ee99e885ad7089188c`. Subsequent commits added the handover/checklist/progress and README links. Always query the live branch tip and PR head; do not treat this historical SHA as current.
+Stage 4.29 base branch latest commit incorporated into this Stage 4.30 stack: `1dd1a2498cc731d3b9945c067a0547262487e06b` (Stage 4.29 verification/handover refresh; CI 49229673054 passed). Actual-phone acceptance for Build 54 remains pending; do not close Stage 4.29 on emulator evidence alone.
 Android application ID: `com.goldai.mobile`
 
 ## 1. Read these files first on every new GPT account
@@ -48,7 +48,7 @@ Unless the user explicitly approves a scoped change, preserve:
 
 Never invent a win rate or describe the descriptive outcome hit rate as win probability or a guaranteed forecast. Stage 4.29 labels are public-reference-candle research outcomes, not broker-executed trade results.
 
-## 4. Current Build 54 / Stage 4.29 facts
+## 4. Stage 4.29 Build 54 facts (historical)
 
 - Version `0.12.5`, versionCode `54`, package `com.goldai.mobile`.
 - Captures only fresh, qualified BUY/SELL M5 decisions; one record per decision candle. WAIT, stale, conflicted and structurally invalid-risk snapshots are excluded.
@@ -62,11 +62,12 @@ Never invent a win rate or describe the descriptive outcome hit rate as win prob
 
 ## 5. Verification snapshot — recheck live before release
 
-- Latest fully green CI run: https://github.com/kymmmylia/Gold-AI/actions/runs/49228303397 — 324 unit tests (zero skipped/errors/failures), debug and signed release builds, package/version/certificate/zipalign checks, Word handover generation from 22 Markdown files, source and All-in-One ZIP packaging, and all three emulator suites passed (navigation, monitor and Live Chart controls).
-- Post-sync run 49221538920 completed with build, background-monitor and navigation suites passing, but the chart smoke suite failed during an ADB screenshot capture timeout / emulator connection closure. The failure was treated as an emulator transport issue because the captured UI showed the Live Chart before the timeout; nevertheless, an isolated chart rerun is required. Do not call that run fully green.
-- Physical-device acceptance on the user's actual phone remains pending. Emulator success is not phone acceptance.
-- PR #32 was open and draft at the last check. Never claim it is merged until GitHub confirms it.
-- Confirm current PR head, branch, latest commit and all CI runs before making a release decision.
+- Latest Stage 4.29 documentation/package CI run [49229673054](https://github.com/kymmmylia/Gold-AI/actions/runs/49229673054) passed build, navigation, background-monitor and chart emulator jobs.
+- Latest Stage 4.29 full functional matrix [49228303397](https://github.com/kymmmylia/Gold-AI/actions/runs/49228303397) passed 324 unit tests (zero skipped/errors/failures), debug and signed release builds, package/version/certificate/zipalign checks, Word handover generation, source and All-in-One ZIP packaging, and all three emulator suites.
+- The earlier chart smoke failure in [49224870321](https://github.com/kymmmylia/Gold-AI/actions/runs/49224870321) was a QA scroll-limit false negative: the tracker was below the long Qualified Signal card. Expanding the test from 12 to 18 scrolls fixed the harness; no app signal logic or thresholds changed.
+- Actual-phone acceptance remains pending. Stage 4.29 must stay open until signed Build 54 is installed over the existing app and the tracker, six-screen navigation, Live Chart and opt-in monitor are checked on the physical phone.
+- PR #32 remains open/draft at the latest Stage 4.29 verification; do not merge or publish without explicit user approval.
+- Verify current branch heads, PR states and latest CI runs before any release decision.
 
 ## 6. Roadmap
 
@@ -332,3 +333,8 @@ Each interval used its own receipt time. Earlier M5 final timestamps disappeared
 Biquote passed the 13:00 UTC M5 rollover. The two absolute differences against XAUS were 0.122305% and 0.107904% at 55 and 76 seconds of quote skew. No synchronized Market4You reference or approved price threshold was available. All 21 shared H4 buckets matched the strict H1 aggregation. The 4 December H4 observation inside the D1 gap remains unresolved.
 
 **Next checks.** Obtain the production provider's documented final-point meaning and session calendar, verify fresh aligned samples across a documented transition, and check synchronized Market4You observations if available. Do not infer acceptance from additional midday samples. Keep XAUS until explicit approval for any provider change. Physical Builds 54 and 55 remain separate pending checks. Hold Stage 4.31.
+
+
+## 14 December 2026 • Cross-endpoint market-feed comparison • Stage 4.30 PARTIAL
+
+Evidence-only run [49293935091](https://github.com/kymmmylia/Gold-AI/actions/runs/49293935091) passed 42 Python QA tests. One observed comparison recorded live spot quote age of 44 seconds, XAUS first-party intraday age of 327 seconds, and Yahoo-proxy chart M5 tail age of 639 seconds. The chart M5 point was approximately 312 seconds older than the first-party intraday point. This is one observation, not a documented provider SLA or proof of root cause. No production provider, parser, signal threshold, session policy, or signing change was made. Preserve raw timestamps and fail-closed WAIT. Build 55 remains the last verified signed Android candidate; physical-device acceptance for Builds 54 and 55 remains pending. PR #33 remains open/draft; no PR merge or public release.

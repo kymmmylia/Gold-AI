@@ -64,3 +64,9 @@ Only resolved WIN/LOSS records are eligible for a descriptive hit rate. The UI h
 - The QA harness was corrected in commit `3dc04f4ecd7b975f888f47a89387b84a55458aac` to allow 18 scrolls and report visible UI labels if the tracker is still not found. This changes test navigation only; it does not change app signal logic or thresholds.
 - The corrected full CI run [49228303397](https://github.com/kymmmylia/Gold-AI/actions/runs/49228303397) passed: 324 unit tests; debug and signed release builds; package/version/signature/zipalign checks; Word generation from 22 Markdown files; source and All-in-One ZIP packaging; and all three emulator suites (navigation, background monitor and Live Chart interactions). The expanded scroll search found the tracker and the chart suite completed successfully.
 - Physical-device acceptance remains pending.
+
+## Latest CI and release-package verification
+
+- The latest docs/package commit `1d26897a2d04322073db96dad05c48e58030fb75` passed CI run [49229673054](https://github.com/kymmmylia/Gold-AI/actions/runs/49229673054), including build, navigation, background-monitor and chart emulator jobs.
+- The signed v0.12.5 Build 54 APK, full-source ZIP, Word checklist and All-in-One ZIP were downloaded from that run. The All-in-One ZIP contains the current Markdown continuity records and audit files; every SHA256SUMS entry and ZIP integrity check passed.
+- Actual-phone acceptance is still pending. Stage 4.29 must remain open until physical-device update-over, tracker persistence, Live Chart and opt-in background-monitor checks are completed.

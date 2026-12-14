@@ -45,9 +45,9 @@ For every new signed APK, regenerate a fresh Word (.docx) checklist from the lat
 
 New GPT accounts must read README, UPGRADE_PROGRESS, STAGE_CHECKLIST and GPT_HANDOVER first, then verify live branch/PR/CI. Never rely only on ChatGPT Memory or this account's conversation history.
 
-## Latest post-sync CI note
+## Historical chart smoke failures — superseded by successful reruns
 
-Run [49221538920](https://github.com/kymmmylia/Gold-AI/actions/runs/49221538920) completed with build, background-monitor and navigation checks passing, but chart smoke failed during ADB screenshot capture / emulator connection closure. Treat as an emulator transport failure pending isolated chart rerun; do not call this run fully green. The prior full green run [49220148047](https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047) passed all three emulator suites. Physical-device acceptance remains pending.
+Run [49221538920](https://github.com/kymmmylia/Gold-AI/actions/runs/49221538920) and isolated attempt [49224870321](https://github.com/kymmmylia/Gold-AI/actions/runs/49224870321) did not complete the chart suite. Investigation showed the latter failure was a QA harness scroll-limit false negative: the tracker card was below the long Qualified Signal card and the test stopped after 12 swipes. The harness was corrected to 18 swipes in commit `3dc04f4`. The corrected full run [49228303397](https://github.com/kymmmylia/Gold-AI/actions/runs/49228303397) passed all emulator suites. Do not treat the historical failures as current blockers. Physical-device acceptance remains pending.
 
 Current PR at last check: [#32](https://github.com/kymmmylia/Gold-AI/pull/32), draft/open. Verify current state before any merge or release.
 
@@ -56,7 +56,7 @@ Current PR at last check: [#32](https://github.com/kymmmylia/Gold-AI/pull/32), d
 - Confirmed the post-sync chart smoke failure was not the previously suspected screenshot timeout. Workflow run [49224870321, attempt 2](https://github.com/kymmmylia/Gold-AI/actions/runs/49224870321) passed build/signing, monitor and navigation; the chart job failed at the tracker visibility assertion after 12 scrolls.
 - Reviewed the uploaded `ui54-chart` artifact and `MainActivity.kt`: the tracker card is in `SignalsScreen` directly after the long Qualified Signal card. Screenshot evidence at the final failed iteration showed the bottom of the Qualified Signal card; the test had not scrolled far enough to reach the tracker. No app crash was recorded.
 - Corrected `qa/smoke.py` in commit `3dc04f4ecd7b975f888f47a89387b84a55458aac` to allow 18 scrolls and include visible UI labels in a failure message. This is a test-harness correction only; no app logic, scoring, thresholds or signal rules changed.
-- Fresh CI rerun after this correction is pending. The last fully green matrix remains [49220148047](https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047). Physical-device acceptance is still pending.
+- Corrected full CI run [49228303397](https://github.com/kymmmylia/Gold-AI/actions/runs/49228303397) passed all emulator suites. Follow-up documentation/package run [49229673054](https://github.com/kymmmylia/Gold-AI/actions/runs/49229673054) also passed all four jobs. Physical-device acceptance is still pending.
 - The Android workflow now generates a fresh Word handover and includes the current Markdown continuity records and stage audits in every signed All-in-One delivery ZIP, with checksums covering all included files.
 
 ## 2026-12-14 — Stage 4.29 verification passed and portable delivery pipeline validated
@@ -270,3 +270,15 @@ Each interval used its own receipt time. Earlier M5 final timestamps disappeared
 Biquote passed the 13:00 UTC M5 rollover. The two absolute differences against XAUS were 0.122305% and 0.107904% at 55 and 76 seconds of quote skew. No synchronized Market4You reference or approved price threshold was available. All 21 shared H4 buckets matched the strict H1 aggregation. The 4 December H4 observation inside the D1 gap remains unresolved.
 
 **Next checks.** Obtain the production provider's documented final-point meaning and session calendar, verify fresh aligned samples across a documented transition, and check synchronized Market4You observations if available. Do not infer acceptance from additional midday samples. Keep XAUS until explicit approval for any provider change. Physical Builds 54 and 55 remain separate pending checks. Hold Stage 4.31.
+
+
+## 2026-12-14 — Stage 4.29 carry-forward verification
+
+- The latest Stage 4.29 documentation/package commit `1d26897a2d04322073db96dad05c48e58030fb75` passed CI run [49229673054](https://github.com/kymmmylia/Gold-AI/actions/runs/49229673054); build, navigation, background-monitor and chart jobs all passed.
+- The signed Build 54 release package and All-in-One ZIP were verified, including ZIP integrity and SHA256SUMS.
+- Actual-phone acceptance remains pending. Stage 4.29 is not closed until Build 54 is installed over the existing app and the tracker, six-screen navigation, Live Chart and opt-in monitor are checked on the physical phone.
+
+
+## 2026-12-14 — Stage 4.30 cross-endpoint evidence • PARTIAL
+
+Evidence-only run [49293935091](https://github.com/kymmmylia/Gold-AI/actions/runs/49293935091) passed 42 Python QA tests. One observed comparison recorded spot quote age 44 seconds, first-party intraday age 327 seconds and Yahoo-proxy chart M5 tail age 639 seconds. The chart M5 point was approximately 312 seconds older than the first-party intraday point. This does not establish root cause or candle open/close semantics. No production provider, parser, signal, session or signing change. Preserve raw timestamps, keep WAIT on unverified data and hold Stage 4.31.
