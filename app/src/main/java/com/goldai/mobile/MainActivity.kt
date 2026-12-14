@@ -798,6 +798,7 @@ private fun GoldAiApp() {
                         candles = m5Candles,
                         quality = m5Quality,
                         marketSession = marketSession,
+                        priceConsistency = m5PriceConsistency,
                         qualifiedSignal = visibleSignal,
                         confluence = confluence,
                         onRefresh = { scope.launch { refreshQuote(); refreshMultiTimeframe() } },
@@ -1058,6 +1059,7 @@ private fun OutlookScreen(
     candles: List<PriceCandle>,
     quality: CandleDataQuality?,
     marketSession: MarketSessionSnapshot,
+    priceConsistency: SpotOhlcConsistencySnapshot,
     qualifiedSignal: QualifiedSignalSnapshot,
     confluence: MultiTimeframeConfluenceSnapshot,
     onRefresh: () -> Unit,
@@ -1073,6 +1075,23 @@ private fun OutlookScreen(
         completed.filter { lastCloseTime != null && it.timestampSeconds >= lastCloseTime - 86_400L }
     }
     val freshness = quality?.freshnessAt(now) ?: CandleFreshness.NO_DATA
+    val regime = remember(completed) {
+        MarketRegimeEngine.analyzeValidatedCompleted(completed)
+    }
+    val intelligence = remember(
+        quote, quoteFresh, freshness, marketSession, priceConsistency, confluence, regime, qualifiedSignal, now
+    ) {
+        MarketIntelligencePolicy.assess(
+            quote = quote,
+            nowEpochSeconds = now,
+            m5Freshness = freshness,
+            session = marketSession,
+            priceConsistency = priceConsistency,
+            confluence = confluence,
+            regime = regime,
+            signal = qualifiedSignal
+        )
+    }
     val historicalWindow = freshness != CandleFreshness.RECENT ||
         marketSession.state != MarketSessionState.SESSION_POSSIBLY_OPEN
     val dayHigh = remember(recentDay) { recentDay.maxOfOrNull { it.high } }
@@ -1123,6 +1142,7 @@ private fun OutlookScreen(
             InsightTile("MOMENTUM", context?.momentum?.uppercase() ?: "WAITING", context?.momentum == "Strong", Modifier.weight(1f))
             InsightTile("VOLATILITY", context?.volatility?.uppercase() ?: "WAITING", context?.volatility == "High", Modifier.weight(1f))
         }
+        MarketIntelligenceCard(intelligence)
         GoldButton("↻  REFRESH GOLD MARKET", onRefresh)
                 Text(
                     "M5 range: up to 24 hours ending at the last completed bar; it may be historical or incomplete. Public spot is separate from a Market4You bid/ask quote.",
@@ -1159,6 +1179,69 @@ private fun OutlookScreen(
             }
         }
         DataQualityCard(quality, marketSession)
+    }
+}
+
+@Composable
+private fun MarketIntelligenceCard(snapshot: MarketIntelligenceSnapshot) {
+    val statusColor = when (snapshot.status) {
+        MarketIntelligenceStatus.QUALIFIED_SETUP -> Teal
+        MarketIntelligenceStatus.TRENDING_CONTEXT -> GoldBright
+        MarketIntelligenceStatus.RANGING_CONTEXT,
+        MarketIntelligenceStatus.TRANSITION,
+        MarketIntelligenceStatus.NO_QUALIFIED_SETUP -> Warning
+        else -> Red
+    }
+    CardSurface {
+        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("MARKET INTELLIGENCE", color = White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("Unified session • feed • regime • MTF review", color = Muted, fontSize = 8.sp)
+                }
+                StatusTag(
+                    snapshot.status.label,
+                    snapshot.status == MarketIntelligenceStatus.QUALIFIED_SETUP
+                )
+            }
+            Text(snapshot.headline, color = statusColor, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+            Text(snapshot.summary, color = White, fontSize = 9.sp, lineHeight = 13.sp)
+            snapshot.metrics.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { metric ->
+                        val metricColor = when (metric.status) {
+                            MarketEvidenceStatus.PASS -> Teal
+                            MarketEvidenceStatus.REVIEW -> Warning
+                            MarketEvidenceStatus.BLOCKED -> Red
+                            MarketEvidenceStatus.INFO -> Muted
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(metric.label, color = Muted, fontSize = 7.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                metric.value,
+                                color = metricColor,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                metric.detail,
+                                color = Muted,
+                                fontSize = 7.sp,
+                                lineHeight = 10.sp,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            HorizontalDivider(color = Border)
+            Text("PRIMARY REASON", color = GoldBright, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            Text(snapshot.primaryReason, color = White, fontSize = 8.sp, lineHeight = 12.sp)
+        }
     }
 }
 
