@@ -6,7 +6,7 @@ Repository: https://github.com/kymmmylia/Gold-AI
 Current feature branch: `stage-4.29-persistent-signal-outcome-tracking`
 Current PR: https://github.com/kymmmylia/Gold-AI/pull/32 (open, draft at last check)
 PR base branch: `gold-ai-upgrades`
-PR head at last check: `2261fdd72434b3858f3c36ee99e885ad7089188c`
+Stage 4.29 code candidate before continuity-doc commits: `2261fdd72434b3858f3c36ee99e885ad7089188c`. Subsequent commits added the handover/checklist/progress and README links. Always query the live branch tip and PR head; do not treat this historical SHA as current.
 Android application ID: `com.goldai.mobile`
 
 ## 1. Read these files first on every new GPT account
@@ -26,7 +26,7 @@ Do not rely on old chat memory as the source of truth. Recheck the current repos
 - Package: `com.goldai.mobile`.
 - Stack: Kotlin, Jetpack Compose, Gradle, GitHub Actions; Android API 26+.
 - Current candidate: **v0.12.5, versionCode 54, Build 54, Stage 4.29**.
-- Current PR/branch: see the live GitHub state above; never assume those refs remain current.
+- Current PR/branch: see the live GitHub state above; never assume those refs remain current. Latest documentation changes trigger CI; inspect the newest run before proceeding.
 - **Never edit, merge, import code from, or combine with Gold Quant AI or any other project.**
 - **The original separate 28-feature model specification/source is not present in this repository.** Never claim 28-feature parity, full 28-feature integrity verification, or equivalence. Never import the Gold Quant AI engine to fill this gap. If the user wants that requirement audited, first ask for the exact Gold AI-owned specification/source.
 - Analysis/paper-research only. Broker order execution must remain disabled. Do not add live order placement or broker execution.
