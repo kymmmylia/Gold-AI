@@ -74,6 +74,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -170,6 +171,10 @@ private fun GoldAiApp() {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     val marketPollingEnabled = ForegroundRefreshPolicy.shouldPoll(appForeground)
+    val monitor by GoldMonitor.state.collectAsState()
+    LaunchedEffect(appForeground) {
+        if (appForeground) withContext(Dispatchers.IO) { GoldMonitor.configure(context.applicationContext) }
+    }
     val scope = rememberCoroutineScope()
     val refreshCoordinator = remember { LatestRequestGate() }
     val newsRefreshMutex = remember { Mutex() }
@@ -264,6 +269,38 @@ private fun GoldAiApp() {
         else if (integrity.status == LiveSignalIntegrityStatus.BLOCKED)
             SignalQualificationEngine.invalidateDirectionalSignal(reviewed, integrity.detail)
         else reviewed
+    }
+    // Reuse the foreground snapshots. Enabling monitoring adds no foreground market polling.
+    LaunchedEffect(monitor.token, marketPollingEnabled, visibleSignal, clockEpochSeconds / 30,
+        newsFetchedAtEpochMillis, m5PriceConsistency, quote) {
+        if (!marketPollingEnabled || monitor.minutes == 0 || !monitor.scheduled) return@LaunchedEffect
+        val token = monitor.token
+        val signal = visibleSignal
+        val comparison = m5PriceConsistency
+        val quality = qualityByTimeframe
+        val latestQuote = quote
+        val mtf = confluence
+        val calendar = newsFetchedAtEpochMillis?.let { CalendarFeedSnapshot(newsEvents, it) }
+        val profile = executionProfile
+        withContext(Dispatchers.IO) {
+            val c = context.applicationContext
+            val now = System.currentTimeMillis()
+            val alerts = MonitorPolicy.news(calendar, now).toMutableList()
+            val integrity = LiveSignalIntegrityPolicy.assess(signal, latestQuote, quality, mtf, now / 1000L)
+            if (ExecutionCostProfileRepository.load(c) == profile &&
+                (!profile.newsFilterEnabled || ExecutionRiskEngine.assessNewsRisk(true, calendar?.events.orEmpty(),
+                    calendar?.fetchedAtEpochMillis, now / 1000L).status == NewsRiskStatus.CLEAR)) {
+                MonitorPolicy.signal(signal.side, signal.asOfEpochSeconds, now, integrity.status, comparison.status)
+                    ?.let { alerts.add(it) }
+            }
+            try {
+                GoldMonitor.record(c, token, GoldMonitor.online(c), alerts, null)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                GoldMonitor.state.value = GoldMonitor.state.value.copy(error = "Unable to save alert history.")
+            }
+        }
     }
     var historicalValidation by remember {
         mutableStateOf(SignalQualificationEngine.replayHistorical(emptyMap()))
@@ -2586,6 +2623,7 @@ private fun ToolsScreen(
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionHeading("Gold AI Toolkit", "Calculators  •  journal  •  feed diagnostics  •  paper research")
         if (activeTool == null) {
+            MonitoringCard()
             AppVersionCard()
             FeedDiagnosticsDashboard(
                 quote = quote,
@@ -2882,6 +2920,104 @@ private fun formatCountdown(totalSeconds: Long): String = when {
     totalSeconds >= 3_600L -> "${totalSeconds / 3_600L}h ${(totalSeconds % 3_600L) / 60L}m"
     totalSeconds >= 60L -> "${totalSeconds / 60L}m ${totalSeconds % 60L}s"
     else -> "${totalSeconds}s"
+}
+
+@Composable
+private fun MonitoringCard() {
+    val c = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val state by GoldMonitor.state.collectAsState()
+    val active = state.minutes > 0
+    var interval by remember(state.minutes) { mutableStateOf(if (active) state.minutes else 15) }
+    var busy by remember { mutableStateOf(false) }
+    var page by remember { mutableStateOf(-1) }
+    var allowed by remember { mutableStateOf(GoldMonitor.permitted(c)) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        allowed = GoldMonitor.permitted(c)
+    }
+    val lifecycle = LocalLifecycleOwner.current
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) allowed = GoldMonitor.permitted(c)
+        }
+        lifecycle.lifecycle.addObserver(observer)
+        onDispose { lifecycle.lifecycle.removeObserver(observer) }
+    }
+    fun setPeriod(minutes: Int) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try { withContext(Dispatchers.IO) { GoldMonitor.configure(c.applicationContext, minutes) } }
+            finally { busy = false }
+        }
+    }
+    CardSurface {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("BACKGROUND MONITOR", color = White, fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp, modifier = Modifier.weight(1f))
+                StatusTag(when {
+                    !active -> "OFF"
+                    state.scheduled -> "ON • ${state.minutes} MIN"
+                    else -> "PAUSED"
+                }, active && state.scheduled)
+            }
+            Text("Qualified M5 signals, high-impact USD news within 30 minutes and connection changes. Uses mobile data and pauses scheduled checks on low battery.",
+                color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(15,30).forEach { minutes ->
+                    TabPill(if (minutes == 15) "15 min" else "30 min • Saver", interval == minutes) {
+                        if (!busy && interval != minutes) {
+                            interval = minutes
+                            if (active) setPeriod(minutes)
+                        }
+                    }
+                }
+            }
+            GoldButton(if (busy) "Updating…" else if (active) "Stop monitoring" else "Enable monitoring") {
+                setPeriod(if (active) 0 else interval)
+            }
+            Text("Android may delay checks or miss short signals. Reopen after force-stop. Alerts are for analysis only.",
+                color = GoldBright, fontSize = 10.sp, lineHeight = 14.sp)
+            if (state.error.isNotBlank()) Text(state.error, color = Warning, fontSize = 11.sp)
+            if (active && !state.scheduled) TextButton(onClick = { setPeriod(interval) }) {
+                Text("Retry scheduling", color = Teal)
+            }
+            if (active) {
+                Text(if (allowed) "Notifications allowed • manage channels in Android" else "History only • notifications disabled",
+                    color = if (allowed) Teal else Warning, fontSize = 11.sp)
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    if (!allowed && android.os.Build.VERSION.SDK_INT >= 33) {
+                        TextButton(onClick = { permission.launch(android.Manifest.permission.POST_NOTIFICATIONS) }) {
+                            Text("Allow alerts", color = Teal)
+                        }
+                    }
+                    TextButton(onClick = {
+                        runCatching { c.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, c.packageName)) }
+                    }) { Text("Android settings", color = GoldBright) }
+                }
+            }
+            Text("Last scheduled check • " + state.last.ifBlank { "None yet" }, color = Muted, fontSize = 10.sp)
+            HorizontalDivider(color = Border)
+            Text("ALERT HISTORY  •  ${state.history.size}", color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            Text("Last 100 local events, including muted alerts. Times shown in Malaysia time.",
+                color = Muted, fontSize = 10.sp)
+            if (state.history.isNotEmpty()) {
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    TextButton(onClick = { page = if (page < 0) 0 else -1 }) {
+                        Text(if (page < 0) "Show history" else "Hide history", color = Teal)
+                    }
+                    if (page > 0) TextButton(onClick = { page-- }) { Text("Newer", color = Teal) }
+                    if (page >= 0 && (page + 1) * 5 < state.history.size)
+                        TextButton(onClick = { page++ }) { Text("Older", color = Teal) }
+                }
+                if (page >= 0) state.history.drop(page * 5).take(5).forEach {
+                    Text(it, color = White, fontSize = 11.sp, lineHeight = 16.sp)
+                }
+            }
+        }
+    }
 }
 
 @Composable
