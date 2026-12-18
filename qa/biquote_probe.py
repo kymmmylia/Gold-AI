@@ -441,9 +441,22 @@ def bounded_daily_check(start):
                     or payload.get("interval") != key or not isinstance(payload.get("bars"), list)):
                 raise ValueError("unexpected response")
             summary = summarize_bars(payload["bars"], now, step)
+            problems = {
+                "empty_response": not payload["bars"],
+                "no_closed_rows": not summary["closed"],
+                "malformed": len(summary["malformed"]),
+                "invalid_ohlc": len(summary["bad_ohlc"]),
+                "duplicate_time": summary["duplicates"],
+                "off_grid": len(summary["off_grid"]),
+                "invalid_forming_order": len(summary["open_bars"]) > 1 or not summary["open_bar_is_latest"],
+                "outside_request": sum(not left <= row["open_epoch"] <= right for row in summary["parsed"]),
+                "premature_close": sum(row["open_epoch"] + step > now for row in summary["closed"]),
+            }
+            if any(problems.values()):
+                result["intervals"][key] = dict(status="INCONCLUSIVE", returned=len(payload["bars"]),
+                                                reasons={k: v for k, v in problems.items() if v})
+                continue
             times = verified_opens(summary, step, now)
-            if any(not left <= row["open_epoch"] <= right for row in summary["parsed"]):
-                raise ValueError("out of range")
             inside = [t for t in times if start <= t < start + 86400]
             result["intervals"][key] = dict(
                 observed_closed=len(inside), first_open_utc=iso(inside[0]) if inside else None,

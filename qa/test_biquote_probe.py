@@ -337,10 +337,27 @@ class BiquoteProbeTests(unittest.TestCase):
         with patch("biquote_probe.get_json", side_effect=get):
             check = bounded_daily_check(172800)["intervals"]
         self.assertEqual(check["30m"]["status"], "INCONCLUSIVE")
+        self.assertEqual(check["30m"]["reasons"], {"outside_request": 1})
         self.assertEqual(check["1h"]["status"], "INCONCLUSIVE")
         self.assertEqual(check["4h"]["observed_closed"], 1)
         self.assertEqual(check["1d"]["observed_closed"], 0)
         self.assertTrue(check["1d"]["fully_bracketed"])
+
+
+    def test_range_failure_reasons_exclude_prices_and_never_become_zero_counts(self):
+        def get(base, path):
+            key = path.split("interval=")[1].split("&")[0]
+            rows = {"1d": [], "1h": [bar(86400, True)], "30m": [bar(86401), {}],
+                    "4h": [bar(86400), bar(86400)]}
+            return 200, dict(symbol="XAUUSD", interval=key, bars=rows[key])
+        with patch("biquote_probe.get_json", side_effect=get):
+            check = bounded_daily_check(172800)["intervals"]
+        self.assertTrue(check["1d"]["reasons"]["empty_response"])
+        self.assertEqual(check["1h"]["reasons"], {"no_closed_rows": True})
+        self.assertEqual(check["30m"]["reasons"], {"off_grid": 1, "malformed": 1})
+        self.assertEqual(check["4h"]["reasons"], {"duplicate_time": True})
+        for row in check.values():
+            self.assertEqual(set(row), {"status", "returned", "reasons"})
 
 
 if __name__ == "__main__":
