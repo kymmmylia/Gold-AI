@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timezone
 from unittest.mock import patch
-from m5_probe import compare, summarize, observe, transport_evidence, adjacent_intervals, fetch, metadata_age
+from m5_probe import gap_followup, compare, summarize, observe, transport_evidence, adjacent_intervals, fetch, metadata_age
 
 
 def data(*times, state="fresh"):
@@ -191,3 +191,18 @@ class XausProbeTests(unittest.TestCase):
         self.assertEqual(evidence["latest_revision_details"], [
             dict(raw_utc="1970-01-01T00:10:00+00:00", fields=["h", "c"],
                  earlier_tail_distance_s=177, later_tail_distance_s=299)])
+
+    def test_exact_gap_recheck_preserves_off_grid_tail(self):
+        for raw, expected in [([300, 1200], "ALL_ABSENT"), ([300, 900, 1200], "PARTIAL"),
+                              ([300, 600, 900, 1200, 1201], "ALL_PRESENT")]:
+            self.assertEqual(gap_followup(raw, 300, 1200)["status"], expected)
+        self.assertEqual(gap_followup([300, 900, 1200], 300, 1200)["missing_utc"],
+                         ["1970-01-01T00:10:00+00:00"])
+
+    def test_gap_requires_both_anchors_and_unambiguous_order(self):
+        for raw in ([], [600, 1200], [300, 900], [300, 601, 1200],
+                    [300, 600, 600, 1200], [300, 900, 600, 1200]):
+            self.assertEqual(gap_followup(raw, 300, 1200)["status"], "INCONCLUSIVE")
+        for pair in [(300, 601), (300, 600), (1200, 300), (300, 90000)]:
+            with self.assertRaises(ValueError):
+                gap_followup([], *pair)

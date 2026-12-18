@@ -65,6 +65,31 @@ def response_timing(payload, observed, tail):
                 stale_flag=payload.get("stale"))
 
 
+def gap_followup(raw, left, right):
+    """Compare only declared grid positions between two observed anchors."""
+    if left % 300 or right % 300 or not 300 < right - left <= 86400:
+        raise ValueError("Expected two aligned M5 anchors at most one day apart")
+    result = dict(left=utc(left), right=utc(right), status="INCONCLUSIVE")
+    if left not in raw or right not in raw or any(b <= a for a, b in zip(raw, raw[1:])):
+        return result
+    actual = {t for t in raw if left < t < right}
+    expected = set(range(left + 300, right, 300))
+    missing = expected - actual
+    extra = actual - expected
+    result.update(missing_utc=[utc(t) for t in sorted(missing)],
+                  off_grid_count=len(extra), present_count=len(actual & expected))
+    if not extra:
+        result["status"] = ("ALL_PRESENT" if not missing else
+                            "ALL_ABSENT" if missing == expected else "PARTIAL")
+    return result
+
+
+# Previously adjacent raw XAUS timestamps from feed run 50234868269.
+GAP_ANCHORS = [(int(datetime.fromisoformat(a).timestamp()), int(datetime.fromisoformat(b).timestamp()))
+               for a, b in (("2026-12-17T01:30:00+00:00", "2026-12-17T01:40:00+00:00"),
+                            ("2026-12-18T04:20:00+00:00", "2026-12-18T05:00:00+00:00"))]
+
+
 def summarize(payload, observed=None):
     raw = timestamps(payload)
     steps = [(a, b) for a, b in zip(raw, raw[1:]) if b-a != 300]
@@ -73,7 +98,8 @@ def summarize(payload, observed=None):
         state = {}
     as_of = state.get("as_of")
     updated_at = payload.get("updated_at")
-    return dict(timing=response_timing(payload, observed, raw[-1]), status=state.get("status"),
+    return dict(gap_followup=[gap_followup(raw, a, b) for a, b in GAP_ANCHORS],
+                timing=response_timing(payload, observed, raw[-1]), status=state.get("status"),
                 data_state_as_of=as_of,
                 data_state_source=state.get("source"),
                 data_state_age_seconds=state.get("age_seconds"),
