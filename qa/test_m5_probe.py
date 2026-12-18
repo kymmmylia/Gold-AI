@@ -132,3 +132,33 @@ class XausProbeTests(unittest.TestCase):
         self.assertEqual(obs["1h"]["recent_irregular_steps"][-1]["delta"], 1)
         self.assertEqual(obs["1d"]["offset_s"], 10801)
         self.assertEqual(obs["30m"]["rows"], 4)
+
+    def test_response_clock_limits_and_recovery(self):
+        payload = data(300, 601)
+        for age, expected in [(301, "OLD"), (300, "WITHIN_RESPONSE_LIMITS"),
+                              (-120, "WITHIN_RESPONSE_LIMITS"), (-121, "FUTURE"),
+                              (0, "WITHIN_RESPONSE_LIMITS")]:
+            payload["updated_at"] = datetime.fromtimestamp(1500-age, timezone.utc).isoformat()
+            result = summarize(payload, 1500)
+            self.assertEqual(result["timing"]["response_clock"], expected)
+            self.assertEqual(result["timing"]["created_minus_tail_s"], 899-age)
+            self.assertEqual(result["tail_offsets"], [0, 1])
+
+    def test_response_clock_missing_null_or_invalid(self):
+        payload = data(300)
+        self.assertEqual(summarize(payload, 900)["timing"]["response_clock"], "MISSING")
+        for value, status in [(None, "NULL"), (False, "INVALID"), ("bad", "INVALID"),
+                              ("2026-12-18T00:00:00", "TIMEZONE_MISSING")]:
+            timing = summarize(dict(payload, updated_at=value), 900)["timing"]
+            self.assertEqual(timing["response_clock"], status)
+            self.assertIsNone(timing["created_minus_tail_s"])
+
+    def test_response_clock_preserves_stale_and_as_of(self):
+        payload = data(300, 601)
+        payload.update(stale=True, updated_at="1970-01-01T00:20:00.500Z")
+        payload["data_state"]["as_of"] = "1970-01-01T00:10:01Z"
+        timing = summarize(payload, 1201)["timing"]
+        self.assertTrue(timing["stale_flag"])
+        self.assertEqual(timing["as_of_minus_tail_s"], 0)
+        self.assertEqual(timing["created_minus_tail_s"], 599.5)
+        self.assertEqual(summarize(payload)["timing"]["response_clock"], "NO_RECEIPT")

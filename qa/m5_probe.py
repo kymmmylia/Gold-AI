@@ -38,6 +38,32 @@ def metadata_age(value, observed):
         return "INVALID"
 
 
+def response_timing(payload, observed, tail):
+    """XAUS v1.8 response creation and raw point time are separate clocks."""
+    value = payload.get("updated_at")
+    age = metadata_age(value, observed)
+    if "updated_at" not in payload:
+        status = "MISSING"
+    elif value is None:
+        status = "NULL"
+    elif observed is None:
+        status = "NO_RECEIPT"
+    elif isinstance(age, str):
+        status = age
+    elif age < -120:
+        status = "FUTURE"
+    elif age > 300:
+        status = "OLD"
+    else:
+        status = "WITHIN_RESPONSE_LIMITS"
+    state = payload.get("data_state")
+    as_of_age = metadata_age(state.get("as_of"), observed) if isinstance(state, dict) else None
+    return dict(response_clock=status,
+                created_minus_tail_s=observed - tail - age if isinstance(age, (float, int)) else None,
+                as_of_minus_tail_s=observed - tail - as_of_age if isinstance(as_of_age, (float, int)) else None,
+                stale_flag=payload.get("stale"))
+
+
 def summarize(payload, observed=None):
     raw = timestamps(payload)
     steps = [(a, b) for a, b in zip(raw, raw[1:]) if b-a != 300]
@@ -46,7 +72,7 @@ def summarize(payload, observed=None):
         state = {}
     as_of = state.get("as_of")
     updated_at = payload.get("updated_at")
-    return dict(status=state.get("status"),
+    return dict(timing=response_timing(payload, observed, raw[-1]), status=state.get("status"),
                 data_state_as_of=as_of,
                 data_state_source=state.get("source"),
                 data_state_age_seconds=state.get("age_seconds"),
@@ -128,6 +154,7 @@ def adjacent_intervals():
             state = payload.get("data_state")
             state = state if isinstance(state, dict) else {}
             observations[interval] = dict(
+                timing=response_timing(payload, observed, raw[-1]),
                 observed_utc=utc(observed), status=state.get("status"),
                 as_of_age_s=metadata_age(state.get("as_of"), observed),
                 reported_age_s=state.get("age_seconds"), tail_utc=utc(raw[-1]),
