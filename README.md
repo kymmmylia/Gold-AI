@@ -4,7 +4,7 @@ Android-first XAUUSD market-analysis and paper-research app.
 
 - App name: **Gold AI**
 - Package: `com.goldai.mobile`
-- Baseline v0.12.5 Build 54. Stage 4.30 PARTIAL • v0.12.6 / versionCode 55 / Build 55. [Signed candidate](https://github.com/kymmmylia/Gold-AI/actions/runs/49396533564/artifacts/16811027676) passed 360 Kotlin tests. [QA replay](https://github.com/kymmmylia/Gold-AI/actions/runs/50191826618) passed all three emulator suites after an isolated monitor retry. [Feed QA](https://github.com/kymmmylia/Gold-AI/actions/runs/50191819806/artifacts/17180417986) passed 56 Python tests. All three XAUS M5 tails remained off-grid despite recent response creation. Keep WAIT and hold Stage 4.31. [Audit](docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md)
+- Baseline v0.12.5 Build 54. Stage 4.30 PARTIAL • v0.12.6 / versionCode 55 / Build 55. [Signed candidate](https://github.com/kymmmylia/Gold-AI/actions/runs/49396533564/artifacts/16811027676) passed 360 Kotlin tests. [QA replay](https://github.com/kymmmylia/Gold-AI/actions/runs/50202572030) passed all three emulator suites. [Feed QA](https://github.com/kymmmylia/Gold-AI/actions/runs/50202564640/artifacts/17183688873) passed 62 Python tests. XAUS revised an earlier row's high and close and still returned off-grid M5 tails. Biquote recovered recent continuity in QA only. Keep WAIT and hold Stage 4.31. [Audit](docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md)
 - Android: API 26+
 - Stack: Kotlin, Jetpack Compose, GitHub Actions
 

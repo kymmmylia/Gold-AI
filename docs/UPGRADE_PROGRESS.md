@@ -404,3 +404,31 @@ All three reported fresh with age zero, and as_of equalled the tail. In all thre
 Keep XAUS and WAIT. Hold Stage 4.31. Check continuity after 30 new closes and retain the historical gap. Obtain written XAUS finality, alignment and session rules and fresh aligned samples. Synchronized Markets4you comparison, 4 December D1 investigation, FXCM demo prerequisites and separate Build 54 and 55 phone tests remain pending. The clarification draft remains unsent. No Android source, provider, signing or signal changes.
 
 [Build 55 emulator replay](https://github.com/kymmmylia/Gold-AI/actions/runs/50191826618) passed navigation and chart. The off-grid 00:28:37 UTC M5 close was UNVERIFIED with N/A. The first monitor emulator disconnected during a swipe and the isolated monitor rerun passed. The APK remains from signed Android run 49396533564.
+
+
+## 18 December 2026 • 09:42 MYT • Stage 4.30 PARTIAL
+
+Build 55 v0.12.6 (55), com.goldai.mobile. Android sources and signed APK from [49396533564](https://github.com/kymmmylia/Gold-AI/actions/runs/49396533564/artifacts/16811027676) are unchanged. The checks below are QA-only. Times below are UTC.
+
+### Recovery and closed history
+
+[Run 50200945190](https://github.com/kymmmylia/Gold-AI/actions/runs/50200945190/artifacts/17183764738) at `7622b11b65db8031ff5ec71e4610b756983b36ea` passed 61 Python tests. The Biquote sample at the 01:25 close had 29 consecutive closed bars and failed recent continuity. The 01:30 close reached 30 and passed its sample checks. The pair remained rejected because the first sample failed. [Emulator replay](https://github.com/kymmmylia/Gold-AI/actions/runs/50200952125) passed.
+
+[Run 50202564640](https://github.com/kymmmylia/Gold-AI/actions/runs/50202564640/artifacts/17183688873) at `1800339abb3d4e43255e276ec01edd4c87461956` passed 62 Python tests. The 01:35 and 01:40 closes reached 31 and 32, passing the candidate pair. In each pair 99 shared Biquote closed bars showed no OHLC changes, omissions or backfills in the overlap. The comparison excludes forming bars and requires at least 30 shared closed rows. Rolling out of the recent window does not erase the 12 missing M5 slots from 22:00 to 23:00 on 17 December. The underlying reason remains unverified. XAUS and Biquote quote times differed by 68 and 37 seconds, so price differences of 0.048163% and 0.018764% are descriptive only.
+
+### XAUS finality remains unverified
+
+| Receipt | Last raw point | Offset from M5 grid (s) | Point age on receipt (s) |
+|---|---|---:|---:|
+|01:25:17|01:14:53|293|624.24|
+|01:28:03|01:17:36|156|627.71|
+|01:30:50|01:19:59|299|651.17|
+|01:36:47|01:26:00|60|647.00|
+|01:39:32|01:29:02|242|630.48|
+|01:42:18|01:32:02|122|616.00|
+
+All reported fresh. Within each series the previous tail disappeared inside the later response range. The 01:15 row changed in the first series. In the second series, 1,131 exact timestamps were shared per comparison. The 01:25 row changed high and close between receipts 01:36:47 and 01:39:32. The raw final points were respectively 60 and 242 seconds ahead of that row. No further change was observed between the last two receipts. This observation does not establish whether the provider regarded the row as closed. Never drop the newest point or use its predecessor as proof of finality.
+
+Keep WAIT and hold 4.31. Obtain the provider's written finality, delay, open-time and session contract. The updated clarification draft is unsent. Verify repeated aligned samples, investigate the 4 December D1 gap with the 16:00 H4 witness, and compare synchronized Markets4you bid/ask if available. FXCM demo prerequisites and separate physical checks for Builds 54 and 55 remain pending. No provider, scoring, session or signing changes.
+
+[Emulator replay 50202572030](https://github.com/kymmmylia/Gold-AI/actions/runs/50202572030) passed the Android input verification, monitor, navigation and chart jobs.

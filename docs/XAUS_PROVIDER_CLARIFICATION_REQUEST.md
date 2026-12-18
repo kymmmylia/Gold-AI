@@ -15,7 +15,7 @@ We are integrating the public XAUS XAU/USD API into a mobile market-analysis app
 Could you please clarify the following?
 
 1. For `GET /api/v1/chart`, what exactly does `points[].t` represent for each intraday interval: candle open time, candle close time, or another observation timestamp? Please confirm whether it is always Unix seconds in UTC.
-2. Is the final point in a chart response a forming candle or a completed candle? Is there a field or query option that explicitly identifies completion state, or requests completed candles only?
+2. Is the final point in a chart response a forming candle or a completed candle? Is there a field or query option that explicitly identifies completion state, or requests completed candles only? On 18 December 2026 the 01:25 UTC M5 high and close changed between receipts at 01:36:47 and 01:39:32 UTC while the final raw timestamps were 01:26:00 and 01:29:02. Can the row preceding the last point still be forming, and how do clients identify when revisions end?
 3. Are all intraday OHLC timestamps guaranteed to align to the requested interval boundaries? If not, what timestamp alignment and session rules should clients apply?
 4. What is the precise scope of the chart response's `data_state` object? Does it describe the underlying OHLC candles themselves, the upstream chart source, or only the current core gold spot price?
 5. The v1.8 changelog defines `updated_at` as response creation time. On 18 December 2026 UTC we saw three fresh M5 responses with `age_seconds` zero and `as_of` equal to the final point, 607–668 seconds before response creation. Which clock does the reported age measure, and what delay should clients expect for the underlying OHLC series?

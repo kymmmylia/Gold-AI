@@ -86,7 +86,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Gold-AI-Biquote-XAUUSD-probe
-          run-id: 50191819806
+          run-id: 50202564640
           github-token: ${{ github.token }}
           path: results
       - name: Check interval evidence from the pinned QA run
@@ -150,7 +150,7 @@ jobs:
           Physical-device UI acceptance: pending
           Branch: ${GITHUB_REF_NAME}
           Signed APK commit: 479bf4f06f6c4637dc12fd1fa5e9a7e7fe5e6040 (run 49396533564; Android sources unchanged since that verified candidate)
-          Feed evidence run: 50191819806 (raw M5, cross-endpoint, Biquote and interval witnesses)
+          Feed evidence run: 50202564640 (raw M5, cross-endpoint, Biquote and interval witnesses)
           Handover and source commit: ${GITHUB_SHA}
           Workflow run: ${GITHUB_RUN_ID} (attempt ${GITHUB_RUN_ATTEMPT})
           Included handover: README, UPGRADE_PROGRESS, STAGE_CHECKLIST, GPT_HANDOVER and stage audit Markdown files
