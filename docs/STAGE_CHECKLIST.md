@@ -18,9 +18,9 @@ Repository: https://github.com/kymmmylia/Gold-AI
 - [ ] Stage 4.29 closeout after remaining evidence is reviewed.
 
 Build 55 signed Android build job https://github.com/kymmmylia/Gold-AI/actions/runs/49396533564/job/152034541247
-[QA replay](https://github.com/kymmmylia/Gold-AI/actions/runs/50202572030) passed all three emulator suites. [Feed QA](https://github.com/kymmmylia/Gold-AI/actions/runs/50202564640/artifacts/17183688873) passed 62 Python tests. XAUS revised an earlier row's high and close and still returned off-grid M5 tails. Biquote recovered recent continuity in QA only.
-Latest Stage 4.30 cross-endpoint feed QA: https://github.com/kymmmylia/Gold-AI/actions/runs/50202564640
-Latest raw XAUS M5 probe series: https://github.com/kymmmylia/Gold-AI/actions/runs/50202564640
+[QA replay](https://github.com/kymmmylia/Gold-AI/actions/runs/50234873074) passed all three emulator suites. [Feed QA](https://github.com/kymmmylia/Gold-AI/actions/runs/50234868269/artifacts/17200070797) passed 67 Python tests. XAUS M5 remained off-grid. On 4 December Biquote returned five H4 bars and no D1 bar.
+Latest Stage 4.30 cross-endpoint feed QA: https://github.com/kymmmylia/Gold-AI/actions/runs/50234868269
+Latest raw XAUS M5 probe series: https://github.com/kymmmylia/Gold-AI/actions/runs/50234868269
 Latest Stage 4.29 fully green CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49229673054
 Previous fully green CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047
 Previous post-sync CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49221538920
@@ -75,7 +75,7 @@ Stage 4.29 code candidate before continuity-doc commits: `2261fdd72434b3858f3c36
 
 ## Upcoming stages — planned, not completed
 
-- [ ] 4.30 — PARTIAL. [QA replay](https://github.com/kymmmylia/Gold-AI/actions/runs/50202572030) passed all three emulator suites. [Feed QA](https://github.com/kymmmylia/Gold-AI/actions/runs/50202564640/artifacts/17183688873) passed 62 Python tests. XAUS revised an earlier row's high and close and still returned off-grid M5 tails. Biquote recovered recent continuity in QA only. Keep WAIT and hold 4.31.
+- [ ] 4.30 — PARTIAL. [QA replay](https://github.com/kymmmylia/Gold-AI/actions/runs/50234873074) passed all three emulator suites. [Feed QA](https://github.com/kymmmylia/Gold-AI/actions/runs/50234868269/artifacts/17200070797) passed 67 Python tests. XAUS M5 remained off-grid. On 4 December Biquote returned five H4 bars and no D1 bar. Keep WAIT and hold 4.31.
 
 Historical check
 
@@ -425,3 +425,9 @@ Stage 4.30 PARTIAL • v0.12.6 / versionCode 55 / Build 55. [Signed candidate](h
 - [x] Observe 29 → 30 and 31 → 32 consecutive closes with the original gap retained. The first pair failed continuity and the second passed in QA only.
 - [x] Compare shared M5 history and identify the XAUS 01:25 UTC high and close revision.
 - [ ] Obtain documented finality and repeated fresh aligned XAUS samples. Keep WAIT and defer 4.31. Phone acceptance remains separate.
+
+
+### 18 December 2026 • Daily gap verification • PARTIAL
+
+- [x] Repeat the 4 December cross-check with date bounds. H4 and D1 span the day. M30 and H1 requests returned empty arrays.
+- [ ] Explain inconsistent D1 coverage and check XAUS M5 backfill for 18 December 04:25–04:55 UTC. No automatic gap exemptions. Keep WAIT and hold 4.31.

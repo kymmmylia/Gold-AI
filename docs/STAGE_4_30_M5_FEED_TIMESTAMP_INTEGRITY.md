@@ -461,3 +461,21 @@ All reported fresh. Within each series the previous tail disappeared inside the 
 Keep WAIT and hold 4.31. Obtain the provider's written finality, delay, open-time and session contract. The updated clarification draft is unsent. Verify repeated aligned samples, investigate the 4 December D1 gap with the 16:00 H4 witness, and compare synchronized Markets4you bid/ask if available. FXCM demo prerequisites and separate physical checks for Builds 54 and 55 remain pending. No provider, scoring, session or signing changes.
 
 [Emulator replay 50202572030](https://github.com/kymmmylia/Gold-AI/actions/runs/50202572030) passed the Android input verification, monitor, navigation and chart jobs.
+
+
+## 18 December 2026 • Daily gap investigation • Stage 4.30 PARTIAL
+
+Gold AI v0.12.6 (55), com.goldai.mobile. The [signed Build 55](https://github.com/kymmmylia/Gold-AI/actions/runs/49396533564/artifacts/16811027676) is unchanged. These checks only assess QA evidence. All timestamps below are UTC.
+
+- [Rolling history](https://github.com/kymmmylia/Gold-AI/actions/runs/50231899293/artifacts/17197969596) at `0238beaf670319ec5cb33c34990540772f6f4b71` passed 65 Python tests. [Emulator replay](https://github.com/kymmmylia/Gold-AI/actions/runs/50231904944) passed. The audit checks up to 30 days preceding the last closed D1 open. Requested history limits are upper bounds. Only 192 M30 and 168 H1 closed bars came back, with inadequate coverage of 4 December. H4 returned 180 closed bars, including five on 4 December and zero on 5 December.
+- [Date-range check](https://github.com/kymmmylia/Gold-AI/actions/runs/50233440792/artifacts/17199110754) at `27f6fe0e10193971ac65e31bcbc26ab1ceba81da` passed 66 Python tests. [Emulator replay](https://github.com/kymmmylia/Gold-AI/actions/runs/50233447756) passed. The probe used the [documented range parameters](https://biquote.io/docs/) from 3 December 00:00 to 7 December 00:00. Both H4 and D1 histories included rows before and after 4 December. Five closed H4 bars opened from 00:00 through 16:00 that day, yet there was no D1 bar. H1 and M30 were inconclusive in this run. No prices or raw bars are included in this diagnostic.
+
+The reason for the inconsistent daily coverage is unknown. Do not treat every gap as a closure, fabricate a missing daily candle or transfer a candidate schedule to XAUS.
+
+On 18 December, XAUS M5 had adjacent timestamps 04:20 and 05:00, leaving seven intervening grid positions absent in the 05:26:38 sample. The 05:10 close field changed and the 05:15 high and close fields changed. The second run observed further revisions to the 05:25 row. None of these timestamp labels establishes finality.
+
+[Range diagnostics](https://github.com/kymmmylia/Gold-AI/actions/runs/50234868269/artifacts/17200070797) at `de4740a0090197973557a30865a719300fdc46bc` passed 67 Python tests. The bounded H1 and M30 queries returned empty arrays, which cannot prove absence of trading. The repeat independently found the same five H4 and zero D1 observations. Biquote passed the M5 candidate check with 99 shared closed bars. Daily coverage remains unresolved.
+
+XAUS marked all three responses fresh. At 05:47:20, 05:50:06 and 05:52:53 the M5 tails were respectively 65, 272 and 123 seconds off-grid and 675.42, 634.67 and 650.07 seconds old. All retained the 04:20 to 05:00 timestamp gap. Keep WAIT and hold 4.31. Verify XAUS session rules, delay and finality in writing, check for historical backfill and require fresh aligned samples. Biquote needs a documented explanation of D1 sourcing and intraday retention. Synchronized Markets4you comparison, FXCM demo prerequisites and separate Build 54 and 55 phone acceptance remain pending.
+
+[Verified APK replay](https://github.com/kymmmylia/Gold-AI/actions/runs/50234873074) passed Android input, navigation, monitor and chart checks.
