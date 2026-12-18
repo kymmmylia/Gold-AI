@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import patch
-from biquote_probe import daily_gap_audit, history_snapshot, compare_history, closed_run, activity, transition_context, compare_quotes, coverage_snapshot, fetch_xaus_quote
+from biquote_probe import bounded_daily_check, daily_gap_audit, history_snapshot, compare_history, closed_run, activity, transition_context, compare_quotes, coverage_snapshot, fetch_xaus_quote
 from datetime import datetime, timezone
 
 from biquote_probe import parse_utc, parse_bar, summarize_bars, aggregate_h1_to_h4, compare_h4_buckets
@@ -320,6 +320,27 @@ class BiquoteProbeTests(unittest.TestCase):
                          "NO_GAPS_IN_WINDOW")
         result = self.daily_result([bar(86400), bar(259200)], lambda k: [bar(172801)])
         self.assertEqual(result["status"], "INCONCLUSIVE")
+
+
+    def test_range_check_rejects_unbounded_and_wrong_interval_responses(self):
+        def get(base, path):
+            self.assertIn("&from=1970-01-02T00:00:00Z&to=1970-01-06T00:00:00Z", path)
+            key = path.split("interval=")[1].split("&")[0]
+            rows = [bar(86400), bar(259200)]
+            if key == "30m":
+                rows.append(bar(518400))
+            if key == "1h":
+                key = "4h"
+            elif key == "4h":
+                rows.insert(1, bar(172800))
+            return 200, dict(symbol="XAUUSD", interval=key, bars=rows)
+        with patch("biquote_probe.get_json", side_effect=get):
+            check = bounded_daily_check(172800)["intervals"]
+        self.assertEqual(check["30m"]["status"], "INCONCLUSIVE")
+        self.assertEqual(check["1h"]["status"], "INCONCLUSIVE")
+        self.assertEqual(check["4h"]["observed_closed"], 1)
+        self.assertEqual(check["1d"]["observed_closed"], 0)
+        self.assertTrue(check["1d"]["fully_bracketed"])
 
 
 if __name__ == "__main__":

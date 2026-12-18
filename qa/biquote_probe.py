@@ -425,6 +425,35 @@ def verified_opens(summary, step, received):
     return [row["open_epoch"] for row in rows]
 
 
+def bounded_daily_check(start):
+    """Independently request a missing day with surrounding UTC history."""
+    def iso(epoch):
+        return datetime.fromtimestamp(epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    left, right = start - 86400, start + 3 * 86400
+    result = {"day_utc": iso(start), "from": iso(left), "to": iso(right), "intervals": {}}
+    for key, step in (("30m", 1800), ("1h", 3600), ("4h", 14400), ("1d", 86400)):
+        try:
+            path = (f"/api/XAUUSD/ohlc?interval={key}&limit=250"
+                    f"&from={iso(left)}&to={iso(right)}")
+            status, payload = get_json(BIQUOTE_BASE, path)
+            now = time.time()
+            if (status != 200 or not isinstance(payload, dict) or payload.get("symbol") != "XAUUSD"
+                    or payload.get("interval") != key or not isinstance(payload.get("bars"), list)):
+                raise ValueError("unexpected response")
+            summary = summarize_bars(payload["bars"], now, step)
+            times = verified_opens(summary, step, now)
+            if any(not left <= row["open_epoch"] <= right for row in summary["parsed"]):
+                raise ValueError("out of range")
+            inside = [t for t in times if start <= t < start + 86400]
+            result["intervals"][key] = dict(
+                observed_closed=len(inside), first_open_utc=iso(inside[0]) if inside else None,
+                last_open_utc=iso(inside[-1]) if inside else None,
+                fully_bracketed=times[0] < start and times[-1] >= start + 86400)
+        except (OSError, ValueError, OverflowError, TypeError) as exc:
+            result["intervals"][key] = {"status": "INCONCLUSIVE", "error": type(exc).__name__}
+    return result
+
+
 def daily_gap_audit(daily, received):
     """Count actual intraday bars in missing UTC days. No OHLC export or imputation."""
     day = 86400
@@ -462,6 +491,11 @@ def daily_gap_audit(daily, received):
             result["sources"][key] = {"error": type(error).__name__}
     if not any("closed" in source for source in result["sources"].values()):
         result["status"] = "INCONCLUSIVE"
+    # Limit extra requests to one day with observed intraday activity.
+    for start, row in zip(missing, result["days"].values()):
+        if any(v["observed_closed"] for v in row.values()):
+            result["bounded_check"] = bounded_daily_check(start)
+            break
     return result
 
 
