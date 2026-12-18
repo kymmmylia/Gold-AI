@@ -1,6 +1,6 @@
 # GOLD AI — LIVING STAGE CHECKLIST
 
-Last updated: 15 December 2026 MYT • Stage 4.30 PARTIAL
+Last updated: 18 December 2026 MYT • Stage 4.30 PARTIAL
 Current candidate: v0.12.6 / versionCode 55 / Build 55. Live XAUS and separate physical Build 54 and 55 checks pending.
 Current stage: 4.30 — M5 Feed Timestamp Integrity (PARTIAL)
 Package: `com.goldai.mobile`
@@ -17,9 +17,10 @@ Repository: https://github.com/kymmmylia/Gold-AI
 - [ ] PR #32 final review and merge decision; it was open/draft at last check. Do not merge without user approval.
 - [ ] Stage 4.29 closeout after remaining evidence is reviewed.
 
-Latest Stage 4.30 signed Android CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49310485840
-Latest Stage 4.30 cross-endpoint feed QA: https://github.com/kymmmylia/Gold-AI/actions/runs/49310468777
-Latest raw XAUS M5 probe series: https://github.com/kymmmylia/Gold-AI/actions/runs/49310468777
+Build 55 signed Android build job https://github.com/kymmmylia/Gold-AI/actions/runs/49396533564/job/152034541247
+[QA replay](https://github.com/kymmmylia/Gold-AI/actions/runs/50191826618) passed all three emulator suites after an isolated monitor retry. [Feed QA](https://github.com/kymmmylia/Gold-AI/actions/runs/50191819806/artifacts/17180417986) passed 56 Python tests. All three XAUS M5 tails remained off-grid despite recent response creation.
+Latest Stage 4.30 cross-endpoint feed QA: https://github.com/kymmmylia/Gold-AI/actions/runs/50191819806
+Latest raw XAUS M5 probe series: https://github.com/kymmmylia/Gold-AI/actions/runs/50191819806
 Latest Stage 4.29 fully green CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49229673054
 Previous fully green CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49220148047
 Previous post-sync CI: https://github.com/kymmmylia/Gold-AI/actions/runs/49221538920
@@ -74,7 +75,11 @@ Stage 4.29 code candidate before continuity-doc commits: `2261fdd72434b3858f3c36
 
 ## Upcoming stages — planned, not completed
 
-- [ ] 4.30 — PARTIAL: timestamp/skew gates and signed Build 55 CI/emulator verification passed in run 49302158216. Live XAUS acceptance remains blocked: latest M5 tail was 672.61 s old and 112 s off-grid, with four non-300-second steps; published chart timestamp semantics are undefined. Keep WAIT; no provider switch; hold Stage 4.31.
+- [ ] 4.30 — PARTIAL. [QA replay](https://github.com/kymmmylia/Gold-AI/actions/runs/50191826618) passed all three emulator suites after an isolated monitor retry. [Feed QA](https://github.com/kymmmylia/Gold-AI/actions/runs/50191819806/artifacts/17180417986) passed 56 Python tests. All three XAUS M5 tails remained off-grid despite recent response creation. Keep WAIT and hold 4.31.
+
+Historical check
+
+4.30 — PARTIAL: timestamp/skew gates and signed Build 55 CI/emulator verification passed in run 49302158216. Live XAUS acceptance remains blocked: latest M5 tail was 672.61 s old and 112 s off-grid, with four non-300-second steps; published chart timestamp semantics are undefined. Keep WAIT; no provider switch; hold Stage 4.31.
 - [ ] 4.31 — Outcome tracker and historical replay cross-validation: 12-bar outcome horizon, pending/resolved states, DATA_GAP/AMBIGUOUS exclusions, retention, deduplication and truthful hit-rate disclosure.
 - [ ] 4.32 — Background monitor and notification device acceptance: permissions, scheduled execution, notification channels, offline/online recovery, reopen, reboot, Doze/OEM restrictions and duplicate prevention on the actual phone. Explain Android scheduling limits.
 - [ ] 4.33 — Android performance, lifecycle and storage audit: CPU, memory, battery, network, chart responsiveness, six-screen navigation, lifecycle, tracker retention and journal/backup stability.
@@ -405,3 +410,11 @@ Stage 4.30 PARTIAL • v0.12.6 / versionCode 55 / Build 55. [Signed candidate](h
 
 - [x] Build 54 → 55 emulator update, monitor persistence, navigation and chart replay
 - [ ] Obtain XAUS candle-open, finality and session documentation and repeated fresh aligned samples. Capture post-break recovery, investigate the 4 December D1 gap with H4 evidence and compare synchronized Markets4you bid/ask if available. Verify Builds 54 and 55 separately on a physical phone. FXCM remains a free read-only demo experiment pending official ForexConnect SDK, private demo setup and EULA. Never commit credentials or switch providers without approval.
+
+
+### 18 December 2026 MYT • Stage 4.30 PARTIAL
+
+- [x] Measure response creation separately from raw M5 timestamps and observe two post-break recovery pairs.
+- [x] Verify emulator replay after isolated monitor retry.
+- [ ] Require documented candle semantics and fresh aligned live observations. Check Biquote after 30 consecutive closes without removing any gaps.
+- [ ] Separate physical acceptance on Builds 54 and 55 remains pending.

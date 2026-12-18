@@ -18,7 +18,7 @@ Could you please clarify the following?
 2. Is the final point in a chart response a forming candle or a completed candle? Is there a field or query option that explicitly identifies completion state, or requests completed candles only?
 3. Are all intraday OHLC timestamps guaranteed to align to the requested interval boundaries? If not, what timestamp alignment and session rules should clients apply?
 4. What is the precise scope of the chart response's `data_state` object? Does it describe the underlying OHLC candles themselves, the upstream chart source, or only the current core gold spot price?
-5. Is `updated_at` expected on `/chart` responses? If present, does it indicate response generation time, source refresh time, or the latest candle update time? If absent, what field should clients use to measure chart-source freshness?
+5. The v1.8 changelog defines `updated_at` as response creation time. On 18 December 2026 UTC we saw three fresh M5 responses with `age_seconds` zero and `as_of` equal to the final point, 607–668 seconds before response creation. Which clock does the reported age measure, and what delay should clients expect for the underlying OHLC series?
 6. What are the cache TTL and expected update cadence for each chart interval, especially 1m, 5m and 15m? Does the 20-requests-per-minute limit apply across all chart intervals and symbols per client IP?
 7. Could you provide the official XAU/USD market session calendar, including weekend close/reopen, daily maintenance, holidays, daylight-saving changes and any expected gaps in each timeframe?
 8. Which upstream source(s) provide the chart OHLC and intraday sample series? Are any intervals proxy-derived or mixed-provenance?

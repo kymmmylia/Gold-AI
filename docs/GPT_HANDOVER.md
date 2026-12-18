@@ -1,9 +1,9 @@
 # GOLD AI — MASTER GPT HANDOVER
 
-Last verified: 15 December 2026 MYT
-Status: Stage 4.30 PARTIAL • v0.12.6 / versionCode 55 / Build 55. [Signed candidate](https://github.com/kymmmylia/Gold-AI/actions/runs/49396533564/artifacts/16811027676) passed 360 Kotlin tests. [APK replay](https://github.com/kymmmylia/Gold-AI/actions/runs/49402886539) passed 49 Python tests and all three emulator suites. [Feed evidence](https://github.com/kymmmylia/Gold-AI/actions/runs/49402875581/artifacts/16815406744) still fails acceptance. Keep WAIT and hold Stage 4.31.
+Last verified: 18 December 2026 MYT
+Status: Stage 4.30 PARTIAL • v0.12.6 / versionCode 55 / Build 55. [Signed candidate](https://github.com/kymmmylia/Gold-AI/actions/runs/49396533564/artifacts/16811027676) passed 360 Kotlin tests. [QA replay](https://github.com/kymmmylia/Gold-AI/actions/runs/50191826618) passed all three emulator suites after an isolated monitor retry. [Feed QA](https://github.com/kymmmylia/Gold-AI/actions/runs/50191819806/artifacts/17180417986) passed 56 Python tests. All three XAUS M5 tails remained off-grid despite recent response creation. Keep WAIT and hold Stage 4.31.
 Repository: https://github.com/kymmmylia/Gold-AI
-Current feature branch: `stage-4.30-m5-feed-timestamp-integrity` • Android `479bf4f06f6c4637dc12fd1fa5e9a7e7fe5e6040` • tested QA `abfcb479b8d317debaabbf60ced8f71f5c5208cc`. Recheck GitHub for the current docs head.
+Current feature branch: `stage-4.30-m5-feed-timestamp-integrity` • Android `479bf4f06f6c4637dc12fd1fa5e9a7e7fe5e6040` • tested QA `b027d1c4111fc629f8e198c7ce71d0f3581dfd2b`. Recheck GitHub for the current docs head.
 Stage 4.29 PR #32: https://github.com/kymmmylia/Gold-AI/pull/32 (open/draft at last check)
 Stage 4.30 PR #33: https://github.com/kymmmylia/Gold-AI/pull/33 (open/draft)
 Stage 4.30 base branch: `stage-4.29-persistent-signal-outcome-tracking`
@@ -139,7 +139,7 @@ The repository is the canonical source of truth; the Word file and All-in-One ZI
 
 You are continuing my existing **Gold AI Android application**. First read `README.md`, `docs/UPGRADE_PROGRESS.md`, `docs/STAGE_CHECKLIST.md`, and `docs/GPT_HANDOVER.md` from the GitHub repository, then verify live branch, PR, commits and GitHub Actions. Work only in https://github.com/kymmmylia/Gold-AI and package `com.goldai.mobile`. Never touch or combine with Gold Quant AI or any other project.
 
-Continue Stage 4.30 PARTIAL on `stage-4.30-m5-feed-timestamp-integrity` in kymmmylia/Gold-AI, draft PR #33 stacked on draft #32. Verify live refs and read the latest Stage 4.30 audit and FXCM setup. Build 55 v0.12.6 (55) Android 479bf4f06f6c4637dc12fd1fa5e9a7e7fe5e6040 run 49396533564 passed build checks. QA abfcb479b8d317debaabbf60ced8f71f5c5208cc replay 49402886539 passed all emulator suites. Evidence 49402875581 shows off-grid XAUS tails and failed Biquote rollover. Preserve WAIT, 30 s and 90 s gates and every raw timestamp. Hold 4.31. Obtain XAUS candle-open, finality and session documentation and repeated fresh aligned samples. Capture post-break recovery, investigate the 4 December D1 gap with H4 evidence and compare synchronized Markets4you bid/ask if available. Verify Builds 54 and 55 separately on a physical phone. FXCM remains a free read-only demo experiment pending official ForexConnect SDK, private demo setup and EULA. Never commit credentials or switch providers without approval.
+Continue Stage 4.30 PARTIAL on `stage-4.30-m5-feed-timestamp-integrity` in kymmmylia/Gold-AI, draft PR #33 stacked on draft #32. Verify live refs and read the latest Stage 4.30 audit and FXCM setup. Build 55 v0.12.6 (55) Android 479bf4f06f6c4637dc12fd1fa5e9a7e7fe5e6040 run 49396533564 passed build checks. QA b027d1c4111fc629f8e198c7ce71d0f3581dfd2b run 50191826618 passed emulator replay after isolated monitor retry. Feed run 50191819806 passed 56 tests but recent XAUS v1.8 responses contained off-grid M5 points over 600 seconds old at creation. Biquote resumed but failed 30-bar continuity. Preserve WAIT, 30 s and 90 s gates and every raw timestamp. Hold 4.31. Obtain XAUS candle-open, finality and session documentation and repeated fresh aligned samples. Recheck after 30 consecutive closes, investigate the 4 December D1 gap with H4 evidence and compare synchronized Markets4you bid/ask if available. Verify Builds 54 and 55 separately on a physical phone. FXCM remains a free read-only demo experiment pending official ForexConnect SDK, private demo setup and EULA. Never commit credentials or switch providers without approval.
 
 Keep the app analysis/paper-research only; broker order execution stays disabled. The original separate 28-feature model specification/source is missing from this repository: do not claim parity or import Gold Quant AI code. Preserve all six screens, premium UI, BUY/SELL/WAIT safeguards, score weights/thresholds, live feed integrity, MTF/risk/news gates, journal data and backup schema, package ID, release signing identity and update-in-place compatibility.
 
@@ -494,3 +494,22 @@ XAUS marked all three responses fresh. The prior tails disappeared in later hist
 Each M1, M15 and M30 response had one off-grid point, H1 had five. D1 ended at 05:00 UTC. Do not assume midnight alignment. Biquote reported open at 22:00:15 with a 136.45-second-old tick from 21:57:59. The latest completed close remained 21:55 and the forming bar did not advance between 21:57:05 and 22:00:16. Freshness and rollover failed despite 21 matching complete H4 buckets. No production calendar or feed changes.
 
 Obtain XAUS candle-open, finality and session documentation and repeated fresh aligned samples. Capture post-break recovery, investigate the 4 December D1 gap with H4 evidence and compare synchronized Markets4you bid/ask if available. Verify Builds 54 and 55 separately on a physical phone. FXCM remains a free read-only demo experiment pending official ForexConnect SDK, private demo setup and EULA. Never commit credentials or switch providers without approval.
+
+
+## 18 December 2026 MYT • Stage 4.30 PARTIAL • Build 55
+
+[QA commit b027d1c4111fc629f8e198c7ce71d0f3581dfd2b](https://github.com/kymmmylia/Gold-AI/commit/b027d1c4111fc629f8e198c7ce71d0f3581dfd2b) adds response timing diagnostics and tests for old, future, malformed, missing, null and recovered timestamps. All 56 Python tests passed in [feed QA](https://github.com/kymmmylia/Gold-AI/actions/runs/50191819806/artifacts/17180417986). The [XAUS v1.8 changelog](https://xaus.com/api/) identifies updated_at as response creation time. Neither the Unix-second format nor response recency proves candle opening time or finality.
+
+| 18 Dec receipt UTC | Raw M5 tail UTC | Response age at receipt (s) | Tail age at creation (s) | Grid offset (s) |
+|---|---|---:|---:|---:|
+| 00:23:20 | 00:12:04 | 27.36 | 649.053 | 124 |
+| 00:26:06 | 00:15:47 | 13.17 | 606.763 | 47 |
+| 00:28:53 | 00:16:46 | 59.51 | 667.856 | 106 |
+
+All three reported fresh with age zero, and as_of equalled the tail. In all three pair comparisons the earlier final point was absent inside the later range. D1 exceeded the 300-second response age limit twice, then returned within it with a 00:17:33 UTC tail. Do not assume a daily boundary or repair timestamps.
+
+[Earlier recovery probe](https://github.com/kymmmylia/Gold-AI/actions/runs/49418832166/artifacts/16824550362) at fe29109e8433b19f246366561a8c3a0d96a47906 passed 53 Python tests. [Emulator replay](https://github.com/kymmmylia/Gold-AI/actions/runs/49418840812) passed. The probe takes a second sample even after an initial failure. On both 14 and 17 December UTC, the adjacent Biquote M5 opens were 21:55 and 23:00. Twelve windows were absent. Consecutive closes grew from 4 to 5 on the first observation pair and 16 to 17 on the second. Both pairs failed 30-bar continuity despite tick and candle progression. A reference break overlap cannot authorize a gap waiver or establish XAUS hours.
+
+Keep XAUS and WAIT. Hold Stage 4.31. Check continuity after 30 new closes and retain the historical gap. Obtain written XAUS finality, alignment and session rules and fresh aligned samples. Synchronized Markets4you comparison, 4 December D1 investigation, FXCM demo prerequisites and separate Build 54 and 55 phone tests remain pending. The clarification draft remains unsent. No Android source, provider, signing or signal changes.
+
+[Build 55 emulator replay](https://github.com/kymmmylia/Gold-AI/actions/runs/50191826618) passed navigation and chart. The off-grid 00:28:37 UTC M5 close was UNVERIFIED with N/A. The first monitor emulator disconnected during a swipe and the isolated monitor rerun passed. The APK remains from signed Android run 49396533564.
