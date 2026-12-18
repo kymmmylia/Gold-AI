@@ -141,6 +141,8 @@ internal object LiveSignalIntegrityPolicy {
                 completedTimestamp > nowEpochSeconds - timeframe.intervalSeconds
             ) {
                 failures += "$code has no independently verifiable completed-candle timestamp."
+            } else if (completedTimestamp % timeframe.intervalSeconds != 0L) {
+                failures += "$code completed-candle timestamp is not aligned to its expected timeframe boundary."
             }
 
             val evaluatedTimestamp = confluence.rows

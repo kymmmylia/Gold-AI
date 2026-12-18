@@ -1,6 +1,7 @@
 import sys
 suite = sys.argv[1] if len(sys.argv)>1 else "all"
 import subprocess as sp, pathlib, time, re, xml.etree.ElementTree as ET
+from chart_status import verify_live_card
 d=pathlib.Path("results")
 d.mkdir(exist_ok=True)
 def adb(*args):
@@ -29,28 +30,70 @@ def launch():
 def capture(tag):
  ensure_device()
  time.sleep(1.1)
- if suite != 'monitor': (d/(tag+'.png')).write_bytes(sp.check_output(['adb','exec-out','screencap','-p'],timeout=20))
- for i in range(3):
+ if suite != 'monitor':
+  screenshot_saved=False
+  for attempt in range(2):
+   try:
+    ensure_device()
+    result=sp.run(['adb','exec-out','screencap','-p'],capture_output=True,timeout=15)
+    if result.returncode!=0: raise RuntimeError(result.stderr.decode(errors='replace') or 'ADB screencap returned a non-zero exit code')
+    if not result.stdout.startswith(b'\x89PNG\r\n\x1a\n'): raise RuntimeError('ADB screencap did not return a valid PNG')
+    (d/(tag+'.png')).write_bytes(result.stdout)
+    screenshot_saved=True
+    break
+   except Exception as error:
+    print('Screenshot capture retry',attempt+1,repr(error),flush=True)
+    if attempt==0:
+     try: ensure_device()
+     except Exception as recovery_error: print('Screenshot device recovery',repr(recovery_error),flush=True)
+     time.sleep(2)
+  if not screenshot_saved:
+   print('Screenshot skipped after ADB instability; UI-tree assertions will continue.',flush=True)
+ for i in range(4):
   try:
+   ensure_device()
    sh('uiautomator','dump','/sdcard/view.xml')
    data=sh('cat','/sdcard/view.xml')
    root=ET.fromstring(data)
    break
-  except Exception:
-   time.sleep(1)
- else: raise RuntimeError('UI tree unavailable')
+  except Exception as error:
+   print('UI-tree capture retry',i+1,repr(error),flush=True)
+   time.sleep(2)
+ else: raise RuntimeError('UI tree unavailable after ADB recovery attempts')
  (d/(tag+'.xml')).write_text(data)
  fields=[(n.get('text') or n.get('content-desc'),list(map(int,re.findall(r'\d+',n.get('bounds'))))) for n in root.iter('node')]
  print(tag,[x for x,b in fields if x][:34],flush=True)
  return fields
+
 def tap(name,last=False):
  ensure_device()
  rows=[b for x,b in fields if x==name]
  x,y,r,s=rows[-1 if last else 0]
  sh('input','tap',(x+r)//2,(y+s)//2)
+def swipe_down():
+ last_error=None
+ for attempt in range(3):
+  try:
+   ensure_device()
+   sh('input','swipe',360,700,360,1300,650)
+   return
+  except Exception as error:
+   last_error=error
+   print('Swipe-down retry',attempt+1,repr(error),flush=True)
+   time.sleep(2)
+ raise last_error
 def swipe():
- ensure_device()
- sh('input','swipe',550,1450,550,1050,470)
+ last_error=None
+ for attempt in range(3):
+  try:
+   ensure_device()
+   sh('input','swipe',360,1300,360,700,470)
+   return
+  except Exception as error:
+   last_error=error
+   print('Swipe retry',attempt+1,repr(error),flush=True)
+   time.sleep(2)
+ raise last_error
 try:
  sh('wm','size','720x1600' if suite=='monitor' else '1080x2340')
  sh('wm','density','290' if suite=='monitor' else '440')
@@ -60,7 +103,7 @@ try:
  adb('logcat','-c')
  launch()
  fields=capture('startup')
- assert any('BUILD 54' in x for x,b in fields)
+ assert any('BUILD 55' in x for x,b in fields)
  sh('dumpsys','gfxinfo',pkg,'reset')
  expected={'Signals':'CURRENT SIGNAL','Live Chart':'PRICE CHART','Tools':'Gold AI Toolkit','Stats':'Analysis Journal','News':'Market News','Outlook':'XAUUSD (GOLD)'}
  if suite in ('all','chart'):
@@ -88,7 +131,8 @@ try:
     for attempt in range(3):
      if any(x=='Full' for x,b in fields): break
      fields=capture('chartLoad'+str(attempt))
-    if any(x=='Full' for x,b in fields):
+    interacted=any(x=='Full' for x,b in fields)
+    if interacted:
      tap('Full')
      fields=capture('full')
      assert any(x=='Exit' for x,b in fields)
@@ -131,6 +175,13 @@ try:
      fields=capture('comparison'+str(step))
     assert any('M5 close UTC' in x for x,b in fields)
     assert any('Spot UTC' in x for x,b in fields)
+    try:
+     status=verify_live_card([x for x,b in fields if x],interacted)
+    except AssertionError as error:
+     (d/'comparison-failure.txt').write_text(str(error))
+     raise
+    if status:
+     print('Off-grid M5 comparison blocked:',status,flush=True)
  if suite in ('all','navigation'):
   swipe()
   fields=capture('scrolled')
@@ -156,6 +207,36 @@ try:
   tap('Tools')
   fields=capture('monitorOff')
   assert any(x=='Enable monitoring' for x,b in fields)
+  # Scroll through the read-only feed diagnostics so provider-freshness failures
+  # are visible in CI logs instead of being mistaken for a generic NO DATA state.
+  diagnostics_seen=False
+  diagnostic_issues=[]
+  diagnostic_summary=[]
+  for attempt in range(8):
+   diagnostics_seen=diagnostics_seen or any('LIVE FEED DIAGNOSTICS' in x for x,b in fields)
+   diagnostic_issues.extend([x for x,b in fields if 'Last provider issue:' in x or 'Last issue (recovered):' in x])
+   diagnostic_summary.extend([x for x,b in fields if 'LIVE FEED DIAGNOSTICS' in x or 'RECOVERY HISTORY' in x or 'PROVIDER FAILURES' in x or 'M5' in x])
+   summary_text=' '.join(dict.fromkeys(diagnostic_summary))
+   if ('LIVE FEED DIAGNOSTICS' in summary_text and 'RECOVERY HISTORY' in summary_text and
+       'PROVIDER FAILURES' in summary_text and 'M5' in summary_text):
+    break
+   swipe()
+   fields=capture('feedDiagnostics'+str(attempt))
+  diagnostics_seen=diagnostics_seen or any('LIVE FEED DIAGNOSTICS' in x for x,b in fields)
+  diagnostic_issues.extend([x for x,b in fields if 'Last provider issue:' in x or 'Last issue (recovered):' in x])
+  diagnostic_summary.extend([x for x,b in fields if 'LIVE FEED DIAGNOSTICS' in x or 'RECOVERY HISTORY' in x or 'PROVIDER FAILURES' in x or 'M5' in x])
+  print('Feed diagnostic issue details',list(dict.fromkeys(diagnostic_issues)),flush=True)
+  print('Feed diagnostic summary',list(dict.fromkeys(diagnostic_summary)),flush=True)
+  assert diagnostics_seen, 'Feed diagnostics dashboard was not reachable by scrolling the Tools screen.'
+  for attempt in range(10):
+   if (any(x=='BACKGROUND MONITOR' for x,b in fields) and
+       any(x=='Enable monitoring' for x,b in fields) and
+       any(x=='30 min • Saver' for x,b in fields)): break
+   swipe_down()
+   fields=capture('feedDiagnosticsTop'+str(attempt))
+  assert (any(x=='BACKGROUND MONITOR' for x,b in fields) and
+          any(x=='Enable monitoring' for x,b in fields) and
+          any(x=='30 min • Saver' for x,b in fields)), 'Could not return to the complete background-monitor card header and controls after feed diagnostics.'
   time.sleep(3)
   tap('30 min • Saver')
   fields=capture('saver')

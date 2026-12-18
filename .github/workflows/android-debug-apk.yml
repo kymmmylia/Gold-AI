@@ -1,22 +1,217 @@
-name: Gold AI Android APK — Stage 4.29 Persistent Signal & Outcome Tracking
+name: Gold AI Android APK — Stage 4.30 M5 Feed Timestamp Integrity
 
 on:
   push:
-    branches: [ "main", "stage-4.13-performance-optimization", "stage-4.14-journal-integrity", "stage-4.15-journal-backup-restore", "stage-4.16-feed-circuit-breaker", "stage-4.17-signal-diagnostics", "stage-4.18.1-ohlc-anomaly-investigation", "stage-4.18.1.1-anomaly-empty-state", "stage-4.18.2-session-aware-feed-recovery", "stage-4.18.3-replay-data-integrity", "stage-4.18.4-source-anomaly-signal-protection", "stage-4.19.1-live-replay-evaluation-parity", "stage-4.19.2-completed-candle-stale-protection", "stage-4.19.3-buy-sell-wait-consistency", "stage-4.19.4-risk-plan-validation", "stage-4.19.5-live-signal-data-integrity", "stage-4.20.1-foreground-refresh-lifecycle", "stage-4.20.2-feed-recovery-signal-resilience", "stage-4.20.3-feed-recovery-diagnostics-dashboard", "stage-4.20.4-android-device-stability-audit", "stage-4.21-signal-engine-performance-stability", "stage-4.22-market-data-reliability", "stage-ui-premium-redesign", "gold-ai-upgrades", "stage-4.29-persistent-signal-outcome-tracking" ]
+    branches: [ "main", "stage-4.13-performance-optimization", "stage-4.14-journal-integrity", "stage-4.15-journal-backup-restore", "stage-4.16-feed-circuit-breaker", "stage-4.17-signal-diagnostics", "stage-4.18.1-ohlc-anomaly-investigation", "stage-4.18.1.1-anomaly-empty-state", "stage-4.18.2-session-aware-feed-recovery", "stage-4.18.3-replay-data-integrity", "stage-4.18.4-source-anomaly-signal-protection", "stage-4.19.1-live-replay-evaluation-parity", "stage-4.19.2-completed-candle-stale-protection", "stage-4.19.3-buy-sell-wait-consistency", "stage-4.19.4-risk-plan-validation", "stage-4.19.5-live-signal-data-integrity", "stage-4.20.1-foreground-refresh-lifecycle", "stage-4.20.2-feed-recovery-signal-resilience", "stage-4.20.3-feed-recovery-diagnostics-dashboard", "stage-4.20.4-android-device-stability-audit", "stage-4.21-signal-engine-performance-stability", "stage-4.22-market-data-reliability", "stage-ui-premium-redesign", "gold-ai-upgrades", "stage-4.29-persistent-signal-outcome-tracking", "stage-4.30-m5-feed-timestamp-integrity" ]
   pull_request:
-    branches: [ "main", "stage-4.15-journal-backup-restore", "stage-4.16-feed-circuit-breaker" ]
+    branches: [ "main", "stage-4.15-journal-backup-restore", "stage-4.16-feed-circuit-breaker", "stage-4.29-persistent-signal-outcome-tracking" ]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: gold-ai-premium-ui-build-${{ github.ref }}
+  group: ${{ github.event_name == 'push' && github.ref_name == 'stage-4.30-m5-feed-timestamp-integrity' && startsWith(github.event.head_commit.message, '[feed-qa]') && 'gold-ai-feed-qa' || 'gold-ai-premium-ui-build' }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  feed-evidence:
+    if: ${{ github.event_name == 'push' && github.ref_name == 'stage-4.30-m5-feed-timestamp-integrity' && startsWith(github.event.head_commit.message, '[feed-qa]') && !startsWith(github.event.head_commit.message, '[feed-qa] Refresh Build 55 handover') }}
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 13
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Require evidence-only changes
+        run: |
+          git diff --exit-code HEAD^ HEAD -- . ':!qa/smoke.py' ':!qa/chart_status.py' ':!qa/test_chart_status_probe.py' ':!qa/biquote_probe.py' ':!qa/test_biquote_probe.py' ':!qa/gap_evidence.py' ':!qa/test_gap_probe.py' ':!qa/m5_probe.py' ':!qa/test_m5_probe.py' ':!qa/xaus_cross_endpoint_probe.py' ':!qa/test_xaus_cross_endpoint_probe.py' ':!.github/workflows/android-debug-apk.yml' ':!docs/*' ':!README.md'
+      - run: python3 -m unittest discover -s qa -p 'test_*probe.py'
+      - name: Observe both chart feeds independently
+        shell: bash
+        run: |
+          python3 qa/m5_probe.py --series &
+          chart_pid=$!
+          # Keep the independent /chart check between successive series requests.
+          (sleep 80 && python3 qa/xaus_cross_endpoint_probe.py) &
+          cross_pid=$!
+          python3 qa/biquote_probe.py
+          wait "$chart_pid"
+          wait "$cross_pid"
+          test -s results/xaus-m5-series.json
+          test -s results/xaus-cross-endpoint.json
+          test -s results/biquote-provider-probe.json
+          python3 qa/gap_evidence.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gold-AI-Biquote-XAUUSD-probe
+          path: |
+            results/biquote-provider-probe.json
+            results/xaus-m5-series.json
+            results/xaus-cross-endpoint.json
+            results/interval-witnesses.json
+          if-no-files-found: error
+          retention-days: 30
+
+  refresh-build55:
+    if: github.event_name == 'push' && github.ref_name == 'stage-4.30-m5-feed-timestamp-integrity' && startsWith(github.event.head_commit.message, '[feed-qa]') && startsWith(github.event.head_commit.message, '[feed-qa] Refresh Build 55 handover')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Require signed Android sources to match the tested commit
+        run: |
+          git diff --exit-code 479bf4f06f6c4637dc12fd1fa5e9a7e7fe5e6040 HEAD -- . ':!docs/*' ':!README.md' ':!qa/*' ':!.github/workflows/android-debug-apk.yml'
+      - uses: actions/download-artifact@v4
+        with:
+          name: Gold-AI-v0.12.6-Build-55-release-apk
+          run-id: 49396533564
+          github-token: ${{ github.token }}
+          path: app/build/outputs/apk/release
+      - uses: actions/download-artifact@v4
+        with:
+          name: Gold-AI-debug-apk
+          run-id: 49396533564
+          github-token: ${{ github.token }}
+          path: app/build/outputs/apk/debug
+      - uses: actions/download-artifact@v4
+        with:
+          name: Gold-AI-Biquote-XAUUSD-probe
+          run-id: 50234868269
+          github-token: ${{ github.token }}
+          path: results
+      - name: Check interval evidence from the pinned QA run
+        run: |
+          python3 -m unittest discover -s qa -p 'test_*probe.py'
+          python3 qa/gap_evidence.py
+      - name: Check exact previously verified APK bytes
+        run: |
+          echo '8d21a9fa001f47b2bb60eb20f64d59df1aae9147957ebf0f405ccb89653e7f84  app/build/outputs/apk/release/app-release.apk' | sha256sum -c -
+          echo 'd09b038ec7576374d51e2cd2566983cc22ddb531deb910eaf5bf63e7cc1b3777  app/build/outputs/apk/debug/app-debug.apk' | sha256sum -c -
+      - name: Generate current Word master checklist and GPT handover
+        run: |
+          python3 -m venv "$RUNNER_TEMP/gold-ai-docx-venv"
+          "$RUNNER_TEMP/gold-ai-docx-venv/bin/pip" install --disable-pip-version-check python-docx
+          "$RUNNER_TEMP/gold-ai-docx-venv/bin/python" scripts/generate_handover_docx.py --output Gold-AI-v0.12.6-Build-55-Master-Checklist-and-Handover.docx
+
+      - name: Upload Word master checklist
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gold-AI-master-stage-checklist
+          path: Gold-AI-v0.12.6-Build-55-Master-Checklist-and-Handover.docx
+          if-no-files-found: error
+          retention-days: 30
+      - name: Package complete source code
+        shell: bash
+        run: |
+          git archive --format=zip -o Gold-AI-v0.12.6-Build-55-Full-Source.zip HEAD
+          unzip -tq Gold-AI-v0.12.6-Build-55-Full-Source.zip
+          unzip -tq Gold-AI-v0.12.6-Build-55-Master-Checklist-and-Handover.docx
+
+      - name: Upload full source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gold-AI-v0.12.6-Build-55-full-source
+          path: Gold-AI-v0.12.6-Build-55-Full-Source.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Package all-in-one delivery ZIP
+        shell: bash
+        run: |
+          mkdir -p delivery/docs
+          cp app/build/outputs/apk/release/app-release.apk delivery/Gold-AI-v0.12.6-Build-55.apk
+          cp app/build/outputs/apk/debug/app-debug.apk delivery/Gold-AI-v0.12.6-Build-55-debug.apk
+          cp Gold-AI-v0.12.6-Build-55-Full-Source.zip delivery/Gold-AI-v0.12.6-Build-55-Full-Source.zip
+          cp Gold-AI-v0.12.6-Build-55-Master-Checklist-and-Handover.docx delivery/
+          cp README.md delivery/
+          cp results/biquote-provider-probe.json results/xaus-m5-series.json results/xaus-cross-endpoint.json results/interval-witnesses.json delivery/docs/
+          cp docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md delivery/Gold-AI-v0.12.6-Build-55-Release-Notes.md
+          cp docs/FXCM_DEMO_TEST_SETUP.md docs/XAUS_PROVIDER_CLARIFICATION_REQUEST.md delivery/docs/
+          cp docs/UPGRADE_PROGRESS.md docs/STAGE_CHECKLIST.md docs/GPT_HANDOVER.md delivery/docs/
+          find docs -maxdepth 1 -type f -name 'STAGE_*.md' ! -name 'STAGE_CHECKLIST.md' -exec cp {} delivery/docs/ \;
+          cat > delivery/BUILD-INFO.txt <<EOF
+          App: Gold AI
+          Version: 0.12.6
+          Version code: 55
+          Stage: Stage 4.30 M5 Feed Timestamp Integrity
+          Package: com.goldai.mobile
+          Mode: analysis / paper research only
+          Broker execution: disabled
+          Physical-device UI acceptance: pending
+          Branch: ${GITHUB_REF_NAME}
+          Signed APK commit: 479bf4f06f6c4637dc12fd1fa5e9a7e7fe5e6040 (run 49396533564; Android sources unchanged since that verified candidate)
+          Feed evidence run: 50234868269 (raw M5, cross-endpoint, Biquote and interval witnesses)
+          Handover and source commit: ${GITHUB_SHA}
+          Workflow run: ${GITHUB_RUN_ID} (attempt ${GITHUB_RUN_ATTEMPT})
+          Included handover: README, UPGRADE_PROGRESS, STAGE_CHECKLIST, GPT_HANDOVER and stage audit Markdown files
+          Included Word document: Gold-AI-v0.12.6-Build-55-Master-Checklist-and-Handover.docx
+          EOF
+          (cd delivery && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
+          (cd delivery && zip -9 -r "$GITHUB_WORKSPACE/Gold-AI-v0.12.6-Build-55-ALL-IN-ONE.zip" .)
+          unzip -tq Gold-AI-v0.12.6-Build-55-ALL-IN-ONE.zip
+          check_dir=$(mktemp -d)
+          unzip -q Gold-AI-v0.12.6-Build-55-ALL-IN-ONE.zip -d "$check_dir"
+          (cd "$check_dir" && sha256sum --strict -c SHA256SUMS.txt)
+          sha256sum delivery/Gold-AI-v0.12.6-Build-55*.apk delivery/Gold-AI-v0.12.6-Build-55*.docx delivery/Gold-AI-v0.12.6-Build-55*.zip Gold-AI-v0.12.6-Build-55-ALL-IN-ONE.zip
+      - name: Upload all-in-one delivery ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gold-AI-v0.12.6-Build-55-all-in-one
+          path: Gold-AI-v0.12.6-Build-55-ALL-IN-ONE.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  # A QA-only push already runs the probes. On the parallel PR event, compare
+  # the actual merge tree with the verified Android tree before reusing its APK.
+  android-inputs:
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 33 && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      verified: ${{ steps.artifact.outcome == 'success' && steps.inputs.outputs.verified == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: inputs
+        env:
+          TIP: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ "$(git log -1 --format=%s "$TIP")" == "[feed-qa]"* ]] &&
+             git diff --quiet 479bf4f06f6c4637dc12fd1fa5e9a7e7fe5e6040 HEAD -- . ':!docs/*' ':!README.md' ':!qa/smoke.py' ':!qa/chart_status.py' ':!qa/test_chart_status_probe.py' ':!qa/biquote_probe.py' ':!qa/test_biquote_probe.py' ':!qa/gap_evidence.py' ':!qa/test_gap_probe.py' ':!qa/m5_probe.py' ':!qa/test_m5_probe.py' ':!qa/xaus_cross_endpoint_probe.py' ':!qa/test_xaus_cross_endpoint_probe.py' ':!.github/workflows/android-debug-apk.yml'
+          then
+            echo "verified=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.inputs.outputs.verified == 'true'
+        run: python3 -m unittest discover -s qa -p 'test_*probe.py'
+      - if: steps.inputs.outputs.verified == 'true'
+        id: artifact
+        continue-on-error: true  # An expired artifact requires a full build below.
+        uses: actions/download-artifact@v4
+        with:
+          name: Gold-AI-v0.12.6-Build-55-release-apk
+          run-id: 49396533564
+          github-token: ${{ github.token }}
+          path: verified
+      - if: steps.artifact.outcome == 'success'
+        run: echo '8d21a9fa001f47b2bb60eb20f64d59df1aae9147957ebf0f405ccb89653e7f84  verified/app-release.apk' | sha256sum -c -
+
   build:
-    if: "!contains(github.event.head_commit.message, '[verify-build-54]')"
+    needs: android-inputs
+    if: ${{ !cancelled() && !failure() && needs.android-inputs.outputs.verified != 'true' && !(github.event_name == 'push' && github.ref_name == 'stage-4.30-m5-feed-timestamp-integrity' && startsWith(github.event.head_commit.message, '[feed-qa]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -51,7 +246,7 @@ jobs:
           test -s "$KEY_PATH"
           echo "GOLD_AI_KEYSTORE_PATH=$KEY_PATH" >> "$GITHUB_ENV"
 
-      - name: Run full Gold AI regression suite for Stage 4.29
+      - name: Run full Gold AI regression suite for Stage 4.30
         run: gradle --no-daemon testDebugUnitTest
 
       - name: Verify regression reports
@@ -65,6 +260,24 @@ jobs:
           print("Gold AI test results", totals)
           assert totals["tests"] > totals["skipped"] and not totals["errors"] and not totals["failures"]
           PYTEST
+
+      - name: Test Biquote feed parser and rollover validation
+        run: python3 -m unittest discover -s qa -p 'test_*probe.py'
+
+      - name: Probe Biquote XAUUSD feed contract (non-blocking candidate)
+        if: github.event_name == 'push'
+        continue-on-error: true
+        timeout-minutes: 12
+        run: python3 qa/biquote_probe.py
+
+      - name: Upload Biquote XAUUSD probe evidence
+        if: always() && github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gold-AI-Biquote-XAUUSD-probe
+          path: results/biquote-provider-probe.json
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
@@ -82,7 +295,7 @@ jobs:
           grep -Fi "Signer #1 certificate SHA-256 digest: 66405300e8ec94efef82718087d2f2534affb79e8bccbb2521710ee49863099f" signer.txt
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          printf '%s\n' "$BADGING" | grep -F "package: name='com.goldai.mobile' versionCode='54' versionName='0.12.5'"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.goldai.mobile' versionCode='55' versionName='0.12.6'"
 
       - name: Upload debug APK (testing only)
         uses: actions/upload-artifact@v4
@@ -96,7 +309,7 @@ jobs:
         if: ${{ env.GOLD_AI_KEYSTORE_BASE64 != '' && env.GOLD_AI_KEYSTORE_PASSWORD != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: Gold-AI-v0.12.5-Build-54-release-apk
+          name: Gold-AI-v0.12.6-Build-55-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
@@ -105,25 +318,29 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/gold-ai-docx-venv"
           "$RUNNER_TEMP/gold-ai-docx-venv/bin/pip" install --disable-pip-version-check python-docx
-          "$RUNNER_TEMP/gold-ai-docx-venv/bin/python" scripts/generate_handover_docx.py --output Gold-AI-Master-Stage-Checklist-and-GPT-Handover.docx
+          "$RUNNER_TEMP/gold-ai-docx-venv/bin/python" scripts/generate_handover_docx.py --output Gold-AI-v0.12.6-Build-55-Master-Checklist-and-Handover.docx
 
       - name: Upload Word master checklist
         uses: actions/upload-artifact@v4
         with:
           name: Gold-AI-master-stage-checklist
-          path: Gold-AI-Master-Stage-Checklist-and-GPT-Handover.docx
+          path: Gold-AI-v0.12.6-Build-55-Master-Checklist-and-Handover.docx
           if-no-files-found: error
           retention-days: 30
+      - name: Observe raw XAUS M5 timing independently of emulator checks
+        run: python3 qa/m5_probe.py
       - name: Package complete source code
         shell: bash
         run: |
-          zip -r Gold-AI-full-source.zip . -x ".git/*" ".gradle/*" "*/build/*"
+          git archive --format=zip -o Gold-AI-v0.12.6-Build-55-Full-Source.zip HEAD
+          unzip -tq Gold-AI-v0.12.6-Build-55-Full-Source.zip
+          unzip -tq Gold-AI-v0.12.6-Build-55-Master-Checklist-and-Handover.docx
 
       - name: Upload full source ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: Gold-AI-v0.12.5-Build-54-full-source
-          path: Gold-AI-full-source.zip
+          name: Gold-AI-v0.12.6-Build-55-full-source
+          path: Gold-AI-v0.12.6-Build-55-Full-Source.zip
           if-no-files-found: error
           retention-days: 30
 
@@ -132,18 +349,20 @@ jobs:
         shell: bash
         run: |
           mkdir -p delivery/docs
-          cp app/build/outputs/apk/release/app-release.apk delivery/Gold-AI-v0.12.5-Build-54.apk
-          cp app/build/outputs/apk/debug/app-debug.apk delivery/Gold-AI-v0.12.5-Build-54-debug.apk
-          cp Gold-AI-full-source.zip delivery/Gold-AI-v0.12.5-Build-54-Full-Source.zip
-          cp Gold-AI-Master-Stage-Checklist-and-GPT-Handover.docx delivery/
+          cp app/build/outputs/apk/release/app-release.apk delivery/Gold-AI-v0.12.6-Build-55.apk
+          cp app/build/outputs/apk/debug/app-debug.apk delivery/Gold-AI-v0.12.6-Build-55-debug.apk
+          cp Gold-AI-v0.12.6-Build-55-Full-Source.zip delivery/Gold-AI-v0.12.6-Build-55-Full-Source.zip
+          cp Gold-AI-v0.12.6-Build-55-Master-Checklist-and-Handover.docx delivery/
           cp README.md delivery/
+          cp docs/STAGE_4_30_M5_FEED_TIMESTAMP_INTEGRITY.md delivery/Gold-AI-v0.12.6-Build-55-Release-Notes.md
+          cp docs/FXCM_DEMO_TEST_SETUP.md docs/XAUS_PROVIDER_CLARIFICATION_REQUEST.md delivery/docs/
           cp docs/UPGRADE_PROGRESS.md docs/STAGE_CHECKLIST.md docs/GPT_HANDOVER.md delivery/docs/
           find docs -maxdepth 1 -type f -name 'STAGE_*.md' ! -name 'STAGE_CHECKLIST.md' -exec cp {} delivery/docs/ \;
           cat > delivery/BUILD-INFO.txt <<EOF
           App: Gold AI
-          Version: 0.12.5
-          Version code: 54
-          Stage: Stage 4.29 Persistent Signal & Outcome Tracking
+          Version: 0.12.6
+          Version code: 55
+          Stage: Stage 4.30 M5 Feed Timestamp Integrity
           Package: com.goldai.mobile
           Mode: analysis / paper research only
           Broker execution: disabled
@@ -152,24 +371,30 @@ jobs:
           Commit: ${GITHUB_SHA}
           Workflow run: ${GITHUB_RUN_ID} (attempt ${GITHUB_RUN_ATTEMPT})
           Included handover: README, UPGRADE_PROGRESS, STAGE_CHECKLIST, GPT_HANDOVER and stage audit Markdown files
-          Included Word document: Gold-AI-Master-Stage-Checklist-and-GPT-Handover.docx
+          Included Word document: Gold-AI-v0.12.6-Build-55-Master-Checklist-and-Handover.docx
           EOF
           (cd delivery && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
-          (cd delivery && zip -9 -r "$GITHUB_WORKSPACE/Gold-AI-v0.12.5-Build-54-ALL-IN-ONE.zip" .)
+          (cd delivery && zip -9 -r "$GITHUB_WORKSPACE/Gold-AI-v0.12.6-Build-55-ALL-IN-ONE.zip" .)
+          unzip -tq Gold-AI-v0.12.6-Build-55-ALL-IN-ONE.zip
+          check_dir=$(mktemp -d)
+          unzip -q Gold-AI-v0.12.6-Build-55-ALL-IN-ONE.zip -d "$check_dir"
+          (cd "$check_dir" && sha256sum --strict -c SHA256SUMS.txt)
+          sha256sum delivery/Gold-AI-v0.12.6-Build-55*.apk delivery/Gold-AI-v0.12.6-Build-55*.docx delivery/Gold-AI-v0.12.6-Build-55*.zip Gold-AI-v0.12.6-Build-55-ALL-IN-ONE.zip
       - name: Upload all-in-one delivery ZIP
         if: ${{ env.GOLD_AI_KEYSTORE_BASE64 != '' && env.GOLD_AI_KEYSTORE_PASSWORD != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: Gold-AI-v0.12.5-Build-54-all-in-one
-          path: Gold-AI-v0.12.5-Build-54-ALL-IN-ONE.zip
+          name: Gold-AI-v0.12.6-Build-55-all-in-one
+          path: Gold-AI-v0.12.6-Build-55-ALL-IN-ONE.zip
           if-no-files-found: error
           retention-days: 30
 
   smoke:
-    needs: build
-    if: always() && (needs.build.result == 'success' || (needs.build.result == 'skipped' && contains(github.event.head_commit.message, '[verify-build-54]')))
+    needs: [build, android-inputs]
+    if: ${{ !cancelled() && (needs.build.result == 'success' || (needs.android-inputs.result == 'success' && needs.android-inputs.outputs.verified == 'true')) }}
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         suite: ${{ fromJSON(contains(github.event.head_commit.message, '[monitor-only]') && '["monitor"]' || '["monitor","navigation","chart"]') }}
     permissions:
@@ -183,21 +408,19 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: Gold-AI-v0.12.4-Build-53-release-apk
-          run-id: 49212376931
+          name: Gold-AI-v0.12.5-Build-54-release-apk
+          run-id: 49229673054
           github-token: ${{ github.token }}
           path: baseline
       - uses: actions/download-artifact@v4
         with:
-          name: Gold-AI-v0.12.5-Build-54-release-apk
-          run-id: ${{ needs.build.result == 'skipped' && '49218129080' || github.run_id }}
+          name: Gold-AI-v0.12.6-Build-55-release-apk
+          run-id: ${{ needs.android-inputs.outputs.verified == 'true' && 49396533564 || github.run_id }}
           github-token: ${{ github.token }}
           path: install
       - run: |
-          echo "d5669da5156d3c0cb8aa7e1f2f5887da19f6a5da11e14d82e65eb0bbf580324c  $(find baseline -name '*.apk')" | sha256sum -c -
+          echo "bb1dd5786533b1aa3328dd84ddedb1f5a5935d90e38a18bd7cdc08b0dda24a9d  $(find baseline -name '*.apk')" | sha256sum -c -
           sudo setfacl -m u:$USER:rw /dev/kvm
-      - if: needs.build.result == 'skipped'
-        run: echo "a0c115befddc39b36b0e5a972cf907458fd8f3ab78e2d4008f68f69e779a993d  $(find install -name '*.apk')" | sha256sum -c -
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.suite == 'monitor' && 33 || 34 }}
@@ -211,6 +434,6 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ui54-${{ matrix.suite }}
+          name: ui55-${{ matrix.suite }}
           path: results
           retention-days: 2

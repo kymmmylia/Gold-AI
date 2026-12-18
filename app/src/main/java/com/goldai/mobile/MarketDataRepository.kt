@@ -34,9 +34,37 @@ internal data class PriceCandle(
     val volume: Double
 )
 
+/** Small per-path cache that honours XAUS chart fair-use guidance. */
+internal class ChartResponseCache(private val ttlSeconds: Long = 60L) {
+    private data class Entry(val body: String, val fetchedAtEpochSeconds: Long)
+    private val entries = mutableMapOf<String, Entry>()
+
+    @Synchronized
+    fun get(path: String, nowEpochSeconds: Long): String? {
+        val entry = entries[path] ?: return null
+        val age = nowEpochSeconds - entry.fetchedAtEpochSeconds
+        if (age in 0 until ttlSeconds) return entry.body
+        entries.remove(path)
+        return null
+    }
+
+    @Synchronized
+    fun put(path: String, body: String, fetchedAtEpochSeconds: Long) {
+        entries[path] = Entry(body, fetchedAtEpochSeconds)
+    }
+
+    @Synchronized
+    fun remove(path: String) {
+        entries.remove(path)
+    }
+}
+
 internal object MarketDataRepository {
     private const val BASE_URL = "https://xaus.com"
     private const val USER_AGENT = "GoldAI-Android/0.11.5"
+    private const val CHART_RESPONSE_CACHE_TTL_SECONDS = 60L
+    private const val MAXIMUM_CHART_RESPONSE_AGE_SECONDS = 300L
+    private val chartResponseCache = ChartResponseCache(CHART_RESPONSE_CACHE_TTL_SECONDS)
     private val quoteRequests = SingleFlightRequestCoordinator<String, SpotQuote>()
     private val candleRequests = SingleFlightRequestCoordinator<String, CandleSeriesSnapshot>()
     private val jsonRequests = SingleFlightRequestCoordinator<String, JSONObject>()
@@ -183,19 +211,17 @@ internal object MarketDataRepository {
         }
         // Never certify a partial response when a request straddles a bar boundary.
         val requestedAt = Instant.now().epochSecond
-        val json = getJson(
-            "/api/v1/chart?symbol=xau&range=${request.range}&interval=${request.interval}",
-            "candles:${timeframe.code}"
-        )
+        val path = "/api/v1/chart?symbol=xau&range=${request.range}&interval=${request.interval}"
+        val json = getChartJson(path, "candles:${timeframe.code}")
         val points = json.optJSONArray("points")
             ?: throw IOException("The chart provider returned no candle list.")
 
         val rawCandles = buildList {
             for (index in 0 until points.length()) {
-                val point = points.optJSONObject(index) ?: continue
+                val point = points.optJSONObject(index) ?: throw IOException("Invalid chart row at index $index.")
                 add(
                     PriceCandle(
-                        timestampSeconds = point.optLong("t", 0L),
+                        timestampSeconds = chartTimestampSeconds(point),
                         open = point.optDouble("o", Double.NaN),
                         high = point.optDouble("h", Double.NaN),
                         low = point.optDouble("l", Double.NaN),
@@ -208,6 +234,69 @@ internal object MarketDataRepository {
 
         val snapshot = prepareProviderSnapshot(rawCandles, timeframe, minOf(requestedAt, Instant.now().epochSecond))
         return requireUsableProviderSnapshot(snapshot, timeframe.code)
+    }
+
+    // optLong can silently truncate a fractional time onto a valid candle boundary.
+    internal fun chartTimestampSeconds(point: JSONObject): Long {
+        val seconds = when (val value = point.opt("t")) {
+            is Int -> value.toLong()
+            is Long -> value
+            else -> throw IOException("Chart timestamp must be an integer Unix second.")
+        }
+        if (seconds <= 0L) throw IOException("Chart timestamp must be positive.")
+        return seconds // Keep off-grid seconds intact for the independent alignment gate.
+    }
+
+    /**
+     * The live XAUS /chart payload carries data_state but may omit updated_at.
+     * Require data_state.status=fresh. If updated_at is supplied, validate it;
+     * otherwise rely on completed-candle timestamps and signal freshness gates.
+     */
+    internal fun validateChartResponseFreshness(json: JSONObject, now: Instant) {
+        val dataState = json.optJSONObject("data_state")
+            ?: throw IOException("The chart provider response has no data_state freshness metadata.")
+        val status = dataState.optString("status", "unknown").trim().lowercase()
+        if (status != "fresh") {
+            throw IOException("The chart provider OHLC data is $status; waiting for a fresh chart response.")
+        }
+        if (json.has("updated_at") && !json.isNull("updated_at")) {
+            val updatedAtText = json.optString("updated_at", "").trim()
+            if (updatedAtText.isBlank()) throw IOException("The chart provider updated_at timestamp is blank.")
+            val updatedAt = runCatching { Instant.parse(updatedAtText) }.getOrNull()
+                ?: throw IOException("The chart provider updated_at timestamp could not be verified.")
+            if (updatedAt.isAfter(now.plusSeconds(120L))) {
+                throw IOException("The chart provider response timestamp is unexpectedly in the future.")
+            }
+            val age = Duration.between(updatedAt, now).seconds.coerceAtLeast(0L)
+            if (age > MAXIMUM_CHART_RESPONSE_AGE_SECONDS) {
+                throw IOException("The chart provider response is ${age}s old; waiting for a fresh OHLC response.")
+            }
+        }
+    }
+
+    private fun getChartJson(path: String, feedKey: String): JSONObject {
+        fun cached(nowEpochSeconds: Long): JSONObject? {
+            val body = chartResponseCache.get(path, nowEpochSeconds) ?: return null
+            val parsed = runCatching { JSONObject(body) }.getOrNull()
+            if (parsed == null) { chartResponseCache.remove(path); return null }
+            return try {
+                validateChartResponseFreshness(parsed, Instant.ofEpochSecond(nowEpochSeconds))
+                parsed
+            } catch (_: IOException) {
+                chartResponseCache.remove(path)
+                null
+            }
+        }
+        cached(Instant.now().epochSecond)?.let { return it }
+        val response = jsonRequests.execute(path) {
+            cached(Instant.now().epochSecond) ?: run {
+                val fresh = getJsonWithRetry(path, feedKey)
+                validateChartResponseFreshness(fresh, Instant.now())
+                chartResponseCache.put(path, fresh.toString(), Instant.now().epochSecond)
+                fresh
+            }
+        }
+        return JSONObject(response.toString())
     }
 
     internal fun requireUsableProviderSnapshot(

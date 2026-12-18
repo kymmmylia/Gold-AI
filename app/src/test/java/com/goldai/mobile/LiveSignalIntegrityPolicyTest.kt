@@ -6,7 +6,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LiveSignalIntegrityPolicyTest {
-    private val now = 1_900_000_000L
+    // Align the deterministic fixture clock to all required intraday timeframe boundaries.
+    private val now = (1_900_000_000L / 14_400L) * 14_400L
     private val m5DecisionTime = now
     private val m5Open = now - MarketTimeframe.M5.intervalSeconds
 
@@ -305,6 +306,50 @@ class LiveSignalIntegrityPolicyTest {
     @Test fun closeTimestampPassesAndOpenTimestampCannotMasqueradeAsClose() {
         assertTrue(assess(signal = makeSignal(asOf = m5Open + 300)).isValid)
         assertFalse(assess(signal = makeSignal(asOf = m5Open)).isValid)
+    }
+
+    @Test
+    fun misalignedM5CompletedCandleBlocksDirectionalSignal() {
+        val misaligned = m5Open - 1L
+        val badQuality = quality("M5").copy(
+            lastCandleTimestampSeconds = misaligned,
+            lastCompletedCandleTimestampSeconds = misaligned
+        )
+        val base = makeConfluence()
+        val badConfluence = base.copy(
+            rows = base.rows.map { row ->
+                if (row.timeframe == "M5") row.copy(lastCompletedCandleTimestampSeconds = misaligned) else row
+            }
+        )
+        val result = assess(
+            signal = makeSignal(asOf = misaligned + MarketTimeframe.M5.intervalSeconds),
+            quality = qualities() + ("M5" to badQuality),
+            confluence = badConfluence
+        )
+        assertEquals(LiveSignalIntegrityStatus.BLOCKED, result.status)
+        assertTrue(result.detail.contains("M5 completed-candle timestamp is not aligned"))
+    }
+
+    @Test
+    fun misalignedHigherTimeframeCompletedCandleBlocksDirectionalSignal() {
+        val timeframe = MarketTimeframe.H1
+        val misaligned = now - timeframe.intervalSeconds - 1L
+        val badQuality = quality("H1").copy(
+            lastCandleTimestampSeconds = misaligned,
+            lastCompletedCandleTimestampSeconds = misaligned
+        )
+        val base = makeConfluence()
+        val badConfluence = base.copy(
+            rows = base.rows.map { row ->
+                if (row.timeframe == "H1") row.copy(lastCompletedCandleTimestampSeconds = misaligned) else row
+            }
+        )
+        val result = assess(
+            quality = qualities() + ("H1" to badQuality),
+            confluence = badConfluence
+        )
+        assertEquals(LiveSignalIntegrityStatus.BLOCKED, result.status)
+        assertTrue(result.detail.contains("H1 completed-candle timestamp is not aligned"))
     }
 
     @Test fun rawSourceConflictsAreNotLostAfterCandleDeduplication() {

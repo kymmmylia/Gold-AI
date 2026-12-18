@@ -34,6 +34,8 @@ internal object SpotOhlcConsistencyPolicy {
     private const val MINIMUM_TOLERANCE_PERCENT = 0.0015
     private const val MAXIMUM_TOLERANCE_PERCENT = 0.0035
     private const val MEDIAN_RANGE_MULTIPLIER = 2.5
+    // Keep the public spot quote temporally close to the completed M5 reference close.
+    private const val MAXIMUM_PRE_CLOSE_SPOT_SKEW_SECONDS = 30L
 
     fun assess(
         quote: SpotQuote?,
@@ -113,6 +115,21 @@ internal object SpotOhlcConsistencyPolicy {
         if (!integrity.isReliable) return unverified(integrity.message, quote, latest.close)
         val closeTime = latest.timestampSeconds + timeframe.intervalSeconds
         if (timeframe == MarketTimeframe.M5) {
+            if (latest.timestampSeconds % timeframe.intervalSeconds != 0L) {
+                return unverified(
+                    "The latest completed M5 candle timestamp is not aligned to its five-minute boundary; comparison is paused.",
+                    quote,
+                    latest.close
+                )
+            }
+            val preCloseSkewSeconds = closeTime - observed
+            if (preCloseSkewSeconds > MAXIMUM_PRE_CLOSE_SPOT_SKEW_SECONDS) {
+                return unverified(
+                    "The public spot quote predates the latest completed M5 close by more than 30 seconds; waiting for a post-close quote.",
+                    quote,
+                    latest.close
+                )
+            }
             if (MarketSessionPolicy.assess(observed).state != MarketSessionState.SESSION_POSSIBLY_OPEN ||
                 MarketSessionPolicy.assess(latest.timestampSeconds).state != MarketSessionState.SESSION_POSSIBLY_OPEN) {
                 return unverified("Spot or M5 belongs to an estimated break. Wait for fresh open-session data.", quote, latest.close)
