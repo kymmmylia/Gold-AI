@@ -106,9 +106,17 @@ def raw_revisions(first, second):
     if not a or not b or not a.keys() & b.keys():
         return {"status": "INCONCLUSIVE"}
     shared = a.keys() & b.keys()
+    max_a, max_b = max(a), max(b)
     changed = sorted(t for t in shared if a[t] != b[t])
     return dict(status="OBSERVED", shared=len(shared), revised=len(changed),
-                latest_revisions_utc=[utc(t) for t in changed[-8:]])
+                latest_revisions_utc=[utc(t) for t in changed[-8:]],
+                revisions_before_both_tails=sum(t < min(max_a, max_b) for t in changed),
+                latest_revision_details=[
+                    dict(raw_utc=utc(t),
+                         fields=[key for key, old, new in zip("ohlc", a[t], b[t]) if old != new],
+                         earlier_tail_distance_s=max_a - t,
+                         later_tail_distance_s=max_b - t)
+                    for t in changed[-8:]])
 
 
 def compare(first, second):

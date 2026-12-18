@@ -172,7 +172,22 @@ class XausProbeTests(unittest.TestCase):
         after["points"][1]["c"] = 2.5
         evidence = compare(before, after)["raw_ohlc"]
         self.assertEqual(evidence["shared"], 2)
+        self.assertEqual(evidence["revisions_before_both_tails"], 0)
+        self.assertEqual(evidence["latest_revision_details"][0]["earlier_tail_distance_s"], 0)
         self.assertEqual(evidence["latest_revisions_utc"], ["1970-01-01T00:12:01+00:00"])
         for bad in (False, None, float("nan"), float("inf"), 4):
             after["points"][1]["c"] = bad
             self.assertEqual(compare(before, after)["raw_ohlc"]["status"], "INCONCLUSIVE")
+
+    def test_changed_neighbor_is_distinct_from_disappearing_tail(self):
+        before, after = data(300, 600, 777), data(300, 600, 899)
+        for row in before["points"] + after["points"]:
+            row.update(o=2, h=3, l=1, c=2)
+        after["points"][1].update(h=4, c=3)
+        result = compare(before, after)
+        self.assertEqual(result["observation"], "ABSENT_INSIDE_LATER_RANGE")
+        evidence = result["raw_ohlc"]
+        self.assertEqual(evidence["revisions_before_both_tails"], 1)
+        self.assertEqual(evidence["latest_revision_details"], [
+            dict(raw_utc="1970-01-01T00:10:00+00:00", fields=["h", "c"],
+                 earlier_tail_distance_s=177, later_tail_distance_s=299)])
