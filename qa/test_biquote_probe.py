@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import patch
-from biquote_probe import history_snapshot, compare_history, closed_run, activity, transition_context, compare_quotes, coverage_snapshot, fetch_xaus_quote
+from biquote_probe import daily_gap_audit, history_snapshot, compare_history, closed_run, activity, transition_context, compare_quotes, coverage_snapshot, fetch_xaus_quote
 from datetime import datetime, timezone
 
 from biquote_probe import parse_utc, parse_bar, summarize_bars, aggregate_h1_to_h4, compare_h4_buckets
@@ -280,6 +280,46 @@ class BiquoteProbeTests(unittest.TestCase):
             self.assertEqual(run["consecutive_closed"], n)
             self.assertEqual(run["preceding_gap"]["missing_intervals_estimate"], 12)
             self.assertEqual(bool(summary["recent_gaps"]), n < 30)
+
+
+    def daily_result(self, rows, lower):
+        now = 6 * 86400
+        def get(base, path):
+            key = path.split("interval=")[1].split("&")[0]
+            return 200, dict(symbol="XAUUSD", interval=key, bars=lower(key))
+        with patch("biquote_probe.get_json", side_effect=get), patch("time.time", return_value=now):
+            return daily_gap_audit(summarize_bars(rows, now, 86400), now)
+
+    def test_daily_gap_splits_days_and_keeps_exact_endpoints(self):
+        result = self.daily_result([bar(86400), bar(345600)],
+                                   lambda k: [bar(t) for t in (158400, 172800, 244800, 345600)])
+        first, second = result["days"].values()
+        self.assertEqual(first["4h"]["observed_closed"], 2)
+        self.assertTrue(first["4h"]["fully_bracketed"])
+        self.assertEqual(second["1h"]["observed_closed"], 0)
+        self.assertTrue(second["1h"]["fully_bracketed"])
+
+    def test_daily_gap_does_not_convert_short_history_or_failure_to_absence(self):
+        def lower(key):
+            if key == "30m":
+                raise TimeoutError()
+            if key == "1h":
+                return [bar(172800), bar(172800)]
+            return [bar(345600)]
+        result = self.daily_result([bar(86400), bar(259200)], lower)
+        row = next(iter(result["days"].values()))
+        self.assertEqual(list(row), ["4h"])
+        self.assertFalse(row["4h"]["fully_bracketed"])
+        self.assertIn("error", result["sources"]["1h"])
+        self.assertIn("error", result["sources"]["30m"])
+
+    def test_daily_gap_rejects_unusable_source_and_recovers(self):
+        for bad in ([], [bar(1)], [bar(86400), bar(86400)], [{}], [bar(518400)]):
+            self.assertEqual(self.daily_result(bad, None)["status"], "INCONCLUSIVE")
+        self.assertEqual(self.daily_result([bar(86400), bar(172800)], None)["status"],
+                         "NO_GAPS_IN_WINDOW")
+        result = self.daily_result([bar(86400), bar(259200)], lambda k: [bar(172801)])
+        self.assertEqual(result["status"], "INCONCLUSIVE")
 
 
 if __name__ == "__main__":

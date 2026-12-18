@@ -415,6 +415,56 @@ def compare_quotes(sample, xaus, now):
     }
 
 
+def verified_opens(summary, step, received):
+    """Accept only unambiguous closed history, never fill or shift an open."""
+    rows = summary["closed"]
+    if (not rows or summary["malformed"] or summary["bad_ohlc"] or summary["duplicates"]
+            or summary["off_grid"] or len(summary["open_bars"]) > 1
+            or not summary["open_bar_is_latest"] or rows[-1]["open_epoch"] + step > received):
+        raise ValueError("unusable closed history")
+    return [row["open_epoch"] for row in rows]
+
+
+def daily_gap_audit(daily, received):
+    """Count actual intraday bars in missing UTC days. No OHLC export or imputation."""
+    day = 86400
+    try:
+        opens = verified_opens(daily, day, received)
+    except ValueError as error:
+        return {"status": "INCONCLUSIVE", "error": str(error)}
+    # Limit this cross-check to the last 30 days of the D1 history.
+    missing = [start for start in range(max(opens[0], opens[-1] - 30 * day), opens[-1], day)
+               if start not in opens]
+    result = {"status": "GAPS_OBSERVED" if missing else "NO_GAPS_IN_WINDOW",
+              "window_end_utc": datetime.fromtimestamp(opens[-1], timezone.utc).isoformat(),
+              "days": {datetime.fromtimestamp(start, timezone.utc).date().isoformat(): {}
+                       for start in missing}, "sources": {}}
+    if not missing:
+        return result
+    for key, seconds, limit in (("30m", 1800, 1000), ("1h", 3600, 1000), ("4h", 14400, 200)):
+        try:
+            status, body = get_json(BIQUOTE_BASE, f"/api/XAUUSD/ohlc?interval={key}&limit={limit}")
+            now = time.time()
+            if (status != 200 or not isinstance(body, dict) or body.get("symbol") != "XAUUSD"
+                    or body.get("interval") != key or not isinstance(body.get("bars"), list)):
+                raise ValueError("unexpected interval response")
+            times = verified_opens(summarize_bars(body["bars"], now, seconds), seconds, now)
+            result["sources"][key] = {"closed": len(times),
+                                      "received_utc": datetime.fromtimestamp(now, timezone.utc).isoformat()}
+            for start, row in zip(missing, result["days"].values()):
+                end = start + day
+                inside = [t for t in times if start <= t and t + seconds <= end]
+                bracketed = times[0] < start and times[-1] >= end
+                row[key] = dict(fully_bracketed=bracketed, observed_closed=len(inside),
+                                first_open_utc=datetime.fromtimestamp(inside[0], timezone.utc).isoformat() if inside else None,
+                                last_open_utc=datetime.fromtimestamp(inside[-1], timezone.utc).isoformat() if inside else None)
+        except (OSError, ValueError, OverflowError, TypeError) as error:
+            result["sources"][key] = {"error": type(error).__name__}
+    if not any("closed" in source for source in result["sources"].values()):
+        result["status"] = "INCONCLUSIVE"
+    return result
+
+
 def coverage_snapshot():
     """Independent interval observations; preserve exact gaps and never fill them."""
     coverage = {}
@@ -425,7 +475,8 @@ def coverage_snapshot():
             if (status != 200 or payload.get("symbol") != "XAUUSD"
                     or payload.get("interval") != key or not isinstance(payload.get("bars"), list)):
                 raise ValueError("unexpected response identity or bars")
-            data = summarize_bars(payload["bars"], time.time(), seconds)
+            received = time.time()
+            data = summarize_bars(payload["bars"], received, seconds)
             coverage[key] = {
                 "closed": len(data["closed"]), "forming": len(data["open_bars"]),
                 "current_forming_bar": data["current_forming_bar"],
@@ -440,6 +491,8 @@ def coverage_snapshot():
                 ),
                 "last_close_epoch": data["latest_closed_close_epoch"],
             }
+            if key == "1d":
+                coverage[key]["daily_gap_audit"] = daily_gap_audit(data, received)
         except Exception as exc:
             coverage[key] = {"error": repr(exc)}
     return coverage
