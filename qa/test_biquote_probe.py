@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import patch
-from biquote_probe import closed_run, activity, transition_context, compare_quotes, coverage_snapshot, fetch_xaus_quote
+from biquote_probe import history_snapshot, compare_history, closed_run, activity, transition_context, compare_quotes, coverage_snapshot, fetch_xaus_quote
 from datetime import datetime, timezone
 
 from biquote_probe import parse_utc, parse_bar, summarize_bars, aggregate_h1_to_h4, compare_h4_buckets
@@ -228,7 +228,7 @@ class BiquoteProbeTests(unittest.TestCase):
 
     def test_failed_first_sample_still_gets_second_observation(self):
         import biquote_probe as probe
-        def sample(report, label):
+        def sample(report, label, histories):
             passed = label == "after_rollover"
             probe.add_check(report, "recent_30_bar_continuity", passed, {}, label)
             return dict(checks_passed=passed, market_state="open", sampled_at_utc=stamp(300 if passed else 0),
@@ -241,6 +241,45 @@ class BiquoteProbeTests(unittest.TestCase):
             probe.main()
             self.assertEqual(fetch.call_count, 2)
             self.assertIn('"status": "REJECTED"', out.write_text.call_args.args[0])
+
+
+    def test_closed_history_rolls_forward_without_comparing_forming_prices(self):
+        def snapshot(start, count):
+            end = start + count * 300
+            rows = [bar(t) for t in range(start, end, 300)] + [bar(end, True, close=101.5)]
+            return history_snapshot(summarize_bars(rows, end), end)
+        prior, later = snapshot(300, 31), snapshot(600, 31)
+        self.assertEqual(compare_history(prior, later)["status"], "STABLE_OVERLAP")
+        self.assertEqual(compare_history(prior, snapshot(900, 31))["status"], "INSUFFICIENT_OVERLAP")
+        for bad in (None, prior, snapshot(12000, 31)):
+            self.assertEqual(compare_history(prior, bad)["status"], "INCONCLUSIVE")
+
+    def test_revisions_omissions_and_backfills_are_separate(self):
+        prior = {t: (1, 3, 1, 2) for t in range(300, 10500, 300)}
+        later = dict(prior)
+        del prior[600]
+        del later[900]
+        later[1200] = (1, 4, 1, 2)
+        later[10500] = later[300]
+        result = compare_history(prior, later)
+        self.assertEqual(result["status"], "CHANGED")
+        for field, epoch in (("revised_utc", 1200), ("missing_utc", 900), ("backfilled_utc", 600)):
+            self.assertEqual(result[field], [stamp(epoch).replace("Z", "+00:00")])
+
+    def test_unusable_history_does_not_prove_stability(self):
+        for extra in (bar(300), bar(1), {}, bar(0, high=0)):
+            rows = [extra, bar(300), bar(600, True)]
+            self.assertIsNone(history_snapshot(summarize_bars(rows, 600), 600))
+
+    def test_thirtieth_close_restores_window_but_keeps_gap(self):
+        for n in (29, 30, 31):
+            now = 4200 + n * 300
+            rows = [bar(300)] + [bar(t) for t in range(4200, now, 300)] + [bar(now, True)]
+            summary = summarize_bars(rows, now)
+            run = closed_run(summary, now)
+            self.assertEqual(run["consecutive_closed"], n)
+            self.assertEqual(run["preceding_gap"]["missing_intervals_estimate"], 12)
+            self.assertEqual(bool(summary["recent_gaps"]), n < 30)
 
 
 if __name__ == "__main__":

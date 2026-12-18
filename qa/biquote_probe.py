@@ -221,7 +221,40 @@ def fetch_xaus_quote():
         return {"available": False, "fresh": False, "error": repr(error)}
 
 
-def fetch_sample(report, label):
+def history_snapshot(summary, now):
+    """Keep parsed OHLC only in memory. Compare exact timestamps across responses."""
+    run = closed_run(summary, now)
+    if run["status"] != "OBSERVED" or not run["current_forming_bar"]:
+        return None
+    return {row["open_epoch"]: tuple(row[k] for k in ("open", "high", "low", "close"))
+            for row in summary["closed"]}
+
+
+def compare_history(before, after):
+    """Allow a rolling left edge. Keep all gaps and flag backfills separately."""
+    if not before or not after or max(after) <= max(before):
+        return {"status": "INCONCLUSIVE"}
+    start = max(min(before), min(after))
+    end = max(before)
+    if start > end:
+        return {"status": "INCONCLUSIVE"}
+    prior = {t for t in before if start <= t <= end}
+    later = {t for t in after if start <= t <= end}
+    shared = prior & later
+    changed = {t for t in shared if before[t] != after[t]}
+    def times(keys):
+        return [datetime.fromtimestamp(t, timezone.utc).isoformat() for t in sorted(keys)]
+    return {
+        "status": ("CHANGED" if changed or prior != later else
+                   "STABLE_OVERLAP" if len(shared) >= 30 else "INSUFFICIENT_OVERLAP"),
+        "shared_closed": len(shared),
+        "revised_utc": times(changed),
+        "missing_utc": times(prior - later),
+        "backfilled_utc": times(later - prior),
+    }
+
+
+def fetch_sample(report, label, histories):
     sample = {
         "label": label,
         "sampled_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -296,6 +329,7 @@ def fetch_sample(report, label):
         observed = time.time()
         summary = summarize_bars(bars, observed)
         sample["closed_run"] = closed_run(summary, observed)
+        histories[label] = history_snapshot(summary, observed)
         closed = summary["closed"]
         latest = summary["latest_closed"]
         latest_open = summary["latest_open"]
@@ -630,13 +664,16 @@ def main():
         report["health_error"] = repr(error)
         add_check(report, "health_endpoint", False, {"error": repr(error)})
 
-    first = fetch_sample(report, "before_rollover")
+    histories = {}
+    first = fetch_sample(report, "before_rollover", histories)
     report["samples"] = [first]
     # Even a stale tick or a recent gap needs a second observation.
     wait_seconds = INTERVAL - (time.time() % INTERVAL) + 15
     report["rollover_wait_seconds"] = round(wait_seconds, 2)
     time.sleep(wait_seconds)
-    second = fetch_sample(report, "after_rollover")
+    second = fetch_sample(report, "after_rollover", histories)
+    history = compare_history(histories.get("before_rollover"), histories.get("after_rollover"))
+    add_check(report, "closed_m5_history_stable", history["status"] == "STABLE_OVERLAP", history)
     report["samples"].append(second)
     first_closed = first.get("latest_closed_open_epoch")
     second_closed = second.get("latest_closed_open_epoch")

@@ -1,5 +1,6 @@
 """Observe XAUS timestamps without changing candles or asserting provider semantics."""
 import json
+import math
 import sys
 import time
 from datetime import datetime, timezone
@@ -90,6 +91,26 @@ def summarize(payload, observed=None):
                 tail_age_seconds=observed-raw[-1] if observed else None)
 
 
+def raw_revisions(first, second):
+    """Compare shared raw points including the tail. No assumption about finality."""
+    def index(payload):
+        result = {}
+        for row in payload["points"]:
+            values = tuple(row.get(k) for k in "ohlc")
+            if (any(type(x) not in (float, int) or not 0 < x < math.inf for x in values)
+                    or values[1] != max(values) or values[2] != min(values)):
+                return None
+            result[row["t"]] = values
+        return result
+    a, b = index(first), index(second)
+    if not a or not b or not a.keys() & b.keys():
+        return {"status": "INCONCLUSIVE"}
+    shared = a.keys() & b.keys()
+    changed = sorted(t for t in shared if a[t] != b[t])
+    return dict(status="OBSERVED", shared=len(shared), revised=len(changed),
+                latest_revisions_utc=[utc(t) for t in changed[-8:]])
+
+
 def compare(first, second):
     """Only report a missing point if its exact time is inside the second range."""
     a, b = timestamps(first), timestamps(second)
@@ -106,7 +127,7 @@ def compare(first, second):
         result = "RETAINED_IN_HISTORY"
     else:
         result = "ABSENT_INSIDE_LATER_RANGE"
-    return dict(observation=result, first_tail_utc=utc(last), advance=b[-1]-last,
+    return dict(observation=result, raw_ohlc=raw_revisions(first, second), first_tail_utc=utc(last), advance=b[-1]-last,
                 earlier_neighbor_retained=len(a) > 1 and a[-2] in b,
                 earlier_neighbor_next_utc=(utc(b[b.index(a[-2])+1])
                     if len(a) > 1 and a[-2] in b[:-1] else None))

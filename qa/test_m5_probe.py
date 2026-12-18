@@ -162,3 +162,17 @@ class XausProbeTests(unittest.TestCase):
         self.assertEqual(timing["as_of_minus_tail_s"], 0)
         self.assertEqual(timing["created_minus_tail_s"], 599.5)
         self.assertEqual(summarize(payload)["timing"]["response_clock"], "NO_RECEIPT")
+
+    def test_shared_raw_ohlc_checks_tail_without_normalizing(self):
+        before = data(300, 600, 721)
+        after = data(600, 721, 900)
+        for row in before["points"] + after["points"]:
+            row.update(o=2, h=3, l=1, c=2)
+        self.assertEqual(compare(before, after)["raw_ohlc"]["revised"], 0)
+        after["points"][1]["c"] = 2.5
+        evidence = compare(before, after)["raw_ohlc"]
+        self.assertEqual(evidence["shared"], 2)
+        self.assertEqual(evidence["latest_revisions_utc"], ["1970-01-01T00:12:01+00:00"])
+        for bad in (False, None, float("nan"), float("inf"), 4):
+            after["points"][1]["c"] = bad
+            self.assertEqual(compare(before, after)["raw_ohlc"]["status"], "INCONCLUSIVE")
